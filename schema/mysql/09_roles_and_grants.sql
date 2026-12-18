@@ -54,10 +54,12 @@ GRANT INSERT ON `security_keys`.`publication_requirements` TO 'pqca_policy_admin
 GRANT INSERT, UPDATE ON `security_keys`.`crypto_policy_profiles` TO 'pqca_policy_admin';
 GRANT INSERT, DELETE ON `security_keys`.`crypto_policy_profile_publications` TO 'pqca_policy_admin';
 GRANT INSERT, UPDATE ON `security_keys`.`crypto_policy_profile_algorithm_settings` TO 'pqca_policy_admin';
+GRANT INSERT, UPDATE ON `security_keys`.`crypto_policy_profile_defaults` TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`crypto_policy_profile_assignments` TO 'pqca_policy_admin';
 GRANT INSERT, UPDATE ON `security_keys`.`crypto_transition_actions` TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`crypto_policy_profiles_history` TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`crypto_policy_profile_algorithm_settings_history` TO 'pqca_policy_admin';
+GRANT INSERT ON `security_keys`.`crypto_policy_profile_defaults_history` TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`crypto_transition_actions_history` TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`key_lifecycle_audit_log` TO 'pqca_policy_admin';
 GRANT UPDATE ON `security_keys`.`audit_chain_head` TO 'pqca_policy_admin';

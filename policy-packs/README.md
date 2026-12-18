@@ -4,7 +4,8 @@ Versioned, dated reference data for the policy model of [Blueprint v8.2](../docs
 
 | Pack | Version | Published | Notes |
 | :--- | :--- | :--- | :--- |
-| [`pqca-core`](core/2026.12.0/README.md) | 2026.12.0 | 2026-12-18 | First pack: NIST, US federal mandates, RBI, CERT-In, EU, BSI, UK NCSC, Singapore CSA and MAS; five default profiles |
+| [`pqca-core`](core/2026.12.1/README.md) | **2026.12.1** | 2026-12-18 | Current. Adds authority recommendations (ML-KEM-768 per NIST IR 8547) and default algorithms per purpose for each profile |
+| [`pqca-core`](core/2026.12.0/README.md) | 2026.12.0 | 2026-12-18 | First pack: NIST, US federal mandates, RBI, CERT-In, EU, BSI, UK NCSC, Singapore CSA and MAS; five default profiles. Kept as published |
 
 ## Format
 * **`pack.json`** is the source of truth, validated by [`policy-data-pack-v1.schema.json`](../interfaces/schemas/policy-data-pack-v1.schema.json). Entities are referenced by natural keys (authority `short_name`, publication `short_ref`, milestone and requirement `key`, profile `profile_name`); there are no identifiers in the file.

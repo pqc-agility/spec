@@ -157,9 +157,10 @@ record ActorContext { actorId: Uuid, requestRef?: String, correlationId: Uuid }
 record KeyVersionRequest {
   orgId?: Uuid
   keyLabel: String
-  encryptionAlgorithm: String            // registry algorithm_name; resolved to algorithm_id by the library
-  kemAlgorithm?: String                  // Mode B
-  dsAlgorithm: String
+  encryptionAlgorithm?: String           // registry algorithm_name; omitted = the profile default for its purpose
+  kemAlgorithm?: String                  // Mode B; omitted with useKem = true selects the profile default KEM
+  useKem?: Boolean
+  dsAlgorithm?: String
   blindIndexAlgorithm?: String
   outputEncoding: Encoding               // BASE64 | HEX, likewise dsOutputEncoding, biOutputEncoding
   secretStoreProvider: String            // ISecretKeyStore adapter id
@@ -198,6 +199,7 @@ record PolicySubject { orgId?: Uuid, counterpartyId?: Uuid }
 record EffectivePolicy {
   profileIds: List<Uuid>
   enabledAlgorithms: List<String>
+  defaults: Map<Purpose, String>                // purpose -> algorithm_name (profile defaults)
   requireValidatedModule: Boolean
   earliestMilestones: List<MilestoneDue>        // strictest-wins combination, Section 7.4
 }
@@ -208,10 +210,13 @@ interface IPolicyAdministration {
   // preloaded profiles and settings, and appends a data_pack_imported audit event.
   importDataPack(pack: Bytes, expectedSha256: String, actor: ActorContext) -> Uuid
   setAlgorithmEnabled(profileId: Uuid, algorithmId: String, enabled: Boolean, reason: String, actor: ActorContext)
+  // The default must be enabled in the profile and match the purpose's algorithm type.
+  setDefault(profileId: Uuid, purpose: Purpose, algorithmName: String, reason: String, actor: ActorContext)
   assignProfile(profileId: Uuid, subject: PolicySubject, effectiveFrom: Instant, actor: ActorContext)
   updateTransitionAction(actionId: Uuid, state: ActionState, reason: String, actor: ActorContext)
 }
 enum ActionState { proposed | approved | in_progress | done | dismissed }
+enum Purpose { cipher | kem | signature | mac | blind_index | kdf | key_wrap | file_hash }
 
 interface ICbomExporter {
   // CycloneDX 1.6+ CBOM from the metadata store, the registry, and provider inventory.

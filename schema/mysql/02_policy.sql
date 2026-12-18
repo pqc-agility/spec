@@ -86,6 +86,7 @@ CREATE TABLE `publication_algorithm_rules` (
   `publication_id`         char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `algorithm_id`           char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `rule_status`            enum('approved','approved_hybrid_only','acceptable','legacy_use','deprecated','disallowed') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `recommendation`         enum('recommended_default','recommended','none') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'none' COMMENT 'Only where the publication itself recommends the algorithm; independent of approval status',
   `effective_from`         date NOT NULL,
   `scope`                  varchar(500) DEFAULT NULL,
   `source_reference`       varchar(255) NOT NULL COMMENT 'Section / page / table in the publication',
@@ -214,6 +215,22 @@ CREATE TABLE `crypto_policy_profile_algorithm_settings` (
   CONSTRAINT `fk_cpas_profile` FOREIGN KEY (`profile_id`) REFERENCES `crypto_policy_profiles` (`profile_id`),
   CONSTRAINT `fk_cpas_alg` FOREIGN KEY (`algorithm_id`) REFERENCES `crypto_algorithm_registry` (`algorithm_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Changes are recorded in key_lifecycle_audit_log (event_type profile_changed)';
+
+-- Default algorithm per purpose for each profile: used when a new key version is provisioned
+-- without naming an algorithm (Section 7.4). The default must be a setting of the same profile
+-- (foreign key); the library also checks that it is enabled and matches the purpose's type.
+CREATE TABLE `crypto_policy_profile_defaults` (
+  `profile_id`             char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `purpose`                enum('cipher','kem','signature','mac','blind_index','kdf','key_wrap','file_hash') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `algorithm_id`           char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `reason`                 varchar(500) DEFAULT NULL,
+  `record_version`         int UNSIGNED NOT NULL DEFAULT 1,
+  `last_updated_datetime`  datetime(6) NOT NULL,
+  `last_updated_datetime_epoch` bigint NOT NULL,
+  `last_updated_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`profile_id`, `purpose`),
+  CONSTRAINT `fk_cpd_setting` FOREIGN KEY (`profile_id`, `algorithm_id`) REFERENCES `crypto_policy_profile_algorithm_settings` (`profile_id`, `algorithm_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE `crypto_policy_profile_assignments` (
   `assignment_id`          char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,

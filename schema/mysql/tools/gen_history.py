@@ -17,6 +17,7 @@ TABLES = [  # (current-state table, entity id columns)
     ('counterparties', ['counterparty_id']),
     ('crypto_policy_profiles', ['profile_id']),
     ('crypto_policy_profile_algorithm_settings', ['profile_id', 'algorithm_id']),
+    ('crypto_policy_profile_defaults', ['profile_id', 'purpose']),
     ('crypto_transition_actions', ['action_id']),
     ('field_crypto_policies', ['field_policy_id']),
     ('wire_channel_policies', ['wire_policy_id']),

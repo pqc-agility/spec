@@ -225,6 +225,31 @@ CREATE TABLE `crypto_policy_profile_algorithm_settings_history` (
 
 
 -- -----------------------------------------------------------------------------
+-- crypto_policy_profile_defaults_history
+-- -----------------------------------------------------------------------------
+CREATE TABLE `crypto_policy_profile_defaults_history` (
+  `history_id`             char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `change_type`            enum('insert','update','delete') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `changed_datetime`       datetime(6) NOT NULL COMMENT 'UTC',
+  `changed_datetime_epoch` bigint NOT NULL,
+  `changed_by_sm_memb_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `audit_event_id`         char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'key_lifecycle_audit_log event for this change',
+  `profile_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `purpose` enum('cipher','kem','signature','mac','blind_index','kdf','key_wrap','file_hash') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `algorithm_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `reason` varchar(500) DEFAULT NULL,
+  `record_version` int UNSIGNED NOT NULL DEFAULT 1,
+  `last_updated_datetime` datetime(6) NOT NULL,
+  `last_updated_datetime_epoch` bigint NOT NULL,
+  `last_updated_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`history_id`),
+  UNIQUE KEY `uk_crypto_policy_profile_defaults_history_ver` (`profile_id`, `purpose`, `record_version`),
+  KEY `idx_crypto_policy_profile_defaults_history_time` (`changed_datetime`),
+  CONSTRAINT `chk_crypto_policy_profile_defaults_history_id` CHECK (REGEXP_LIKE(`history_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only snapshots of crypto_policy_profile_defaults';
+
+
+-- -----------------------------------------------------------------------------
 -- crypto_transition_actions_history
 -- -----------------------------------------------------------------------------
 CREATE TABLE `crypto_transition_actions_history` (

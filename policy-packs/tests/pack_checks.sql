@@ -1,7 +1,8 @@
 -- =============================================================================
--- PQC Agility — policy pack checks for pqca-core 2026.12.0
--- Run after schema/mysql/01-09 and pack.mysql.sql (importing the pack twice must not
--- change any count). Every row must show 'passed'.
+-- PQC Agility — policy pack checks for pqca-core (state after 2026.12.1)
+-- Run after schema/mysql/01-09 and either (a) 2026.12.1 alone or (b) 2026.12.0 followed by
+-- 2026.12.1 (upgrade path). Importing any pack twice must not change any count.
+-- Every row must show 'passed'.
 -- =============================================================================
 DROP DATABASE IF EXISTS `pqca_pack_tests`;
 CREATE DATABASE `pqca_pack_tests`;
@@ -20,12 +21,22 @@ BEGIN
           WHERE p.short_ref = pub AND a.algorithm_name = alg AND r.effective_from <= d
           ORDER BY r.effective_from DESC LIMIT 1);
 END//
+CREATE FUNCTION `recommendation_on`(pub VARCHAR(100), alg VARCHAR(64), d DATE) RETURNS VARCHAR(30) READS SQL DATA
+BEGIN
+  RETURN (SELECT r.recommendation FROM security_keys.v_current_publication_algorithm_rules r
+          JOIN security_keys.policy_publications p ON p.publication_id = r.publication_id
+          JOIN security_keys.crypto_algorithm_registry a ON a.algorithm_id = r.algorithm_id
+          WHERE p.short_ref = pub AND a.algorithm_name = alg AND r.effective_from <= d
+          ORDER BY r.effective_from DESC LIMIT 1);
+END//
 DELIMITER ;
 
-CALL expect_true('One data pack recorded', (SELECT COUNT(*) FROM security_keys.crypto_policy_data_packs) = 1);
+CALL expect_true('2026.12.1 recorded as a data pack', (SELECT COUNT(*) FROM security_keys.crypto_policy_data_packs WHERE pack_version = '2026.12.1') = 1);
 CALL expect_true('10 authorities', (SELECT COUNT(*) FROM security_keys.policy_authorities) = 10);
 CALL expect_true('14 publications', (SELECT COUNT(*) FROM security_keys.policy_publications) = 14);
-CALL expect_true('40 algorithm rules', (SELECT COUNT(*) FROM security_keys.publication_algorithm_rules) = 40);
+CALL expect_true('41 algorithm rules stored, 40 current (one superseded)',
+  (SELECT COUNT(*) FROM security_keys.publication_algorithm_rules) = 41
+  AND (SELECT COUNT(*) FROM security_keys.v_current_publication_algorithm_rules) = 40);
 CALL expect_true('23 milestones', (SELECT COUNT(*) FROM security_keys.publication_milestones) = 23);
 CALL expect_true('4 requirements', (SELECT COUNT(*) FROM security_keys.publication_requirements) = 4);
 CALL expect_true('5 preloaded profiles', (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles WHERE is_preloaded = 1) = 5);
@@ -63,6 +74,28 @@ CALL expect_true('EU_BSI_HYBRID disables standalone ML-KEM and enables the hybri
   AND (SELECT s.enabled FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'EU_BSI_HYBRID' AND a.algorithm_name = 'X25519MLKEM768') = 1);
 CALL expect_true('RBI profile follows the proposed Q-SAFE report as not yet in force',
   (SELECT p.legal_force FROM security_keys.policy_publications p JOIN security_keys.crypto_policy_profile_publications pp USING (publication_id) JOIN security_keys.crypto_policy_profiles pr USING (profile_id) WHERE pr.profile_name = 'RBI' AND p.short_ref = 'RBI Q-SAFE') = 'not_yet_in_force');
+
+-- Recommendations (2026.12.1)
+CALL expect_true('NIST IR 8547 recommends ML-KEM-768 as the default', recommendation_on('NIST IR 8547', 'ML-KEM-768', '2026-12-18') = 'recommended_default');
+CALL expect_true('Recommendation does not change approval status', rule_on('NIST IR 8547', 'ML-KEM-768', '2026-12-18') = 'acceptable');
+CALL expect_true('No recommendation recorded where a publication makes none', recommendation_on('NIST IR 8547', 'ML-KEM-1024', '2026-12-18') = 'none');
+CALL expect_true('Superseding rule points at the rule it replaces',
+  (SELECT COUNT(*) FROM security_keys.publication_algorithm_rules WHERE supersedes_rule_id IS NOT NULL) = 1);
+
+-- Profile defaults (2026.12.1)
+CALL expect_true('Every profile has a default for each of the 8 purposes', (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_defaults) = 40);
+CALL expect_true('Every default has a history snapshot', (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_defaults_history) = 40);
+CALL expect_true('Every default is enabled in its profile',
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profile_algorithm_settings s USING (profile_id, algorithm_id) WHERE s.enabled = 0) = 0);
+CALL expect_true('Every default matches its purpose',
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id)
+   WHERE a.algorithm_type <> CASE d.purpose WHEN 'blind_index' THEN 'mac' WHEN 'file_hash' THEN 'hash' ELSE d.purpose END) = 0);
+CALL expect_true('NIST_FIPS defaults: ML-KEM-768 and ML-DSA-65',
+  (SELECT a.algorithm_name FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'NIST_FIPS' AND d.purpose = 'kem') = 'ML-KEM-768'
+  AND (SELECT a.algorithm_name FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'NIST_FIPS' AND d.purpose = 'signature') = 'ML-DSA-65');
+CALL expect_true('EU_BSI_HYBRID defaults: hybrid KEM and composite signature',
+  (SELECT a.algorithm_name FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'EU_BSI_HYBRID' AND d.purpose = 'kem') = 'X25519MLKEM768'
+  AND (SELECT a.algorithm_name FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'EU_BSI_HYBRID' AND d.purpose = 'signature') = 'MLDSA65-Ed25519-SHA512');
 
 SELECT `outcome`, COUNT(*) AS tests FROM `results` GROUP BY `outcome`;
 SELECT `test_name` FROM `results` WHERE `outcome` <> 'passed';

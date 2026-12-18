@@ -59,6 +59,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 50 | **Application-owned identifiers and history:** a pluggable ID generator (UUIDv7 by default, UUIDv8 optional); history snapshots, audit events, and erasure events use application-generated UUID primary keys; history is written by the provisioning layer with a per-row `record_version`; no database triggers; append-only and no-delete rules enforced through grants; out-of-band changes detected by the policy evaluator. | 7.5, 8.1, 8.2 |
 | 51 | **Collations:** `ascii_bin` for UUIDs, codes, signed-input identifiers (`key_label` restricted to a lowercase ASCII pattern), and encoded values; `utf8mb4_0900_ai_ci` for human-readable text; porting guide for MariaDB, PostgreSQL, and SQL Server. | Appendix A |
 | 52 | **First policy data pack (`pqca-core` 2026.12.0):** canonical JSON with a JSON Schema, generated idempotent MySQL import with deterministic UUIDv8 identifiers, per-fact provenance (`verification_status`) and date precision, rule resolution over time, and five preloaded profiles. | 7.3, 7.4, 7.6 |
+| 53 | **Recommendations and profile defaults (`pqca-core` 2026.12.1):** algorithm rules record an authority's own recommendation separately from approval status (NIST IR 8547 recommends ML-KEM-768 as the default); each profile names a default algorithm per purpose for new key versions. | 7.3, 7.4, 9.2 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -325,12 +326,13 @@ All tables below are append-only for policy facts: a change is recorded as a new
 | `crypto_algorithm_registry` | `algorithm_id` (a fixed UUID shipped with the library, identical in every installation); `algorithm_name` (unique and immutable once released, e.g., `AES-256-CTR`, `ML-KEM-768`, `ML-DSA-65`, `X25519MLKEM768`, `HMAC-SHA512`, `HKDF-SHA-256`); `algorithm_type` (`cipher`, `kem`, `signature`, `mac`, `kdf`, `hash`); `pqc_mode` (`symmetric`, `classical`, `pure_pqc`, `hybrid`); hybrid components with their **fixed order** and combining KDF; fixed sizes (public key, ciphertext, signature, IV); NIST security category; required provider capability |
 | `policy_authorities` | name, jurisdiction, `authority_type` (`statutory_regulator`, `standards_body`, `national_cybersecurity_agency`, `government_executive`, `supranational_body`) |
 | `policy_publications` | authority, title, `publication_type`, `publication_category`, `legal_force`, applicability scope, lifecycle status (`draft`, `consultation`, `final`, `superseded`, `withdrawn`), version, publication date and its precision, effective date, URL, `verification_status`, `supersedes_publication_id` |
-| `publication_algorithm_rules` | publication, algorithm, status (`approved`, `approved_hybrid_only`, `acceptable`, `legacy_use`, `deprecated`, `disallowed`), `effective_from`, scope, source reference (section or page), `verification_status`, `recorded_at`, `supersedes_rule_id` |
+| `publication_algorithm_rules` | publication, algorithm, status (`approved`, `approved_hybrid_only`, `acceptable`, `legacy_use`, `deprecated`, `disallowed`), `recommendation` (`recommended_default`, `recommended`, `none`—recorded only where the publication itself recommends the algorithm), `effective_from`, scope, source reference (section or page), `verification_status`, `recorded_at`, `supersedes_rule_id` |
 | `publication_milestones` | publication, milestone type (CBOM inventory, migration plan, key establishment migrated, signatures migrated, migration completed, deprecation, disallowance), scope (e.g., all systems, high-value assets, critical information infrastructure, regulated financial entities), **`due_date` as a full date** with its precision (`day`, `month`, `year`; month and year stored as the period's last day), source reference, `verification_status`, `recorded_at`, `supersedes_milestone_id` |
 | `publication_requirements` | non-algorithm requirements such as CBOM format, reporting cadence, inventory scope, and vendor disclosures |
 | `crypto_policy_profiles` | name (e.g., `NIST_FIPS`, `RBI`, `EU_BSI_HYBRID`), `planning_lead_time` (e.g., 18 months), `require_validated_module`, data-pack version |
 | `crypto_policy_profile_publications` | which publications a profile follows |
 | `crypto_policy_profile_algorithm_settings` | which registry algorithms a profile enables (layer 3 of the algorithm model) |
+| `crypto_policy_profile_defaults` | the default algorithm per purpose (`cipher`, `kem`, `signature`, `mac`, `blind_index`, `kdf`, `key_wrap`, `file_hash`) for each profile |
 | `crypto_policy_data_packs` | imported data packs: name, version, publication date, content hash |
 | `crypto_policy_profile_assignments` | which profile applies to each tenant (`org_id`) or counterparty |
 | `crypto_transition_actions` | finding, affected `key_label` / `key_version`, required change, internal due date, severity, state (`proposed`, `approved`, `in_progress`, `done`, `dismissed`), audit fields |
@@ -343,6 +345,8 @@ The key metadata tables (Section 8.2) reference algorithms by registry `algorith
 * **Rules over time:** for one publication and algorithm, the applicable rule on a given date is the non-superseded rule with the latest `effective_from` on or before that date. A status change announced in advance—for example, *deprecated after 2030*—is therefore a separate rule with a future `effective_from`, not a supersession; supersession is reserved for corrections and revised publications.
 * **The strictest rule wins:** an algorithm is usable only if every followed publication that addresses it allows it, and when several milestones apply, the **earliest due date** wins.
 * **Profile algorithm settings apply to new key versions.** Existing key versions remain usable for verification and decryption until a followed publication's rule disallows their algorithm, so data protected before a migration stays readable while it is re-encrypted.
+* **Recommendation is not approval.** A rule's `recommendation` records only what the publication itself recommends (for example, NIST IR 8547 recommends ML-KEM-768 as the default parameter set); an approved or acceptable algorithm without a recommendation is permitted, not preferred.
+* **Profile defaults:** each profile names one default algorithm per purpose, used when a key version is provisioned without naming an algorithm. A default must be enabled in the profile and match its purpose. Preloaded defaults follow the Recommended Defaults of Section 9.2; a hybrid profile defaults to the hybrid KEM and a composite signature.
 * **Planning lead time:** internal due dates are calculated ahead of external ones (`due_date − planning_lead_time`), so a deadline that moves earlier lands inside an already-planned buffer.
 * An organization may add stricter internal rules on top of a profile, never weaker ones.
 
@@ -521,7 +525,7 @@ Use this mode for fields classified as personal data when an individual's data m
 * `data_subject_id` should be a surrogate identifier (e.g., a UUIDv7), not a natural identifier such as an email address, so that erasure records and audit events contain no personal data.
 * Subject keys are random and stored, never derived from the purpose key: a key that can be re-derived cannot be destroyed.
 
-**Recommended Defaults:**
+**Recommended Defaults** (preloaded as the profile defaults of the policy data pack, Section 7.4):
 
 | Purpose | Default | Alternatives (configuration only) |
 | :--- | :--- | :--- |

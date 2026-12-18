@@ -43,6 +43,8 @@
       "required": ["publication", "algorithm_name", "rule_status", "effective_from", "source_reference", "verification_status"],
       "properties": {
         "publication": { "type": "string" }, "algorithm_name": { "type": "string" },
+        "revision": { "type": "integer", "minimum": 1, "description": "Distinguishes a superseding rule with the same publication, algorithm, and effective_from" },
+        "recommendation": { "enum": ["recommended_default", "recommended", "none"] },
         "rule_status": { "enum": ["approved", "approved_hybrid_only", "acceptable", "legacy_use", "deprecated", "disallowed"] },
         "effective_from": { "$ref": "#/$defs/date" }, "scope": { "type": "string" },
         "source_reference": { "type": "string" }, "supersedes": { "type": "string" },
@@ -76,7 +78,11 @@
         "algorithm_settings": { "type": "string" }, "notes": { "type": "string" } } } },
     "algorithm_setting_sets": { "type": "object", "additionalProperties": {
       "type": "object", "additionalProperties": false, "required": ["enabled", "disabled"],
-      "properties": { "enabled": { "type": "array", "items": { "type": "string" } }, "disabled": { "type": "array", "items": { "type": "string" } } } } }
+      "properties": { "enabled": { "type": "array", "items": { "type": "string" } }, "disabled": { "type": "array", "items": { "type": "string" } },
+        "defaults": { "type": "object", "additionalProperties": false,
+          "required": ["cipher", "kem", "signature", "mac", "blind_index", "kdf", "key_wrap", "file_hash"],
+          "properties": { "cipher": { "type": "string" }, "kem": { "type": "string" }, "signature": { "type": "string" }, "mac": { "type": "string" },
+            "blind_index": { "type": "string" }, "kdf": { "type": "string" }, "key_wrap": { "type": "string" }, "file_hash": { "type": "string" } } } } } }
   },
   "$defs": {
     "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },

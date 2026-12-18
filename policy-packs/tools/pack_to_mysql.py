@@ -35,7 +35,14 @@ def q(v):
         return str(v)
     return "'" + str(v).replace('\\', '\\\\').replace("'", "''") + "'"
 
-def validate(pack, registry_names):
+PURPOSE_TYPES = {'cipher': 'cipher', 'kem': 'kem', 'signature': 'signature', 'mac': 'mac', 'blind_index': 'mac',
+                 'kdf': 'kdf', 'key_wrap': 'key_wrap', 'file_hash': 'hash'}
+
+def rule_key(r):
+    rev = r.get('revision', 1)
+    return f"{r['publication']}|{r['algorithm_name']}|{r['effective_from']}" + (f'|r{rev}' if rev > 1 else '')
+
+def validate(pack, registry_names, registry_types):
     errors = []
     auth = {a['short_name'] for a in pack['authorities']}
     pubs = {p['short_ref'] for p in pack['publications']}
@@ -59,8 +66,9 @@ def validate(pack, registry_names):
         where = f"rule {r['publication']}/{r['algorithm_name']}/{r['effective_from']}"
         if r['publication'] not in pubs: errors.append(f'{where}: unknown publication')
         if r['algorithm_name'] not in registry_names: errors.append(f'{where}: algorithm not in registry')
-        if (r['publication'], r['algorithm_name'], r['effective_from']) in seen_rules: errors.append(f'{where}: duplicate')
-        seen_rules.add((r['publication'], r['algorithm_name'], r['effective_from']))
+        if rule_key(r) in seen_rules: errors.append(f'{where}: duplicate (use revision for a superseding rule)')
+        seen_rules.add(rule_key(r))
+        if r.get('supersedes') and r['supersedes'] not in {rule_key(x) for x in pack['algorithm_rules']}: errors.append(f'{where}: supersedes unknown rule {r["supersedes"]}')
         check_date(r['effective_from'], where)
     for kind in ('milestones', 'requirements'):
         keys = set()
@@ -82,6 +90,10 @@ def validate(pack, registry_names):
             if a not in registry_names: errors.append(f'setting set {name}: {a} not in registry')
         missing = registry_names - set(s['enabled']) - set(s['disabled'])
         if missing: errors.append(f'setting set {name}: registry algorithms without a setting {sorted(missing)}')
+        for purpose, alg in s.get('defaults', {}).items():
+            if alg not in s['enabled']: errors.append(f'setting set {name}: default {purpose}={alg} is not enabled')
+            elif registry_types.get(alg) != PURPOSE_TYPES[purpose]: errors.append(f'setting set {name}: default {purpose}={alg} has type {registry_types.get(alg)}, expected {PURPOSE_TYPES[purpose]}')
+        if 'defaults' in s and set(s['defaults']) != set(PURPOSE_TYPES): errors.append(f'setting set {name}: defaults must cover {sorted(PURPOSE_TYPES)}')
     return errors
 
 def main():
@@ -90,8 +102,9 @@ def main():
     a = ap.parse_args()
     raw = open(a.pack, 'rb').read()
     pack = json.loads(raw)
-    registry_names = set(re.findall(r"^\('[0-9a-f-]{36}','([A-Za-z0-9-]+)',", open(a.registry, encoding='utf-8').read(), re.M))
-    errors = validate(pack, registry_names)
+    registry_types = dict(re.findall(r"^\('[0-9a-f-]{36}','([A-Za-z0-9-]+)','([a-z_]+)',", open(a.registry, encoding='utf-8').read(), re.M))
+    registry_names = set(registry_types)
+    errors = validate(pack, registry_names, registry_types)
     if errors:
         sys.stderr.write('\n'.join(errors) + '\n'); sys.exit(1)
 
@@ -127,12 +140,11 @@ def main():
              q(x['publication_date']), q(x['publication_date_precision']), q(x.get('effective_date')), q(x.get('url')), q(x['verification_status']), q(x.get('notes')), q(sup), q(pub_dt), q(pack_id), created], 'publication_id', i)
 
     for x in pack['algorithm_rules']:
-        key = f"{x['publication']}|{x['algorithm_name']}|{x['effective_from']}"
-        i = pid('rule', key)
+        i = pid('rule', rule_key(x))
         sup = pid('rule', x['supersedes']) if x.get('supersedes') else None
         alg = f"(SELECT `algorithm_id` FROM `crypto_algorithm_registry` WHERE `algorithm_name` = {q(x['algorithm_name'])})"
-        ins('publication_algorithm_rules', ['rule_id', 'publication_id', 'algorithm_id', 'rule_status', 'effective_from', 'scope', 'source_reference', 'verification_status', 'notes', 'supersedes_rule_id', 'recorded_at', 'data_pack_id', 'created_by_sm_memb_id'],
-            [q(i), q(pid('publication', x['publication'])), alg, q(x['rule_status']), q(x['effective_from']), q(x.get('scope')), q(x['source_reference']), q(x['verification_status']), q(x.get('notes')), q(sup), q(pub_dt), q(pack_id), q(actor)], 'rule_id', i)
+        ins('publication_algorithm_rules', ['rule_id', 'publication_id', 'algorithm_id', 'rule_status', 'recommendation', 'effective_from', 'scope', 'source_reference', 'verification_status', 'notes', 'supersedes_rule_id', 'recorded_at', 'data_pack_id', 'created_by_sm_memb_id'],
+            [q(i), q(pid('publication', x['publication'])), alg, q(x['rule_status']), q(x.get('recommendation', 'none')), q(x['effective_from']), q(x.get('scope')), q(x['source_reference']), q(x['verification_status']), q(x.get('notes')), q(sup), q(pub_dt), q(pack_id), q(actor)], 'rule_id', i)
 
     for x in pack['milestones']:
         i = pid('milestone', x['key'])
@@ -169,6 +181,16 @@ def main():
                            f"  SELECT {hid}, 'insert', {created}, s.`profile_id`, s.`algorithm_id`, s.`enabled`, s.`reason`, s.`record_version`, s.`last_updated_datetime`, s.`last_updated_datetime_epoch`, s.`last_updated_by_sm_memb_id`\n"
                            f"  FROM `crypto_policy_profile_algorithm_settings` s WHERE s.`profile_id` = {q(i)} AND s.`algorithm_id` = {alg}\n"
                            f"  AND NOT EXISTS (SELECT 1 FROM `crypto_policy_profile_algorithm_settings_history` h WHERE h.`profile_id` = {q(i)} AND h.`algorithm_id` = {alg} AND h.`record_version` = 1);")
+        for purpose, alg_name in sset.get('defaults', {}).items():
+            alg = f"(SELECT `algorithm_id` FROM `crypto_algorithm_registry` WHERE `algorithm_name` = {q(alg_name)})"
+            out.append(f"INSERT INTO `crypto_policy_profile_defaults` (`profile_id`, `purpose`, `algorithm_id`, `reason`, `last_updated_datetime`, `last_updated_datetime_epoch`, `last_updated_by_sm_memb_id`)\n"
+                       f"  SELECT {q(i)}, {q(purpose)}, {alg}, {q('Preloaded default (' + x['algorithm_settings'] + ')')}, {created} FROM DUAL\n"
+                       f"  WHERE NOT EXISTS (SELECT 1 FROM `crypto_policy_profile_defaults` WHERE `profile_id` = {q(i)} AND `purpose` = {q(purpose)});")
+            hid = q(pid('default-history', x['profile_name'] + '|' + purpose + '|1'))
+            out.append(f"INSERT INTO `crypto_policy_profile_defaults_history` (`history_id`, `change_type`, `changed_datetime`, `changed_datetime_epoch`, `changed_by_sm_memb_id`, `profile_id`, `purpose`, `algorithm_id`, `reason`, `record_version`, `last_updated_datetime`, `last_updated_datetime_epoch`, `last_updated_by_sm_memb_id`)\n"
+                       f"  SELECT {hid}, 'insert', {created}, d.`profile_id`, d.`purpose`, d.`algorithm_id`, d.`reason`, d.`record_version`, d.`last_updated_datetime`, d.`last_updated_datetime_epoch`, d.`last_updated_by_sm_memb_id`\n"
+                       f"  FROM `crypto_policy_profile_defaults` d WHERE d.`profile_id` = {q(i)} AND d.`purpose` = {q(purpose)}\n"
+                       f"  AND NOT EXISTS (SELECT 1 FROM `crypto_policy_profile_defaults_history` h WHERE h.`profile_id` = {q(i)} AND h.`purpose` = {q(purpose)} AND h.`record_version` = 1);")
     out.append("COMMIT;")
     sys.stdout.write('\n'.join(out) + '\n')
 
