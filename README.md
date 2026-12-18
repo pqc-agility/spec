@@ -10,6 +10,8 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 | :--- | :--- |
 | [Blueprint v8.2](docs/pqc_cryptographic_agility_architecture_blueprint_v8_2.md) | **Current.** See "What Changed in v8.2" at the top of the document. |
 | [Blueprint v8.1](docs/pqc_cryptographic_agility_architecture_blueprint_v8_1.md) | Kept unchanged as the version referenced by the published article. |
+| [Runtime & provider compatibility matrix](docs/compatibility/runtime-and-provider-matrix.md) | Dated reference data: PQC support across Java, .NET, Node.js, Python, Go, Rust, PHP, Ruby, Swift, C/C++, and cryptographic libraries. |
+| [FIPS 140-3 validated modules](docs/compatibility/fips-modules.md) | Dated reference data: validated modules that include post-quantum algorithms. |
 | [Architecture diagram](docs/assets/Topology-Agnostic-Post-Quantum-Cryptographic_Agility-Architecture.jpeg) | Overview of topologies, the wrapper library, three-way key isolation, and storage adapters. |
 
 ## Key Ideas
@@ -17,7 +19,8 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 - **Two-step authenticated encryption:** encrypt first (`AES-256-CTR`, optionally with an `ML-KEM` data key derived through HKDF), then sign (`ML-DSA`, `SLH-DSA`, `Ed25519`) or MAC (`HMAC-SHA*`). Verification always happens before decryption.
 - **Three-way key isolation:** separate keys for encryption/KEM, signatures (`*_ds`), and blind indexes (`*_bi`).
 - **Agility without downgrade:** data carries only key references (`org_id`, `key_label`, `key_version`); algorithms are resolved from the metadata store, never from the payload.
-- **Pure PQC and hybrid modes** for key establishment and signatures, selectable per key.
+- **Pure PQC and hybrid modes** for key establishment and signatures, selectable per key; hybrid signatures follow RFC 10073 (Composite ML-DSA).
+- **FIPS-validated deployments** through a profile setting that restricts the library to validated modules.
 - **Regulatory mandates, cryptographic baselines & transition guidance as data:** policy authorities and publications (NIST, RBI, EU, BSI, UK NCSC, Singapore CSA/MAS), dated algorithm rules and deadlines kept as history, preloaded policy profiles, and a policy evaluator that proposes transition actions.
 - **Live CBOM:** the metadata store doubles as a CycloneDX 1.6+ cryptographic bill of materials.
 - **Canonical byte encoding with test vectors**, so implementations in different languages produce identical signatures.

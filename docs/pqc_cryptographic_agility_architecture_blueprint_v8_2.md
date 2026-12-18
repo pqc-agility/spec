@@ -38,6 +38,10 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 29 | **Data-key derivation for KEM envelopes (`KEM_DEK:v1`):** HKDF-SHA-256 (SP 800-56C two-step KDF) over the shared secret, with a fixed component order for hybrid KEMs; test vector added. | 5.1, Appendix B |
 | 30 | **Hybrid scope clarified per NIST IR 8547:** hybrid applies only to key establishment and digital signatures; it is allowed, not required, and is expected to be temporary. AES, HMAC, and KMAC keys have no hybrid form. | 5.1 |
 | 31 | **Regulatory mandates, cryptographic baselines & transition guidance:** policy authorities, policy publications classified by category and legal force, dated rules and milestones kept as history, policy profiles, a policy evaluator, transition actions, and versioned policy data packs. | 3.4 |
+| 32 | **Composite signatures per RFC 10073:** hybrid signatures adopt Composite ML-DSA unchanged (`MLDSA65-Ed25519-SHA512` and others), replacing the earlier `HYBRID-ED25519-MLDSA65` name. | 4.2, 5.1 |
+| 33 | **Signature construction rules:** the ML-DSA context string is empty; signature bytes are never used as identifiers. | 5.1 |
+| 34 | **FIPS-validated deployments:** `require_validated_module` profile setting; the CBOM records the module and its CMVP certificate. | 6.3 |
+| 35 | **Compatibility data moved to companion documents:** runtime & provider matrix and FIPS module list, maintained separately as dated reference data. | 6.2, 6.3 |
 
 ---
 
@@ -173,7 +177,7 @@ The `encryption_algorithm`, `kem_algorithm`, `ds_algorithm`, and `blind_index_al
 
 #### 3.4.5 Policy Evaluator & Transition Actions
 * A **policy evaluator** runs at startup and on a schedule. It compares every active key version with its profile's effective policy and milestones.
-* Each finding is recorded as a `crypto_transition_actions` row—for example: *key label `customer-pii` version 3 uses `ML-DSA-65`; the assigned profile requires hybrid signatures from a given date; proposed action: provision version 4 with `HYBRID-ED25519-MLDSA65` by the internal due date.*
+* Each finding is recorded as a `crypto_transition_actions` row—for example: *key label `customer-pii` version 3 uses `ML-DSA-65`; the assigned profile requires hybrid signatures from a given date; proposed action: provision version 4 with `MLDSA65-Ed25519-SHA512` by the internal due date.*
 * The publication's legal force sets the severity of a finding:
 
 | Source | Severity |
@@ -226,7 +230,7 @@ Encryption/KEM keys and signature/blind-index keys are maintained in two separat
    * **IVs and nonces belong to each ciphertext, never to a key.** A fresh random IV is generated per encryption and stored with that ciphertext (Section 4.3). The IV length is set by the algorithm: **16 bytes for `AES-256-CTR`** and a **24-byte nonce for `XCHACHA20`** (draft-irtf-cfrg-xchacha). Reusing an IV under the same key in a counter or stream mode exposes the XOR of the plaintexts, so no shared-IV scope is offered.
    * All algorithm columns hold `algorithm_id` values from the algorithm registry (Section 3.4.3); a value outside the registry is rejected.
 2. **Signature & Blind-Index Metadata Table (`signature_auth_key_metadata` / `message_digital_signature_keys`):**
-   * **Ciphertext Signature / MAC Config (`*_ds`):** `ds_algorithm` (`ED25519`, `RSA-4096`, `ML-DSA-65`, `ML-DSA-87`, `SLH-DSA`, `HYBRID-ED25519-MLDSA65`, `HMAC-SHA256/384/512`), `pqc_mode`, `ds_output_encoding` (`BASE64` | `HEX`), and dedicated asymmetric/symmetric key references (`private_key_rel_kms_provided_ref`, `public_key_kms_provided_ref`, `ds_hmac_secret_key_kms_ref`).
+   * **Ciphertext Signature / MAC Config (`*_ds`):** `ds_algorithm` (`ED25519`, `RSA-4096`, `ML-DSA-65`, `ML-DSA-87`, `SLH-DSA`, composite `MLDSA65-Ed25519-SHA512` / `MLDSA87-ECDSA-P384-SHA512` / `MLDSA87-Ed448-SHAKE256` (RFC 10073), `HMAC-SHA256/384/512`), `pqc_mode`, `ds_output_encoding` (`BASE64` | `HEX`), and dedicated asymmetric/symmetric key references (`private_key_rel_kms_provided_ref`, `public_key_kms_provided_ref`, `ds_hmac_secret_key_kms_ref`).
    * **Dedicated Blind-Index Config (`*_bi` — Separate Key Material):** `blind_index_algorithm` (`HMAC-SHA256`, `HMAC-SHA384`, `HMAC-SHA512`, `KMAC256`), `bi_output_encoding` (`BASE64` | `HEX`), and dedicated `bi_hmac_secret_key` / `bi_hmac_secret_key_kms_ref`.
 
 * **Key Material Storage:** In production, key material lives in an external secrets store—**AWS Secrets Manager** or **HashiCorp Vault** for application keys, and **AWS KMS** or **HashiCorp Vault** for TDE keys—and the metadata tables hold only references (`*_kms_provided_ref`, `*_kms_ref`). Further providers plug in through the `ISecretKeyStore` adapter. The raw key columns (`symmetric_encryption_decryption_key`, `private_key`, `ds_hmac_secret_key`, `bi_hmac_secret_key`) and `key_storage_location_options = 'database_table'` are **dev/test only**; the library refuses to start in a production profile if either is in use.
@@ -313,6 +317,16 @@ Use this mode when **the writer must not be able to read** the data: B2B and wir
 * **Info:** the canonical encoding (Section 5.0) of `KEM_DEK:v1`, `org_id`, `key_label`, `key_version`, `kem_algorithm` (registry `algorithm_id`), `SHA-256(recipient public key)`, `kem_ciphertext`. Binding the ciphertext and the recipient's public key ties the derived key to this exact encapsulation, which a hybrid combiner needs outside a TLS handshake.
 * **Output:** 32 bytes (`L = 32`). A test vector is in Appendix B.4.
 * Applying the same derivation to pure ML-KEM is optional under FIPS 203 but used here so every KEM produces its `DEK` identically.
+* **Candidate:** X-Wing (`draft-connolly-cfrg-xwing-kem`), a hybrid KEM combining ML-KEM-768 and X25519 with its own combiner, already available in Apple CryptoKit, is a registry candidate once finalized. If adopted, its output is still passed through `KEM_DEK:v1`.
+
+**Signature Construction (`*_ds`):**
+* **ML-DSA context string:** FIPS 204 accepts an optional context string (`ctx`). This specification fixes **`ctx` as empty** for every ML-DSA signature, pure or composite, because domain separation is already carried inside the canonical signed input (Section 5.0). A non-empty context would produce signatures that other implementations cannot verify.
+* **Composite (hybrid) signatures follow RFC 10073 unchanged** (*Composite ML-DSA for use in X.509 Public Key Infrastructure*, November 2026). For a canonical signed input `M`, each component signs `M' = Prefix || Label || len(ctx) || ctx || PH(M)`, where `Prefix` is the ASCII string `CompositeAlgorithmSignatures2025`, `Label` is fixed per combination (e.g., `COMPSIG-MLDSA65-Ed25519-SHA512`), `ctx` is empty, and `PH` is the combination's pre-hash (e.g., SHA-512). The ML-DSA component signs `M'` with `Label` as its own context value, per the RFC.
+  * **Encoding:** the ML-DSA signature followed by the classical signature; ML-DSA's fixed signature length makes the split unambiguous.
+  * **Verification:** the composite signature is valid **only if both components verify**, matching NIST IR 8547 §3.2.2.
+  * **Keys:** both component keys are freshly generated for the composite and never reused in standalone or other composite keys. They are stored together as one structured secret in the secrets store, in the component order defined by the registry.
+  * **Security properties:** existentially unforgeable if either component is; weakly non-separable (removing one component leaves detectable traces). The composite is **not strongly unforgeable**.
+* **Signature bytes are never identifiers:** signatures are not used as keys for de-duplication, caching, or lookups; record, message, and webhook identifiers serve those purposes. This makes the lack of strong unforgeability irrelevant to the design.
 
 **Recommended Defaults:**
 
@@ -322,7 +336,7 @@ Use this mode when **the writer must not be able to read** the data: B2B and wir
 | Payload encryption | `AES-256-CTR` | `XCHACHA20` — supported, disabled in every preloaded profile (not endorsed by the NIST or BSI baselines; not usable where FIPS 140-validated modules are required) |
 | Key encapsulation (Mode B) | `ML-KEM-768` (Cat 3) | `ML-KEM-1024` (Cat 5); hybrid `X25519MLKEM768` |
 | Data-key derivation (Mode B) | `HKDF-SHA-256` (`KEM_DEK:v1`) | — |
-| Signatures (`*_ds`) | `ML-DSA-65` | `ML-DSA-87`, `SLH-DSA`; hybrid `HYBRID-ED25519-MLDSA65` (both components must verify) |
+| Signatures (`*_ds`) | `ML-DSA-65` | `ML-DSA-87`, `SLH-DSA`; composite `MLDSA65-Ed25519-SHA512`, `MLDSA87-ECDSA-P384-SHA512`, `MLDSA87-Ed448-SHAKE256` (RFC 10073; both components must verify) |
 | Blind index (`*_bi`) | `HMAC-SHA512` | `HMAC-SHA256/384`, `KMAC256` |
 
 * **Pure PQC and hybrid:** hybrid applies only to public-key operations—key establishment (Mode B, B2B encryption) and digital signatures. Two modes are supported, selected per key: **pure PQC** (`pqc_mode` / `kem_mode = 'pure_pqc'`, the recommended default) and **hybrid** (`'hybrid_pqc'`). NIST IR 8547 (§3.2) allows hybrid but does not require it, leaves the choice to each application, and expects it to be *"temporary measures that lead to a second transition to cryptographic tools that use only PQC algorithms"*. A hybrid key-establishment or dual-signature scheme can be FIPS 140-validated when at least one component is NIST-approved, and a dual signature is valid only when **all** component signatures verify (§3.2.2). Some national baselines go further; for example, BSI is reported to require lattice-based PQC key establishment in hybrid form. Because the mode is chosen per key—and therefore per tenant or partner through policy profiles (Section 3.4)—one deployment can apply pure PQC under one publication and hybrid under another.
@@ -418,22 +432,21 @@ The wrapper library exposes a uniform, algorithm-agnostic interface contract (`I
 
 **Capability-Gated Algorithms:** which algorithms can be enabled depends on the language, the cryptographic libraries installed, and their versions. At startup the library detects the available providers and builds a capability list. If the metadata store references an algorithm that is not available, the library **refuses to start** rather than failing on the first request. Each deployment documents its providers so the matching configuration can be enabled.
 
-Indicative provider requirements (verify against the versions actually deployed; the startup capability check is authoritative):
+**Compatibility reference data:** support for each algorithm differs by language, runtime, and library, and changes every few months, so it is maintained outside this specification as dated reference data:
+* [Runtime & Provider Compatibility Matrix](compatibility/runtime-and-provider-matrix.md) — Java and other JVM languages, .NET, Node.js, Python, Go, Rust, PHP, Ruby, Swift, and C/C++, with minimum versions, backends, and suggested integration paths; plus support for each algorithm across OpenSSL, AWS-LC, libsodium, liboqs, and RustCrypto.
+* [FIPS 140-3 Validated Modules](compatibility/fips-modules.md) — validated modules that include post-quantum algorithms.
 
-| Algorithm | OpenSSL 3.5+ | libsodium | liboqs / oqsprovider | Rust core | Language runtimes (examples) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `AES-256-CTR` | Yes | No | — | Yes | Java, .NET, Go, Node.js |
-| `XCHACHA20` (disabled in preloaded profiles) | **No** | Yes | — | Yes | Via libsodium bindings |
-| `ML-KEM-768/1024` | Yes | No | Yes | Yes | Java 24+ (JEP 496), .NET 10, Go 1.24+ |
-| Hybrid `X25519MLKEM768` | Yes | No | Composed | Composed | Composed from X25519 + ML-KEM, with `KEM_DEK:v1` derivation (Section 5.1) |
-| `HKDF-SHA-256` | Yes | Yes | — | Yes | .NET 5+, Go 1.24+, Node.js; Java via the KDF API or Bouncy Castle |
-| `ML-DSA-65/87` | Yes | No | Yes | Yes | Java 24+ (JEP 497), .NET 10 |
-| `SLH-DSA` | Yes | No | Yes | Yes | .NET 10 |
-| `HQC-KEM` | No | No | Yes | Via liboqs | — |
-| `Ed25519` | Yes | Yes | — | Yes | Java 15+, .NET (via OpenSSL), Go, Node.js |
-| `HMAC-SHA256/384/512` | Yes | SHA-256/512 | — | Yes | All |
-| `KMAC256` | Yes | No | — | Yes | Varies |
-| Hybrid `HYBRID-ED25519-MLDSA65` | Composed by the library from its components | | | | |
+In summary (December 2026): Java, .NET, Node.js, and Go provide native ML-KEM and ML-DSA; PHP and Ruby rely on the Rust core or third-party extensions; SLH-DSA is absent from the Python and Go standard offerings; and composite ML-DSA is built in only to .NET (experimental) and Bouncy Castle. This uneven support is the reason the blueprint offers both deployment architectures.
+
+### 6.3 FIPS-Validated Deployments
+Some deployments—for example, US federal systems and many regulated financial and healthcare environments—require cryptography to run inside a **FIPS 140-3 validated module**. Validation applies to a specific module build, not to a programming language: a Rust, Java, or Go application is compliant when its cryptographic operations run inside a validated module.
+
+* **Profile setting:** a policy profile may set `require_validated_module = true`. The library then accepts only providers backed by a validated module and only algorithms inside that module's approved list; any other configuration causes it to refuse to start.
+* **Validated backends for the Rust core:** `aws-lc-rs` with its `fips` feature (AWS-LC FIPS module) or the `openssl` crate with the OpenSSL FIPS provider. RustCrypto crates and libsodium are not validated and are used only when the profile does not require a validated module.
+* **Native paths:** the OpenSSL FIPS provider (C/C++, Node.js, Python, .NET on Linux), the Go Cryptographic Module (Go), and Bouncy Castle FIPS (Java).
+* **Hybrid schemes:** permitted in FIPS mode when the ML-KEM or ML-DSA component runs inside the validated module (NIST IR 8547 §3.2).
+* **CBOM evidence:** the runtime CBOM records the module name, version, and CMVP certificate number in use, alongside each key version's algorithms.
+* As of December 2026, the OpenSSL FIPS Provider 3.5.9 (CMVP #5586) covers the full NIST profile used by this blueprint (ML-KEM, ML-DSA, SLH-DSA, AES-256-CTR, HMAC, HKDF, KMAC). Current certificates are listed in the [FIPS module reference](compatibility/fips-modules.md) and must be confirmed on the NIST CMVP site.
 
 ---
 
@@ -459,6 +472,10 @@ Rotation is **manually triggered** by an authorized administrator through the li
 * **NIST SP 800-131A & SP 800-227:** *Cryptographic Algorithm Transitions & Recommendations for Key-Encapsulation Mechanisms*
 * **NIST SP 800-56C:** *Recommendation for Key-Derivation Methods in Key-Establishment Schemes*
 * **RFC 5869 (May 2010):** *HMAC-based Extract-and-Expand Key Derivation Function (HKDF)*
+* **RFC 10073 (November 2026):** *Composite Module-Lattice-Based Digital Signature Algorithm (ML-DSA) for use in X.509 Public Key Infrastructure* — https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-sigs/
+* **draft-ietf-pquip-hybrid-signature-spectrums:** *Hybrid Signature Spectrums* (design properties of hybrid signatures, including non-separability)
+* **draft-connolly-cfrg-xwing-kem:** *X-Wing: General-Purpose Hybrid Post-Quantum KEM*
+* **NIST CMVP:** *Cryptographic Module Validation Program — validated modules search* — https://csrc.nist.gov/projects/cryptographic-module-validation-program/validated-modules/search
 * **BSI TR-02102-1:** *Cryptographic Mechanisms: Recommendations and Key Lengths*
 * **draft-irtf-cfrg-xchacha:** *XChaCha: eXtended-nonce ChaCha and AEAD_XChaCha20_Poly1305*
 * **US Executive Order 14412 (June 22, 2026):** *Securing the Nation Against Advanced Cryptographic Attacks* — https://www.federalregister.gov/documents/2026/06/25/2026-12909/securing-the-nation-against-advanced-cryptographic-attacks
@@ -549,7 +566,7 @@ CREATE TABLE `message_digital_signature_keys` (
   `counterparty_id` varchar(100) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Partner identifier when key_owner = counterparty',
   `public_key_fingerprint` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Hex SHA-256 of the public key; checked on every fetch from the secrets store',
   `key_storage_location_options` enum('database_table','database_server','application_server','self_hosted_key_vault','third_party_hosted_managed_key_vault','third_party_hosted_key_vault_with_self_managed_keys') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
-  `ds_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL COMMENT 'e.g., ED25519, RSA-4096, ML-DSA-65, ML-DSA-87, SLH-DSA-SHA2-128s, HYBRID-ED25519-MLDSA65, HMAC-SHA256/384/512',
+  `ds_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL COMMENT 'e.g., ED25519, RSA-4096, ML-DSA-65, ML-DSA-87, SLH-DSA-SHA2-128s, MLDSA65-Ed25519-SHA512, HMAC-SHA256/384/512',
   `algorithm_type` enum('symmetric','asymmetric') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
   `pqc_mode` enum('none','pure_pqc','hybrid_pqc') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'none',
   `classical_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
