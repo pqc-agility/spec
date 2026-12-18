@@ -1,0 +1,26 @@
+# Policy Data Packs
+
+Versioned, dated reference data for the policy model of [Blueprint v8.2](../docs/pqc_cryptographic_agility_architecture_blueprint_v8_2.md), Section 7: policy authorities, policy publications, algorithm rules, milestones, non-algorithm requirements, and preloaded default profiles.
+
+| Pack | Version | Published | Notes |
+| :--- | :--- | :--- | :--- |
+| [`pqca-core`](core/2026.12.0/README.md) | 2026.12.0 | 2026-12-18 | First pack: NIST, US federal mandates, RBI, CERT-In, EU, BSI, UK NCSC, Singapore CSA and MAS; five default profiles |
+
+## Format
+* **`pack.json`** is the source of truth, validated by [`policy-data-pack-v1.schema.json`](../interfaces/schemas/policy-data-pack-v1.schema.json). Entities are referenced by natural keys (authority `short_name`, publication `short_ref`, milestone and requirement `key`, profile `profile_name`); there are no identifiers in the file.
+* **Identifiers** are derived at import time as deterministic UUIDv8 values from the pack name and each natural key, so every installation gets the same identifiers and an entity keeps its identifier across pack versions.
+* **Provenance:** every publication, rule, milestone, and requirement records `verification_status` (`primary_source`, `secondary_source`, `needs_verification`) and a `source_reference`.
+* **Dates:** ISO 8601; dates known only to the month or year carry a precision and are stored as the last day of that month or year.
+
+## Versioning
+* Versions follow `YYYY.MM.N`. A new version is released when an authority publishes or changes a relevant publication.
+* **Facts are never edited in place.** A changed rule, milestone, or requirement is added as a new entry whose `supersedes` names the entry it replaces; importing adds the new rows and preserves history (Blueprint Section 7.3).
+* A new pack version may also raise an entry's `verification_status` after the source has been checked.
+
+## Tools
+| Tool | Purpose |
+| :--- | :--- |
+| [`tools/pack_to_mysql.py`](tools/pack_to_mysql.py) | Validates references (authorities, publications, registry algorithm names, setting coverage, date precision) and generates the idempotent MySQL import |
+| [`tests/pack_checks.sql`](tests/pack_checks.sql) | Post-import checks, including rule resolution over time and profile settings |
+
+These packs may move to a dedicated repository with their own release cadence once library releases begin.

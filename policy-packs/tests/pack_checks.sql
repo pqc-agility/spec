@@ -1,0 +1,68 @@
+-- =============================================================================
+-- PQC Agility — policy pack checks for pqca-core 2026.12.0
+-- Run after schema/mysql/01-09 and pack.mysql.sql (importing the pack twice must not
+-- change any count). Every row must show 'passed'.
+-- =============================================================================
+DROP DATABASE IF EXISTS `pqca_pack_tests`;
+CREATE DATABASE `pqca_pack_tests`;
+USE `pqca_pack_tests`;
+CREATE TABLE `results` (`test_name` varchar(200), `outcome` varchar(10));
+DELIMITER //
+CREATE PROCEDURE `expect_true`(IN tname VARCHAR(200), IN cond BOOLEAN)
+BEGIN INSERT INTO `results` VALUES (tname, IF(cond, 'passed', 'failed')); END//
+-- Applicable rule for a publication and algorithm on a date: the non-superseded rule with
+-- the latest effective_from on or before that date (Blueprint Section 7.4).
+CREATE FUNCTION `rule_on`(pub VARCHAR(100), alg VARCHAR(64), d DATE) RETURNS VARCHAR(30) READS SQL DATA
+BEGIN
+  RETURN (SELECT r.rule_status FROM security_keys.v_current_publication_algorithm_rules r
+          JOIN security_keys.policy_publications p ON p.publication_id = r.publication_id
+          JOIN security_keys.crypto_algorithm_registry a ON a.algorithm_id = r.algorithm_id
+          WHERE p.short_ref = pub AND a.algorithm_name = alg AND r.effective_from <= d
+          ORDER BY r.effective_from DESC LIMIT 1);
+END//
+DELIMITER ;
+
+CALL expect_true('One data pack recorded', (SELECT COUNT(*) FROM security_keys.crypto_policy_data_packs) = 1);
+CALL expect_true('10 authorities', (SELECT COUNT(*) FROM security_keys.policy_authorities) = 10);
+CALL expect_true('14 publications', (SELECT COUNT(*) FROM security_keys.policy_publications) = 14);
+CALL expect_true('40 algorithm rules', (SELECT COUNT(*) FROM security_keys.publication_algorithm_rules) = 40);
+CALL expect_true('23 milestones', (SELECT COUNT(*) FROM security_keys.publication_milestones) = 23);
+CALL expect_true('4 requirements', (SELECT COUNT(*) FROM security_keys.publication_requirements) = 4);
+CALL expect_true('5 preloaded profiles', (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles WHERE is_preloaded = 1) = 5);
+CALL expect_true('Every profile has a setting for every registry algorithm',
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings) = 5 * (SELECT COUNT(*) FROM security_keys.crypto_algorithm_registry));
+CALL expect_true('Every preloaded profile and setting has a history snapshot',
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles_history) = 5
+  AND (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings_history) = (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings));
+CALL expect_true('Identifiers are lowercase UUIDv8',
+  (SELECT COUNT(*) FROM security_keys.policy_publications WHERE NOT REGEXP_LIKE(publication_id, '^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$', 'c')) = 0);
+CALL expect_true('Every publication records provenance', (SELECT COUNT(*) FROM security_keys.policy_publications WHERE verification_status IS NULL) = 0);
+
+-- Rule resolution over time (NIST IR 8547, Table 2)
+CALL expect_true('Ed25519 acceptable on 2027-01-01', rule_on('NIST IR 8547', 'Ed25519', '2027-01-01') = 'acceptable');
+CALL expect_true('Ed25519 deprecated on 2031-01-01', rule_on('NIST IR 8547', 'Ed25519', '2031-01-01') = 'deprecated');
+CALL expect_true('Ed25519 disallowed on 2036-01-01', rule_on('NIST IR 8547', 'Ed25519', '2036-01-01') = 'disallowed');
+CALL expect_true('RSA-4096 still acceptable on 2030-12-31', rule_on('NIST IR 8547', 'RSA-4096', '2030-12-31') = 'acceptable');
+CALL expect_true('Hybrid KEM acceptable under NIST IR 8547', rule_on('NIST IR 8547', 'X25519MLKEM768', '2040-01-01') = 'acceptable');
+CALL expect_true('ML-KEM-768 approved under FIPS 203', rule_on('FIPS 203', 'ML-KEM-768', '2026-12-18') = 'approved');
+CALL expect_true('No rule for XChaCha20 in any publication', (SELECT COUNT(*) FROM security_keys.publication_algorithm_rules r JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE a.algorithm_name = 'XCHACHA20') = 0);
+
+-- Milestones and profiles
+CALL expect_true('Earliest key-establishment deadline for NIST_FIPS is 2030-12-31',
+  (SELECT MIN(m.due_date) FROM security_keys.v_current_publication_milestones m
+   JOIN security_keys.crypto_policy_profile_publications pp ON pp.publication_id = m.publication_id
+   JOIN security_keys.crypto_policy_profiles pr ON pr.profile_id = pp.profile_id
+   WHERE pr.profile_name = 'NIST_FIPS' AND m.milestone_type = 'key_establishment_migrated') = '2030-12-31');
+CALL expect_true('Year-precision milestones stored as 31 December',
+  (SELECT COUNT(*) FROM security_keys.publication_milestones WHERE due_date_precision = 'year' AND DATE_FORMAT(due_date, '%m-%d') <> '12-31') = 0);
+CALL expect_true('NIST_FIPS requires validated modules', (SELECT require_validated_module FROM security_keys.crypto_policy_profiles WHERE profile_name = 'NIST_FIPS') = 1);
+CALL expect_true('XChaCha20 disabled in every preloaded profile',
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE a.algorithm_name = 'XCHACHA20' AND s.enabled = 1) = 0);
+CALL expect_true('EU_BSI_HYBRID disables standalone ML-KEM and enables the hybrid KEM',
+  (SELECT s.enabled FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'EU_BSI_HYBRID' AND a.algorithm_name = 'ML-KEM-768') = 0
+  AND (SELECT s.enabled FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'EU_BSI_HYBRID' AND a.algorithm_name = 'X25519MLKEM768') = 1);
+CALL expect_true('RBI profile follows the proposed Q-SAFE report as not yet in force',
+  (SELECT p.legal_force FROM security_keys.policy_publications p JOIN security_keys.crypto_policy_profile_publications pp USING (publication_id) JOIN security_keys.crypto_policy_profiles pr USING (profile_id) WHERE pr.profile_name = 'RBI' AND p.short_ref = 'RBI Q-SAFE') = 'not_yet_in_force');
+
+SELECT `outcome`, COUNT(*) AS tests FROM `results` GROUP BY `outcome`;
+SELECT `test_name` FROM `results` WHERE `outcome` <> 'passed';

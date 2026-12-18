@@ -203,6 +203,9 @@ record EffectivePolicy {
 }
 
 interface IPolicyAdministration {
+  // Validates the pack (schemas/policy-data-pack-v1.schema.json and reference checks), inserts
+  // only rows that do not exist (deterministic UUIDv8 identifiers), writes history snapshots for
+  // preloaded profiles and settings, and appends a data_pack_imported audit event.
   importDataPack(pack: Bytes, expectedSha256: String, actor: ActorContext) -> Uuid
   setAlgorithmEnabled(profileId: Uuid, algorithmId: String, enabled: Boolean, reason: String, actor: ActorContext)
   assignProfile(profileId: Uuid, subject: PolicySubject, effectiveFrom: Instant, actor: ActorContext)

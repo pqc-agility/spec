@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcagility.dev/schemas/policy-data-pack-v1.schema.json",
+  "title": "Policy data pack (pqca-policy-pack/v1)",
+  "description": "Versioned, dated policy reference data (Blueprint v8.2, Section 7.6). Entities are referenced by natural keys; identifiers are derived deterministically when the pack is imported.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pack_format", "pack_name", "pack_version", "published_date", "description", "disclaimer", "authorities", "publications", "algorithm_rules", "milestones", "requirements", "profiles", "algorithm_setting_sets"],
+  "properties": {
+    "pack_format": { "const": "pqca-policy-pack/v1" },
+    "pack_name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$" },
+    "pack_version": { "type": "string", "pattern": "^[0-9]{4}\\.[0-9]{2}\\.[0-9]+$" },
+    "published_date": { "$ref": "#/$defs/date" },
+    "description": { "type": "string" },
+    "disclaimer": { "type": "string" },
+    "conventions": { "type": "object", "additionalProperties": { "type": "string" } },
+    "authorities": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["short_name", "name", "jurisdiction", "authority_type"],
+      "properties": {
+        "short_name": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9-]*$" },
+        "name": { "type": "string" }, "jurisdiction": { "type": "string" },
+        "authority_type": { "enum": ["statutory_regulator", "standards_body", "national_cybersecurity_agency", "government_executive", "supranational_body"] },
+        "website_url": { "type": "string", "format": "uri" } } } },
+    "publications": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["short_ref", "authority", "title", "publication_type", "publication_category", "legal_force", "lifecycle_status", "publication_date", "publication_date_precision", "verification_status"],
+      "properties": {
+        "short_ref": { "type": "string" }, "authority": { "type": "string" }, "title": { "type": "string" },
+        "publication_type": { "enum": ["regulation", "directive", "executive_order", "memorandum", "master_direction", "notice", "circular", "code_of_practice", "standard", "technical_guideline", "report", "roadmap", "consultation", "guidance"] },
+        "publication_category": { "enum": ["binding_mandate", "cryptographic_baseline", "transition_guidance", "proposed"] },
+        "legal_force": { "enum": ["binding", "binding_within_scope", "de_facto", "advisory", "not_yet_in_force"] },
+        "applicability_scope": { "type": "string" },
+        "lifecycle_status": { "enum": ["draft", "consultation", "final", "superseded", "withdrawn"] },
+        "version_label": { "type": "string" },
+        "publication_date": { "$ref": "#/$defs/date" }, "publication_date_precision": { "$ref": "#/$defs/precision" },
+        "effective_date": { "$ref": "#/$defs/date" },
+        "url": { "type": "string", "format": "uri" },
+        "supersedes": { "type": "string" },
+        "verification_status": { "$ref": "#/$defs/verification" }, "notes": { "type": "string" } } } },
+    "algorithm_rules": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["publication", "algorithm_name", "rule_status", "effective_from", "source_reference", "verification_status"],
+      "properties": {
+        "publication": { "type": "string" }, "algorithm_name": { "type": "string" },
+        "rule_status": { "enum": ["approved", "approved_hybrid_only", "acceptable", "legacy_use", "deprecated", "disallowed"] },
+        "effective_from": { "$ref": "#/$defs/date" }, "scope": { "type": "string" },
+        "source_reference": { "type": "string" }, "supersedes": { "type": "string" },
+        "verification_status": { "$ref": "#/$defs/verification" }, "notes": { "type": "string" } } } },
+    "milestones": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["key", "publication", "milestone_type", "due_date", "due_date_precision", "description", "source_reference", "verification_status"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" }, "publication": { "type": "string" },
+        "milestone_type": { "enum": ["cbom_inventory", "migration_plan", "key_establishment_migrated", "signatures_migrated", "deprecation", "disallowance", "migration_completed", "other"] },
+        "scope": { "type": "string" }, "due_date": { "$ref": "#/$defs/date" }, "due_date_precision": { "$ref": "#/$defs/precision" },
+        "description": { "type": "string" }, "source_reference": { "type": "string" }, "supersedes": { "$ref": "#/$defs/key" },
+        "verification_status": { "$ref": "#/$defs/verification" } } } },
+    "requirements": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["key", "publication", "requirement_type", "description", "source_reference", "verification_status"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" }, "publication": { "type": "string" },
+        "requirement_type": { "enum": ["cbom_format", "reporting", "inventory", "vendor_disclosure", "governance", "other"] },
+        "description": { "type": "string" }, "due_date": { "$ref": "#/$defs/date" }, "due_date_precision": { "$ref": "#/$defs/precision" },
+        "source_reference": { "type": "string" }, "supersedes": { "$ref": "#/$defs/key" },
+        "verification_status": { "$ref": "#/$defs/verification" } } } },
+    "profiles": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["profile_name", "description", "planning_lead_time_months", "require_validated_module", "publications", "algorithm_settings"],
+      "properties": {
+        "profile_name": { "type": "string", "pattern": "^[A-Z0-9_]+$" }, "description": { "type": "string" },
+        "planning_lead_time_months": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "require_validated_module": { "type": "boolean" },
+        "publications": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "algorithm_settings": { "type": "string" }, "notes": { "type": "string" } } } },
+    "algorithm_setting_sets": { "type": "object", "additionalProperties": {
+      "type": "object", "additionalProperties": false, "required": ["enabled", "disabled"],
+      "properties": { "enabled": { "type": "array", "items": { "type": "string" } }, "disabled": { "type": "array", "items": { "type": "string" } } } } }
+  },
+  "$defs": {
+    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "precision": { "enum": ["day", "month", "year"] },
+    "verification": { "enum": ["primary_source", "secondary_source", "needs_verification"] },
+    "key": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" }
+  }
+}
