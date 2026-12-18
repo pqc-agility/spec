@@ -9,7 +9,7 @@
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS `app_service_example`
-  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
+  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE `app_service_example`;
 
 -- -----------------------------------------------------------------------------
@@ -25,7 +25,7 @@ CREATE TABLE `crypto_envelopes` (
   `record_pk`              varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `column_name`            varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `org_id`                 char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
-  `key_label`              varchar(200) NOT NULL,
+  `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `key_version`            int UNSIGNED NOT NULL,
   `data_subject_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Mode C only',
   `row_version`            int UNSIGNED DEFAULT NULL,
@@ -41,7 +41,7 @@ CREATE TABLE `crypto_envelopes` (
   KEY `idx_ce_bi` (`service_name`, `table_name`, `column_name`, `value_bi`),
   KEY `idx_ce_key` (`key_label`, `key_version`),
   KEY `idx_ce_subject` (`data_subject_id`)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- -----------------------------------------------------------------------------
 -- Wire replay protection (Section 9.5). A cache with TTL may replace these tables.
@@ -54,7 +54,7 @@ CREATE TABLE `wire_replay_guard` (
   `recorded_at`            datetime(6) NOT NULL,
   PRIMARY KEY (`sender_org_id`, `channel`, `message_id`),
   KEY `idx_wrg_expiry` (`expires_at`)
-) ENGINE=InnoDB COMMENT='Rows are recorded only after successful verification; purge expired rows';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Rows are recorded only after successful verification; purge expired rows';
 
 CREATE TABLE `wire_sequence_state` (
   `sender_org_id`          char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -64,7 +64,7 @@ CREATE TABLE `wire_sequence_state` (
   `last_sequence`          bigint UNSIGNED NOT NULL,
   `updated_at`             datetime(6) NOT NULL,
   PRIMARY KEY (`sender_org_id`, `channel`, `session_id`, `stream_id`)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- -----------------------------------------------------------------------------
 -- Inline binding example (Pattern A, Section 8.3, 10): a customers table where `email` is
@@ -80,7 +80,7 @@ CREATE TABLE `customers_example` (
   `email_bi`               varchar(150) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `date_of_birth`          text CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Mode C: encrypted with the subject key',
   `date_of_birth_ds`       text CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
-  `key_label`              varchar(200) NOT NULL,
+  `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `key_version`            int UNSIGNED NOT NULL,
   `row_version`            int UNSIGNED NOT NULL DEFAULT 1,
   `created_datetime`       datetime(6) NOT NULL,
@@ -91,4 +91,4 @@ CREATE TABLE `customers_example` (
   KEY `idx_cust_email_bi` (`email_bi`),
   KEY `idx_cust_key` (`org_id`, `key_label`, `key_version`),
   KEY `idx_cust_subject` (`data_subject_id`)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

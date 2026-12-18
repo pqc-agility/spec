@@ -5,7 +5,7 @@
 -- =============================================================================
 -- History rule: policy facts (rules, milestones, requirements) are append-only. A change is
 -- a NEW row whose supersedes_*_id points at the row it replaces; existing rows are never
--- updated or deleted. The current view of each fact is "rows not superseded by any other row"
+-- updated or deleted (no role is granted UPDATE or DELETE on these tables). The current view of each fact is "rows not superseded by any other row"
 -- (see the v_current_* views). recorded_at is when the fact became known.
 -- =============================================================================
 USE `security_keys`;
@@ -24,7 +24,7 @@ CREATE TABLE `crypto_policy_data_packs` (
   `imported_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   PRIMARY KEY (`data_pack_id`),
   UNIQUE KEY `uk_cpdp_name_version` (`pack_name`, `pack_version`)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- -----------------------------------------------------------------------------
 -- Policy authorities (Section 7.1)
@@ -43,7 +43,7 @@ CREATE TABLE `policy_authorities` (
   PRIMARY KEY (`authority_id`),
   UNIQUE KEY `uk_pa_short_name` (`short_name`),
   CONSTRAINT `fk_pa_pack` FOREIGN KEY (`data_pack_id`) REFERENCES `crypto_policy_data_packs` (`data_pack_id`)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- -----------------------------------------------------------------------------
 -- Policy publications (Section 7.1) — legal force is recorded per publication
@@ -73,7 +73,7 @@ CREATE TABLE `policy_publications` (
   CONSTRAINT `fk_pp_authority` FOREIGN KEY (`authority_id`) REFERENCES `policy_authorities` (`authority_id`),
   CONSTRAINT `fk_pp_supersedes` FOREIGN KEY (`supersedes_publication_id`) REFERENCES `policy_publications` (`publication_id`),
   CONSTRAINT `fk_pp_pack` FOREIGN KEY (`data_pack_id`) REFERENCES `crypto_policy_data_packs` (`data_pack_id`)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- -----------------------------------------------------------------------------
 -- Algorithm rules per publication — append-only history (Section 7.3)
@@ -81,7 +81,7 @@ CREATE TABLE `policy_publications` (
 CREATE TABLE `publication_algorithm_rules` (
   `rule_id`                char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `publication_id`         char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `algorithm_id`           varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `algorithm_id`           char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `rule_status`            enum('approved','approved_hybrid_only','acceptable','legacy_use','deprecated','disallowed') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `effective_from`         date NOT NULL,
   `scope`                  varchar(500) DEFAULT NULL,
@@ -97,7 +97,7 @@ CREATE TABLE `publication_algorithm_rules` (
   CONSTRAINT `fk_par_alg` FOREIGN KEY (`algorithm_id`) REFERENCES `crypto_algorithm_registry` (`algorithm_id`),
   CONSTRAINT `fk_par_supersedes` FOREIGN KEY (`supersedes_rule_id`) REFERENCES `publication_algorithm_rules` (`rule_id`),
   CONSTRAINT `fk_par_pack` FOREIGN KEY (`data_pack_id`) REFERENCES `crypto_policy_data_packs` (`data_pack_id`)
-) ENGINE=InnoDB COMMENT='Append-only';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only';
 
 -- -----------------------------------------------------------------------------
 -- Milestones per publication — append-only history; due_date is a full DATE
@@ -120,7 +120,7 @@ CREATE TABLE `publication_milestones` (
   CONSTRAINT `fk_pm_pub` FOREIGN KEY (`publication_id`) REFERENCES `policy_publications` (`publication_id`),
   CONSTRAINT `fk_pm_supersedes` FOREIGN KEY (`supersedes_milestone_id`) REFERENCES `publication_milestones` (`milestone_id`),
   CONSTRAINT `fk_pm_pack` FOREIGN KEY (`data_pack_id`) REFERENCES `crypto_policy_data_packs` (`data_pack_id`)
-) ENGINE=InnoDB COMMENT='Append-only';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only';
 
 -- -----------------------------------------------------------------------------
 -- Non-algorithm requirements per publication — append-only history
@@ -142,22 +142,8 @@ CREATE TABLE `publication_requirements` (
   CONSTRAINT `fk_pr_pub` FOREIGN KEY (`publication_id`) REFERENCES `policy_publications` (`publication_id`),
   CONSTRAINT `fk_pr_supersedes` FOREIGN KEY (`supersedes_requirement_id`) REFERENCES `publication_requirements` (`requirement_id`),
   CONSTRAINT `fk_pr_pack` FOREIGN KEY (`data_pack_id`) REFERENCES `crypto_policy_data_packs` (`data_pack_id`)
-) ENGINE=InnoDB COMMENT='Append-only';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only';
 
-DELIMITER //
-CREATE TRIGGER `trg_par_no_update` BEFORE UPDATE ON `publication_algorithm_rules` FOR EACH ROW
-BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'publication_algorithm_rules is append-only; insert a superseding row'; END//
-CREATE TRIGGER `trg_par_no_delete` BEFORE DELETE ON `publication_algorithm_rules` FOR EACH ROW
-BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'publication_algorithm_rules is append-only'; END//
-CREATE TRIGGER `trg_pm_no_update` BEFORE UPDATE ON `publication_milestones` FOR EACH ROW
-BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'publication_milestones is append-only; insert a superseding row'; END//
-CREATE TRIGGER `trg_pm_no_delete` BEFORE DELETE ON `publication_milestones` FOR EACH ROW
-BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'publication_milestones is append-only'; END//
-CREATE TRIGGER `trg_pr_no_update` BEFORE UPDATE ON `publication_requirements` FOR EACH ROW
-BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'publication_requirements is append-only; insert a superseding row'; END//
-CREATE TRIGGER `trg_pr_no_delete` BEFORE DELETE ON `publication_requirements` FOR EACH ROW
-BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'publication_requirements is append-only'; END//
-DELIMITER ;
 
 -- Current (not superseded) facts
 CREATE VIEW `v_current_publication_algorithm_rules` AS
@@ -182,6 +168,7 @@ CREATE TABLE `crypto_policy_profiles` (
   `is_preloaded`               boolean NOT NULL DEFAULT 0,
   `data_pack_id`               char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `status`                     enum('active','retired') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'active',
+  `record_version`         int UNSIGNED NOT NULL DEFAULT 1,
   `created_datetime`           datetime(6) NOT NULL,
   `created_datetime_epoch`     bigint NOT NULL,
   `created_by_sm_memb_id`      char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -191,7 +178,7 @@ CREATE TABLE `crypto_policy_profiles` (
   PRIMARY KEY (`profile_id`),
   UNIQUE KEY `uk_cpp_name` (`profile_name`),
   CONSTRAINT `fk_cpp_pack` FOREIGN KEY (`data_pack_id`) REFERENCES `crypto_policy_data_packs` (`data_pack_id`)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE `crypto_policy_profile_publications` (
   `profile_id`             char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -201,22 +188,23 @@ CREATE TABLE `crypto_policy_profile_publications` (
   PRIMARY KEY (`profile_id`, `publication_id`),
   CONSTRAINT `fk_cppp_profile` FOREIGN KEY (`profile_id`) REFERENCES `crypto_policy_profiles` (`profile_id`),
   CONSTRAINT `fk_cppp_pub` FOREIGN KEY (`publication_id`) REFERENCES `policy_publications` (`publication_id`)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- Which registry algorithms each profile enables (layer 3 of the algorithm model, Section 7.2).
 -- Only registry algorithms can appear; the code-level denylist is never represented here.
 CREATE TABLE `crypto_policy_profile_algorithm_settings` (
   `profile_id`             char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `algorithm_id`           varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `algorithm_id`           char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `enabled`                boolean NOT NULL,
   `reason`                 varchar(500) DEFAULT NULL,
+  `record_version`         int UNSIGNED NOT NULL DEFAULT 1,
   `last_updated_datetime`  datetime(6) NOT NULL,
   `last_updated_datetime_epoch` bigint NOT NULL,
   `last_updated_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   PRIMARY KEY (`profile_id`, `algorithm_id`),
   CONSTRAINT `fk_cpas_profile` FOREIGN KEY (`profile_id`) REFERENCES `crypto_policy_profiles` (`profile_id`),
   CONSTRAINT `fk_cpas_alg` FOREIGN KEY (`algorithm_id`) REFERENCES `crypto_algorithm_registry` (`algorithm_id`)
-) ENGINE=InnoDB COMMENT='Changes are recorded in key_lifecycle_audit_log (event_type profile_changed)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Changes are recorded in key_lifecycle_audit_log (event_type profile_changed)';
 
 CREATE TABLE `crypto_policy_profile_assignments` (
   `assignment_id`          char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -236,7 +224,7 @@ CREATE TABLE `crypto_policy_profile_assignments` (
     (`subject_type` = 'default' AND `org_id` IS NULL AND `counterparty_id` IS NULL) OR
     (`subject_type` = 'tenant' AND `org_id` IS NOT NULL AND `counterparty_id` IS NULL) OR
     (`subject_type` = 'counterparty' AND `counterparty_id` IS NOT NULL))
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- -----------------------------------------------------------------------------
 -- Transition actions produced by the policy evaluator (Section 7.5)
@@ -245,9 +233,9 @@ CREATE TABLE `crypto_transition_actions` (
   `action_id`              char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `profile_id`             char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `org_id`                 char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
-  `key_label`              varchar(200) DEFAULT NULL,
+  `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `key_version`            int UNSIGNED DEFAULT NULL,
-  `finding_type`           enum('algorithm_not_permitted','hybrid_required','milestone_due','requirement_due','non_endorsed_algorithm_enabled','validated_module_required','other') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `finding_type`           enum('algorithm_not_permitted','hybrid_required','milestone_due','requirement_due','non_endorsed_algorithm_enabled','validated_module_required','out_of_band_change','other') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `severity`               enum('violation','non_conformance','advisory','watch') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `publication_id`         char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `rule_id`                char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
@@ -259,6 +247,7 @@ CREATE TABLE `crypto_transition_actions` (
   `internal_due_date`      date DEFAULT NULL COMMENT 'external_due_date minus planning lead time',
   `state`                  enum('proposed','approved','in_progress','done','dismissed') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'proposed',
   `state_reason`           varchar(1000) DEFAULT NULL,
+  `record_version`         int UNSIGNED NOT NULL DEFAULT 1,
   `created_datetime`       datetime(6) NOT NULL,
   `created_datetime_epoch` bigint NOT NULL,
   `created_by_sm_memb_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -273,4 +262,4 @@ CREATE TABLE `crypto_transition_actions` (
   CONSTRAINT `fk_cta_rule` FOREIGN KEY (`rule_id`) REFERENCES `publication_algorithm_rules` (`rule_id`),
   CONSTRAINT `fk_cta_milestone` FOREIGN KEY (`milestone_id`) REFERENCES `publication_milestones` (`milestone_id`),
   CONSTRAINT `fk_cta_requirement` FOREIGN KEY (`requirement_id`) REFERENCES `publication_requirements` (`requirement_id`)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

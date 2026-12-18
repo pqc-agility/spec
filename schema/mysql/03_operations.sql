@@ -14,13 +14,14 @@ CREATE TABLE `field_crypto_policies` (
   `table_name`             varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `column_name`            varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `classification`         enum('not_sensitive','sensitive','sensitive_searchable','sensitive_low_cardinality') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `key_label`              varchar(200) DEFAULT NULL COMMENT 'NULL only when not_sensitive',
+  `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL only when not_sensitive',
   `key_scope`              enum('purpose','data_subject') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'purpose' COMMENT 'data_subject = Mode C (Section 9.2, 9.8)',
   `blind_index_mode`       enum('none','standalone','compound') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'none',
   `compound_bi_columns_json` json DEFAULT NULL COMMENT 'Ordered column list for compound blind indexes',
   `normalization_rule`     varchar(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'e.g., nfc_trim_lower',
   `storage_binding`        enum('inline','sidecar') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'inline',
   `status`                 enum('active','retired') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'active',
+  `record_version`         int UNSIGNED NOT NULL DEFAULT 1,
   `created_datetime`       datetime(6) NOT NULL,
   `created_datetime_epoch` bigint NOT NULL,
   `created_by_sm_memb_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -32,7 +33,7 @@ CREATE TABLE `field_crypto_policies` (
   CONSTRAINT `chk_fcp_key` CHECK (`classification` = 'not_sensitive' OR `key_label` IS NOT NULL),
   CONSTRAINT `chk_fcp_bi` CHECK (`blind_index_mode` = 'none' OR (`classification` IN ('sensitive_searchable','sensitive_low_cardinality') AND `normalization_rule` IS NOT NULL)),
   CONSTRAINT `chk_fcp_compound` CHECK (`blind_index_mode` <> 'compound' OR `compound_bi_columns_json` IS NOT NULL)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- -----------------------------------------------------------------------------
 -- Wire channel policies — configuration-based enablement (Section 9.5)
@@ -44,10 +45,11 @@ CREATE TABLE `wire_channel_policies` (
   `channel`                enum('b2b','ws','wt','webhook') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `direction`              enum('inbound','outbound','both') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `envelope_required`      boolean NOT NULL DEFAULT 1,
-  `signer_key_label`       varchar(200) NOT NULL COMMENT 'Own signing key label (outbound)',
-  `recipient_key_label`    varchar(200) NOT NULL COMMENT 'Payload protection key label',
+  `signer_key_label`       varchar(200) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Own signing key label (outbound)',
+  `recipient_key_label`    varchar(200) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Payload protection key label',
   `replay_window_seconds`  int UNSIGNED NOT NULL DEFAULT 300,
   `enabled`                boolean NOT NULL DEFAULT 1,
+  `record_version`         int UNSIGNED NOT NULL DEFAULT 1,
   `created_datetime`       datetime(6) NOT NULL,
   `created_datetime_epoch` bigint NOT NULL,
   `created_by_sm_memb_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -58,7 +60,7 @@ CREATE TABLE `wire_channel_policies` (
   KEY `idx_wcp_lookup` (`org_id`, `counterparty_id`, `channel`, `enabled`),
   CONSTRAINT `fk_wcp_counterparty` FOREIGN KEY (`counterparty_id`) REFERENCES `counterparties` (`counterparty_id`),
   CONSTRAINT `chk_wcp_window` CHECK (`replay_window_seconds` BETWEEN 1 AND 86400)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- -----------------------------------------------------------------------------
 -- Replica-based key rotation jobs and validation results (Section 11)
@@ -66,7 +68,7 @@ CREATE TABLE `wire_channel_policies` (
 CREATE TABLE `rotation_jobs` (
   `rotation_job_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `org_id`                 char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
-  `key_label`              varchar(200) NOT NULL,
+  `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `from_key_version`       int UNSIGNED NOT NULL,
   `to_key_version`         int UNSIGNED NOT NULL,
   `state`                  enum('planned','approved','running','validating','ready_for_cutover','cut_over','failed','cancelled') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'planned',
@@ -80,6 +82,7 @@ CREATE TABLE `rotation_jobs` (
   `started_datetime`       datetime(6) DEFAULT NULL,
   `finished_datetime`      datetime(6) DEFAULT NULL,
   `notes`                  varchar(2000) DEFAULT NULL,
+  `record_version`         int UNSIGNED NOT NULL DEFAULT 1,
   `created_datetime`       datetime(6) NOT NULL,
   `created_datetime_epoch` bigint NOT NULL,
   `last_updated_datetime`  datetime(6) DEFAULT NULL,
@@ -88,7 +91,7 @@ CREATE TABLE `rotation_jobs` (
   KEY `idx_rj_key_state` (`key_label`, `state`),
   CONSTRAINT `fk_rj_action` FOREIGN KEY (`transition_action_id`) REFERENCES `crypto_transition_actions` (`action_id`),
   CONSTRAINT `chk_rj_versions` CHECK (`to_key_version` > `from_key_version`)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE `rotation_validation_results` (
   `validation_result_id`   char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -104,7 +107,7 @@ CREATE TABLE `rotation_validation_results` (
   PRIMARY KEY (`validation_result_id`),
   KEY `idx_rvr_job` (`rotation_job_id`, `check_type`),
   CONSTRAINT `fk_rvr_job` FOREIGN KEY (`rotation_job_id`) REFERENCES `rotation_jobs` (`rotation_job_id`)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- -----------------------------------------------------------------------------
 -- Provider inventory — startup capability check results (CBOM evidence, Section 6.1, 6.2)
@@ -126,4 +129,4 @@ CREATE TABLE `crypto_provider_inventory` (
   PRIMARY KEY (`observation_id`),
   KEY `idx_cpi_node_time` (`node_id`, `observed_datetime`),
   KEY `idx_cpi_service` (`service_name`, `observed_datetime`)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

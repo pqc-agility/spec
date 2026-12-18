@@ -9,16 +9,16 @@
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS `security_subject_keys`
-  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
+  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE `security_subject_keys`;
 
 CREATE TABLE `data_subject_keys` (
   `subject_key_id`         char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `org_id`                 char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `data_subject_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Surrogate identifier (e.g., UUIDv7), never a natural identifier',
-  `key_label`              varchar(200) NOT NULL COMMENT 'Purpose key that wraps this subject key',
+  `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Purpose key that wraps this subject key',
   `wrapping_key_version`   int UNSIGNED NOT NULL COMMENT 'Updated when the purpose key rotates (re-wrap only)',
-  `wrap_algorithm`         varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'AES-256-KW',
+  `wrap_algorithm_name`    varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'AES-256-KW' COMMENT 'Registry algorithm_name (separate database, so no foreign key)',
   `wrapped_key`            varchar(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Base64 of the AES Key Wrap output (40 bytes for a 256-bit key)',
   `legal_hold`             boolean NOT NULL DEFAULT 0,
   `legal_hold_reason`      varchar(500) DEFAULT NULL COMMENT 'e.g., KYC / AML record retention; never personal data',
@@ -33,30 +33,22 @@ CREATE TABLE `data_subject_keys` (
   UNIQUE KEY `uk_dsk_subject_label` (`org_id`, `data_subject_id`, `key_label`),
   KEY `idx_dsk_rewrap` (`key_label`, `wrapping_key_version`),
   CONSTRAINT `chk_dsk_hold` CHECK (`legal_hold` = 0 OR `legal_hold_reason` IS NOT NULL)
-) ENGINE=InnoDB COMMENT='Erasure = DELETE of the row; separate, short backup retention';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Erasure = DELETE of the row; separate, short backup retention';
 
 USE `security_keys`;
 
 CREATE TABLE `data_subject_erasure_events` (
-  `erasure_seq`            bigint UNSIGNED NOT NULL AUTO_INCREMENT,
   `erasure_event_id`       char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `org_id`                 char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `data_subject_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `key_label`              varchar(200) DEFAULT NULL COMMENT 'NULL = all subject keys of this data subject',
+  `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL = all subject keys of this data subject',
   `outcome`                enum('executed','deferred_legal_hold','hold_released') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `request_ref`            varchar(200) NOT NULL COMMENT 'Authorizing request reference; no personal data',
   `actor_sm_memb_id`       char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `event_datetime`         datetime(6) NOT NULL,
   `event_datetime_epoch`   bigint NOT NULL,
-  PRIMARY KEY (`erasure_seq`),
-  UNIQUE KEY `uk_dsee_event` (`erasure_event_id`),
+  PRIMARY KEY (`erasure_event_id`),
   KEY `idx_dsee_subject` (`data_subject_id`),
   KEY `idx_dsee_time` (`event_datetime`)
-) ENGINE=InnoDB COMMENT='Append-only; replayed after any restore of security_subject_keys';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only (grants); replayed in UUIDv7 order after any restore of security_subject_keys';
 
-DELIMITER //
-CREATE TRIGGER `trg_dsee_no_update` BEFORE UPDATE ON `data_subject_erasure_events` FOR EACH ROW
-BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'data_subject_erasure_events is append-only'; END//
-CREATE TRIGGER `trg_dsee_no_delete` BEFORE DELETE ON `data_subject_erasure_events` FOR EACH ROW
-BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'data_subject_erasure_events is append-only'; END//
-DELIMITER ;

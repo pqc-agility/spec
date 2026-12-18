@@ -11,15 +11,15 @@
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS `security_keys_dev`
-  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
+  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE `security_keys_dev`;
 
 CREATE TABLE `dev_secret_store` (
   `secret_id`              char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `secret_kind`            enum('symmetric_key','private_key','public_key','certificate','structured_hybrid') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `algorithm_id`           varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `algorithm_name`         varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `secret_value_b64`       mediumtext CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Base64; hybrid keys as a JSON structure of components',
   `created_datetime`       datetime(6) NOT NULL,
   `created_datetime_epoch` bigint NOT NULL,
   PRIMARY KEY (`secret_id`)
-) ENGINE=InnoDB COMMENT='DEVELOPMENT AND TEST ONLY';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='DEVELOPMENT AND TEST ONLY';

@@ -1,12 +1,17 @@
 -- =============================================================================
 -- PQC Agility — Reference MySQL Schema (Blueprint v8.2)
--- 08: Roles and grants — the access model of Section 8.2 enforced by the database
+-- 09: Roles and grants — the access model of Section 8.2 enforced by the database
 -- =============================================================================
+-- Append-only tables (policy facts, audit log, erasure events, *_history) are protected by
+-- granting INSERT only: no role receives UPDATE or DELETE on them. Key metadata is never
+-- deleted: no role receives DELETE on the key tables.
+--
 -- Create accounts per environment and grant ONE role each, for example:
 --   CREATE USER 'svc_payments_rt'@'%' IDENTIFIED BY '...';
 --   GRANT 'pqca_runtime' TO 'svc_payments_rt'@'%';
 --   SET DEFAULT ROLE 'pqca_runtime' TO 'svc_payments_rt'@'%';
 -- Prefer short-lived credentials (Vault database secrets engine, RDS IAM authentication).
+-- Run after 08_history.sql (history tables must exist).
 -- =============================================================================
 
 CREATE ROLE IF NOT EXISTS 'pqca_runtime', 'pqca_provisioning', 'pqca_policy_admin', 'pqca_auditor', 'pqca_erasure_operator';
@@ -16,21 +21,29 @@ GRANT SELECT ON `security_keys`.* TO 'pqca_runtime';
 GRANT INSERT ON `security_keys`.`crypto_provider_inventory` TO 'pqca_runtime';
 GRANT SELECT, INSERT ON `security_subject_keys`.`data_subject_keys` TO 'pqca_runtime';
 
--- Provisioning: add key versions, change lifecycle states, import counterparty keys,
--- manage rotation jobs; every change is also written to the audit log.
+-- Provisioning: key versions, lifecycle states, counterparty keys, field and wire policies,
+-- rotation jobs; writes history snapshots and audit events in the same transaction.
 GRANT SELECT ON `security_keys`.* TO 'pqca_provisioning';
 GRANT INSERT, UPDATE ON `security_keys`.`message_encryption_keys` TO 'pqca_provisioning';
 GRANT INSERT, UPDATE ON `security_keys`.`message_digital_signature_keys` TO 'pqca_provisioning';
 GRANT INSERT, UPDATE ON `security_keys`.`message_blind_index_keys` TO 'pqca_provisioning';
 GRANT INSERT, UPDATE ON `security_keys`.`counterparties` TO 'pqca_provisioning';
-GRANT INSERT, UPDATE ON `security_keys`.`field_crypto_policies` TO 'pqca_provisioning';
-GRANT INSERT, UPDATE ON `security_keys`.`wire_channel_policies` TO 'pqca_provisioning';
+GRANT INSERT, UPDATE, DELETE ON `security_keys`.`field_crypto_policies` TO 'pqca_provisioning';
+GRANT INSERT, UPDATE, DELETE ON `security_keys`.`wire_channel_policies` TO 'pqca_provisioning';
 GRANT INSERT, UPDATE ON `security_keys`.`rotation_jobs` TO 'pqca_provisioning';
 GRANT INSERT ON `security_keys`.`rotation_validation_results` TO 'pqca_provisioning';
+GRANT INSERT ON `security_keys`.`message_encryption_keys_history` TO 'pqca_provisioning';
+GRANT INSERT ON `security_keys`.`message_digital_signature_keys_history` TO 'pqca_provisioning';
+GRANT INSERT ON `security_keys`.`message_blind_index_keys_history` TO 'pqca_provisioning';
+GRANT INSERT ON `security_keys`.`counterparties_history` TO 'pqca_provisioning';
+GRANT INSERT ON `security_keys`.`field_crypto_policies_history` TO 'pqca_provisioning';
+GRANT INSERT ON `security_keys`.`wire_channel_policies_history` TO 'pqca_provisioning';
+GRANT INSERT ON `security_keys`.`rotation_jobs_history` TO 'pqca_provisioning';
 GRANT INSERT ON `security_keys`.`key_lifecycle_audit_log` TO 'pqca_provisioning';
+GRANT UPDATE ON `security_keys`.`audit_chain_head` TO 'pqca_provisioning';
 GRANT SELECT, UPDATE ON `security_subject_keys`.`data_subject_keys` TO 'pqca_provisioning';
 
--- Policy administration: import data packs, manage profiles and transition actions.
+-- Policy administration: data packs, profiles, algorithm settings, transition actions.
 GRANT SELECT ON `security_keys`.* TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`crypto_policy_data_packs` TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`policy_authorities` TO 'pqca_policy_admin';
@@ -43,7 +56,11 @@ GRANT INSERT, DELETE ON `security_keys`.`crypto_policy_profile_publications` TO 
 GRANT INSERT, UPDATE ON `security_keys`.`crypto_policy_profile_algorithm_settings` TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`crypto_policy_profile_assignments` TO 'pqca_policy_admin';
 GRANT INSERT, UPDATE ON `security_keys`.`crypto_transition_actions` TO 'pqca_policy_admin';
+GRANT INSERT ON `security_keys`.`crypto_policy_profiles_history` TO 'pqca_policy_admin';
+GRANT INSERT ON `security_keys`.`crypto_policy_profile_algorithm_settings_history` TO 'pqca_policy_admin';
+GRANT INSERT ON `security_keys`.`crypto_transition_actions_history` TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`key_lifecycle_audit_log` TO 'pqca_policy_admin';
+GRANT UPDATE ON `security_keys`.`audit_chain_head` TO 'pqca_policy_admin';
 
 -- Erasure operator: execute data-subject erasure (delete the wrapped key, record the event).
 GRANT SELECT, DELETE, UPDATE ON `security_subject_keys`.`data_subject_keys` TO 'pqca_erasure_operator';

@@ -13,7 +13,7 @@ The library is organized as **ports and adapters**. Application code calls the *
    ▼  ports
  IKeyMetadataRepository · ISecretKeyStore · ICryptoProvider (provider chain) · IAlgorithmRegistry
  IPolicyRepository · IFieldPolicyRepository · IWireChannelPolicyRepository · IReplayGuardStore
- IStorageBindingAdapter · IDataSubjectKeyRepository · IAuditLog · IRotationJobRepository · IClock
+ IStorageBindingAdapter · IDataSubjectKeyRepository · IAuditLog · IRotationJobRepository · IClock · IIdGenerator
 ```
 
 ---
@@ -157,7 +157,7 @@ record ActorContext { actorId: Uuid, requestRef?: String, correlationId: Uuid }
 record KeyVersionRequest {
   orgId?: Uuid
   keyLabel: String
-  encryptionAlgorithm: String            // registry algorithm_id
+  encryptionAlgorithm: String            // registry algorithm_name; resolved to algorithm_id by the library
   kemAlgorithm?: String                  // Mode B
   dsAlgorithm: String
   blindIndexAlgorithm?: String
@@ -324,7 +324,10 @@ interface IReplayGuardStore {                      // MySQL: wire_replay_guard /
   advanceSequence(senderOrgId: Uuid, channel: WireChannel, sessionId: String, streamId: UInt64, sequence: UInt64) -> Boolean  // false if not greater
 }
 
-interface IAuditLog {                              // MySQL: key_lifecycle_audit_log (append-only, hash-chained)
+interface IAuditLog {                              // MySQL: key_lifecycle_audit_log + audit_chain_head
+  // append() locks audit_chain_head (SELECT ... FOR UPDATE), links prev_row_hash to the head,
+  // inserts the event, and advances the head, in one transaction. UNIQUE (prev_row_hash)
+  // rejects any fork.
   append(event: AuditEvent) -> AuditReceipt        // computes prev_row_hash / row_hash
   verifyChain(fromSeq?: UInt64) -> ChainVerification
 }
@@ -335,10 +338,23 @@ interface IRotationJobRepository {
 }
 
 interface IClock { now() -> Instant }              // injectable for tests and replay windows
+
+interface IIdGenerator {                          // UUIDv7 by default; UUIDv8 pluggable per deployment
+  newId() -> Uuid                                 // lowercase canonical 36-character form
+  version() -> UInt32                             // 7 or 8
+}
+
+interface IHistoryRepository {                    // MySQL: *_history tables (08_history.sql)
+  // Called by provisioning in the same transaction as the change, after SELECT ... FOR UPDATE
+  // on the current row and after incrementing its record_version.
+  appendSnapshot(table: String, changeType: ChangeType, snapshot: Map<String, Any>, actor: ActorContext, auditEventId?: Uuid)
+  latestSnapshot(table: String, entityId: List<String>) -> Map<String, Any>?
+}
+enum ChangeType { insert | update | delete }
 ```
 
 ### 4.4 Audit Hash Chain
-`row_hash = SHA-256(prev_row_hash || AUDIT_EVENT:v1 input)`, where `prev_row_hash` is the previous row's 32-byte hash (32 zero bytes for the first row) and the input is the canonical encoding (Blueprint Section 9.1) of: `AUDIT_EVENT:v1`, `audit_event_id`, `event_type`, `org_id`, `key_label`, `key_version` (`uint32`, zero-length if absent), `target_table`, `target_id`, `old_value`, `new_value`, `request_ref`, `details_json` (UTF-8 exactly as stored), `actor_sm_memb_id`, `event_datetime_epoch` (`uint64`). Hashes are stored as lowercase hex. The chain detects modification of past events; anchoring the latest `row_hash` outside the database (signed checkpoints or a tamper-evident store) is recommended.
+`row_hash = SHA-256(prev_row_hash || AUDIT_EVENT:v1 input)`, where `prev_row_hash` is the previous row's 32-byte hash (32 zero bytes for the first row; the chain order is defined by these links, not by a sequence number) and the input is the canonical encoding (Blueprint Section 9.1) of: `AUDIT_EVENT:v1`, `audit_event_id`, `event_type`, `org_id`, `key_label`, `key_version` (`uint32`, zero-length if absent), `target_table`, `target_id`, `old_value`, `new_value`, `request_ref`, `details_json` (UTF-8 exactly as stored), `actor_sm_memb_id`, `event_datetime_epoch` (`uint64`). Hashes are stored as lowercase hex. The chain detects modification of past events; anchoring the latest `row_hash` outside the database (signed checkpoints or a tamper-evident store) is recommended.
 
 ---
 
@@ -347,6 +363,7 @@ interface IClock { now() -> Instant }              // injectable for tests and r
 | Setting | Values | Default | Reference |
 | :--- | :--- | :--- | :--- |
 | `crypto_backend` | `native`, `core`, `auto` | `auto` | Section 6.4 |
+| `id_generator` | `uuidv7`, `uuidv8` (with a documented layout) | `uuidv7` | Section 8.1 |
 | `provider_order` | ordered provider names | platform default | Section 6.4 |
 | `profile` | `production`, `development` | `production` | Section 8.2 (refuses `dev_database_table` in production) |
 | `allow_key_destruction` | `true`, `false` | `false` | Section 8.2 |
