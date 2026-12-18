@@ -228,6 +228,7 @@ interface IKeyMetadataRepository {                 // MySQL: message_encryption_
   findEncryptionKey(binding: KeyBinding) -> EncryptionKeyMetadata?
   findSignatureKey(binding: KeyBinding) -> SignatureKeyMetadata?
   findBlindIndexKey(binding: KeyBinding) -> BlindIndexKeyMetadata?
+  history(binding: KeyBinding) -> List<KeyMetadataSnapshot>              // from *_history tables, oldest first
   findCounterpartyKeys(counterpartyId: Uuid, keyLabel: String, keyVersion: UInt32) -> CounterpartyKeys?
   currentVersion(keyLabel: String, orgId?: Uuid) -> UInt32                 // status active
   usableVersions(keyLabel: String, orgId?: Uuid) -> List<UInt32>           // active + verify_decrypt_only

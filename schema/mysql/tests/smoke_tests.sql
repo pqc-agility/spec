@@ -79,5 +79,24 @@ CALL expect_fail('Legal hold without reason rejected', CONCAT("INSERT INTO secur
 CALL expect_ok('Erasure event appended', CONCAT("INSERT INTO security_keys.data_subject_erasure_events (erasure_event_id, data_subject_id, outcome, request_ref, actor_sm_memb_id, event_datetime, event_datetime_epoch) VALUES ('0190f1a2-0000-7000-8000-000000000901','0190f1a2-0000-7000-8000-0000000008ff','executed','DSR-1','", @actor, "','", @now, "',", @ep, ")"));
 CALL expect_fail('Erasure event DELETE rejected', "DELETE FROM security_keys.data_subject_erasure_events");
 
+-- ---------------- Current state & history (09_history.sql) ----------------
+CALL expect_fail('Active key with valid_to set rejected', CONCAT("INSERT INTO security_keys.message_encryption_keys (mek_id, key_label, key_version, encryption_algorithm, secret_store_provider, secret_key_ref, valid_from_date_time, valid_to_date_time, created_datetime, created_datetime_epoch, created_by_sm_memb_id) VALUES ('0190f1a2-0000-7000-8000-000000000120','h',1,'AES-256-CTR','hashicorp_vault','r','", @now, "','2026-12-19 00:00:00','", @now, "',", @ep, ",'", @actor, "')"));
+CALL expect_fail('Disabled key without valid_to rejected', "UPDATE security_keys.message_encryption_keys SET is_active_status = 'disabled' WHERE mek_id = '0190f1a2-0000-7000-8000-000000000101'");
+SET @pqca_audit_event_id = '0190f1a2-0000-7000-8000-000000000302';
+CALL expect_ok('Key retired with status disabled and valid_to', "UPDATE security_keys.message_encryption_keys SET is_active_status = 'disabled', valid_to_date_time = '2026-12-19 00:00:00' WHERE mek_id = '0190f1a2-0000-7000-8000-000000000101'");
+SET @pqca_audit_event_id = NULL;
+INSERT INTO `results` SELECT 'History holds insert and update snapshots', 'ok',
+  IF((SELECT GROUP_CONCAT(CONCAT(change_type, ':', is_active_status) ORDER BY history_seq) FROM security_keys.message_encryption_keys_history WHERE mek_id = '0190f1a2-0000-7000-8000-000000000101') = 'insert:active,update:disabled', 'passed', 'failed'), NULL;
+INSERT INTO `results` SELECT 'History row linked to audit event', 'ok',
+  IF((SELECT audit_event_id FROM security_keys.message_encryption_keys_history WHERE mek_id = '0190f1a2-0000-7000-8000-000000000101' AND change_type = 'update') = '0190f1a2-0000-7000-8000-000000000302', 'passed', 'failed'), NULL;
+CALL expect_fail('Key metadata DELETE rejected', "DELETE FROM security_keys.message_encryption_keys WHERE mek_id = '0190f1a2-0000-7000-8000-000000000101'");
+CALL expect_fail('History UPDATE rejected', "UPDATE security_keys.message_encryption_keys_history SET key_label = 'x'");
+CALL expect_fail('History DELETE rejected', "DELETE FROM security_keys.message_encryption_keys_history");
+CALL expect_ok('Field policy deleted', "DELETE FROM security_keys.field_crypto_policies WHERE field_policy_id = '0190f1a2-0000-7000-8000-000000000602'");
+INSERT INTO `results` SELECT 'Delete snapshot recorded for non-key table', 'ok',
+  IF((SELECT COUNT(*) FROM security_keys.field_crypto_policies_history WHERE field_policy_id = '0190f1a2-0000-7000-8000-000000000602' AND change_type = 'delete') = 1, 'passed', 'failed'), NULL;
+INSERT INTO `results` SELECT 'No history table for data_subject_keys', 'ok',
+  IF((SELECT COUNT(*) FROM information_schema.tables WHERE table_name LIKE 'data_subject_keys%history%') = 0, 'passed', 'failed'), NULL;
+
 SELECT `outcome`, COUNT(*) AS tests FROM `results` GROUP BY `outcome`;
 SELECT `test_name`, `expected`, `outcome`, `message` FROM `results` WHERE `outcome` <> 'passed';

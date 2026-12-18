@@ -76,6 +76,11 @@ CREATE TABLE `counterparties` (
 ) ENGINE=InnoDB;
 
 -- -----------------------------------------------------------------------------
+-- Key tables hold CURRENT STATE and are updated in place; full history is kept in the
+-- <table>_history tables (09_history.sql). valid_to_date_time is NULL while a key version is
+-- usable (active, verify_decrypt_only) and is set when it is retired (compromised_revoked,
+-- disabled, destroyed).
+-- -----------------------------------------------------------------------------
 -- 3. Encryption & key-encapsulation key metadata (Section 8.2, 9.2)
 --    Mode A: kem_algorithm IS NULL  -> secret_key_ref is the per-purpose symmetric key.
 --    Mode B: kem_algorithm NOT NULL -> public_key_ref is the encapsulation key;
@@ -122,6 +127,7 @@ CREATE TABLE `message_encryption_keys` (
   CONSTRAINT `chk_mek_counterparty_public_only` CHECK (`key_owner` = 'self' OR (`secret_key_ref` IS NULL AND `kem_algorithm` IS NOT NULL AND `public_key_ref` IS NOT NULL)),
   CONSTRAINT `chk_mek_mode_a` CHECK (`kem_algorithm` IS NOT NULL OR `secret_key_ref` IS NOT NULL),
   CONSTRAINT `chk_mek_mode_b` CHECK (`kem_algorithm` IS NULL OR (`public_key_ref` IS NOT NULL AND `public_key_fingerprint` IS NOT NULL)),
+  CONSTRAINT `chk_mek_validity` CHECK ((`is_active_status` IN ('active','verify_decrypt_only') AND `valid_to_date_time` IS NULL) OR (`is_active_status` IN ('compromised_revoked','disabled','destroyed') AND `valid_to_date_time` IS NOT NULL AND `valid_to_date_time` >= `valid_from_date_time`)),
   CONSTRAINT `chk_mek_version` CHECK (`key_version` >= 1)
 ) ENGINE=InnoDB;
 
@@ -164,6 +170,7 @@ CREATE TABLE `message_digital_signature_keys` (
   CONSTRAINT `chk_mdsk_owner` CHECK ((`key_owner` = 'self' AND `counterparty_id` IS NULL) OR (`key_owner` = 'counterparty' AND `counterparty_id` IS NOT NULL)),
   CONSTRAINT `chk_mdsk_counterparty_public_only` CHECK (`key_owner` = 'self' OR (`signing_key_ref` IS NULL AND `verification_key_ref` IS NOT NULL AND `public_key_fingerprint` IS NOT NULL)),
   CONSTRAINT `chk_mdsk_self_signing` CHECK (`key_owner` = 'counterparty' OR `signing_key_ref` IS NOT NULL),
+  CONSTRAINT `chk_mdsk_validity` CHECK ((`is_active_status` IN ('active','verify_decrypt_only') AND `valid_to_date_time` IS NULL) OR (`is_active_status` IN ('compromised_revoked','disabled','destroyed') AND `valid_to_date_time` IS NOT NULL AND `valid_to_date_time` >= `valid_from_date_time`)),
   CONSTRAINT `chk_mdsk_version` CHECK (`key_version` >= 1)
 ) ENGINE=InnoDB;
 
@@ -198,6 +205,7 @@ CREATE TABLE `message_blind_index_keys` (
   UNIQUE KEY `uk_mbik_org_label_version` (`org_id`, `key_label`, `key_version`),
   KEY `idx_mbik_label_status` (`key_label`, `is_active_status`),
   CONSTRAINT `fk_mbik_bi_alg` FOREIGN KEY (`blind_index_algorithm`) REFERENCES `crypto_algorithm_registry` (`algorithm_id`),
+  CONSTRAINT `chk_mbik_validity` CHECK ((`is_active_status` IN ('active','verify_decrypt_only') AND `valid_to_date_time` IS NULL) OR (`is_active_status` IN ('compromised_revoked','disabled','destroyed') AND `valid_to_date_time` IS NOT NULL AND `valid_to_date_time` >= `valid_from_date_time`)),
   CONSTRAINT `chk_mbik_version` CHECK (`key_version` >= 1)
 ) ENGINE=InnoDB COMMENT='The library also checks that blind_index_algorithm is a registry entry of type mac';
 
