@@ -1,7 +1,7 @@
 # FIPS 140-3 Validated Modules with Post-Quantum Algorithms
 
 **Status:** informative reference data, **as of December 2026**.
-**Companion to:** [Blueprint v8.2](../pqc_cryptographic_agility_architecture_blueprint_v8_2.md), Section 6.3.
+**Companion to:** [Blueprint v8.2](../pqc_cryptographic_agility_architecture_blueprint_v8_2.md), Section 6.2.
 
 ## 1. What FIPS 140 Validation Means
 FIPS 140-3 validation is a certificate issued by NIST's Cryptographic Module Validation Program (CMVP) for **one specific build of one cryptographic module**, within a defined boundary and operating environment. It is a conformance and assurance process, not a judgement of code quality. Many widely trusted libraries (for example, libsodium and the RustCrypto crates) are not validated simply because no validation has been undertaken for them; such libraries remain suitable for deployments that do not require validated modules.

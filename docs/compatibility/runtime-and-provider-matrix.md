@@ -1,9 +1,9 @@
 # Runtime & Provider Compatibility Matrix
 
 **Status:** informative reference data, **as of December 2026**.
-**Companion to:** [Blueprint v8.2](../pqc_cryptographic_agility_architecture_blueprint_v8_2.md), Section 6.2.
+**Companion to:** [Blueprint v8.2](../pqc_cryptographic_agility_architecture_blueprint_v8_2.md), Section 6.1.
 
-Post-quantum support differs widely between languages, runtimes, and cryptographic libraries, and it changes every few months. This document is therefore maintained separately from the specification. The specification's rules do not depend on it: at startup, the library detects the providers actually available and refuses to start if the metadata store references an algorithm that is not available (Blueprint Section 6.2). **The startup capability check is authoritative; this matrix is a planning aid.**
+Post-quantum support differs widely between languages, runtimes, and cryptographic libraries, and it changes every few months. This document is therefore maintained separately from the specification. The specification's rules do not depend on it: at startup, the library detects the providers actually available and refuses to start if the metadata store references an algorithm that is not available (Blueprint Section 6.1). **The startup capability check is authoritative; this matrix is a planning aid.**
 
 Entries marked *unconfirmed* could not be verified against a primary source at the time of writing. Verify all versions against the vendor's current documentation before relying on them.
 
@@ -28,7 +28,7 @@ Entries marked *unconfirmed* could not be verified against a primary source at t
 * Java, .NET, Node.js, and Go can use native PQC for most needs.
 * **PHP and Ruby need the Rust core** (or a third-party extension) for PQC.
 * **SLH-DSA is missing from Python and Go** standard offerings; composite ML-DSA is built into .NET only (experimental).
-* The dual-path design (single-language native or shared Rust core, Blueprint Section 6.2) exists precisely because of this uneven support.
+* The dual-path design (single-language native or shared Rust core, Blueprint Section 6.1) exists precisely because of this uneven support.
 
 ---
 
@@ -39,7 +39,7 @@ Entries marked *unconfirmed* could not be verified against a primary source at t
 | `AES-256-CTR` | Yes | Yes | No | — | Yes | |
 | `XCHACHA20` | **No** | No | Yes | — | Yes | Disabled in every preloaded policy profile |
 | `ML-KEM-768/1024` | Yes | Yes | No | Yes | Yes | |
-| Hybrid `X25519MLKEM768` | Yes | Yes | No | Composed | Composed | Application-layer use requires `KEM_DEK:v1` derivation (Blueprint Section 5.1) |
+| Hybrid `X25519MLKEM768` | Yes | Yes | No | Composed | Composed | Application-layer use requires `KEM_DEK:v1` derivation (Blueprint Section 9.2) |
 | `ML-DSA-65/87` | Yes | Yes (`aws-lc-rs`: unstable feature) | No | Yes | Yes | |
 | `SLH-DSA` | Yes | *Unconfirmed* | No | Yes | Yes | |
 | Composite `MLDSA65-Ed25519-SHA512` (RFC 10073) | Composed | Composed | — | — | Composed | Built in to .NET 10 (experimental) and Bouncy Castle |
