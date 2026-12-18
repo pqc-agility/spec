@@ -33,7 +33,9 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 
 ## Status
 
-This is a working specification and a starting point. Planned next: interface contracts and reference MySQL schema files for all tables, followed by the first policy data pack. Later revisions: byte layouts and test vectors for file and wire channels, an explicit threat model, and a storage sizing guide.
+This is a working specification and a starting point. The blueprint is organized in three parts: architecture & rationale (including the threat model), the normative specification (including byte-level formats for database fields, files, logs, and wire messages, with conformance test vectors), and reference material.
+
+Planned next: language-neutral interface contracts and reference MySQL schema files for all tables, followed by the first policy data pack. Later: a storage sizing and performance guide.
 
 ## License
 

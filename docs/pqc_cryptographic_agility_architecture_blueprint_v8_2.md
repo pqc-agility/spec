@@ -48,6 +48,8 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 39 | **Document restructured into three parts:** Part I (architecture & rationale), Part II (normative specification), Part III (reference material); sections renumbered. | All |
 | 40 | **Threat model** added. | 3 |
 | 41 | **Language scoping:** native and Rust core backends per language, selectable by configuration through a provider chain. | 6.4 |
+| 42 | **Wire envelope (`WIRE:v1`) normative:** field order and types for every channel, JSON envelope representation, transport mapping, and receiver verification order; WebTransport datagrams excluded from v1. | 9.5, Appendix B |
+| 43 | **File format byte layout normative:** object layout, `FILE_HEADER:v1` and `FILE_FOOTER:v1`; test vectors for files and log fields. | 9.1, 9.4, Appendix B |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -448,7 +450,7 @@ Every language binding must produce byte-identical signed and MAC'd inputs, or c
    * Non-UUID primary keys (brownfield tables, typically bound through the sidecar pattern, Section 10): integer keys as their **decimal string** (no leading zeros or sign for positive values); **composite keys** as one field per key column, in the table's declared key-column order.
    * Integers (`key_version`, `row_version`, sequence numbers): 4-byte big-endian unsigned (`uint32`). 64-bit values such as `timestamp_epoch_ms` use 8-byte big-endian.
    * Absent optional fields (e.g., `org_id IS NULL`, no `kem_ciphertext`, no `row_version`): a zero-length field (`00000000`). They are never omitted.
-4. **Domain tags:** The first field is always a versioned domain tag—`DB_FIELD:v1`, `BLIND_INDEX:v1`, `FILE:v1`, `FILE_CHUNK:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`. A new layout gets a new version (`v2`); verifiers select the layout from the tag.
+4. **Domain tags:** The first field is always a versioned domain tag—`DB_FIELD:v1`, `BLIND_INDEX:v1`, `FILE:v1`, `FILE_HEADER:v1`, `FILE_FOOTER:v1`, `FILE_CHUNK:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`. A new layout gets a new version (`v2`); verifiers select the layout from the tag.
 
 Field order for each domain is defined in Sections 9.3–9.5 and 9.7. Test vectors are in **Appendix B**.
 
@@ -532,13 +534,22 @@ For documents, media, and large binary objects stored on object storage (**AWS S
 
 **Storage independence:** the format below is a **logical** layout inside a single object. Object stores may split an object across backend nodes and multipart parts, but they always return it as one ordered byte stream, so the format does not depend on physical placement. The format's chunks are its own framing; they need not align with storage parts or multipart upload boundaries (aligning them is an optional performance choice).
 
+**Object layout (normative):**
+
+```text
+"PQCF" (4 bytes) || uint32_be(header_length) || header || E_0 || … || E_n || footer || uint64_be(footer_length)
+```
+
+Every chunk except the last is exactly `chunk_size` bytes of ciphertext; the last holds the remainder (`AES-256-CTR` ciphertext has the same length as its plaintext). Chunk boundaries therefore follow from `chunk_size` and the object size, and need no per-chunk framing.
+
 **File format (`FILE:v1`):**
-1. **Header (`FileCryptoHeader`):** a format marker followed by fields encoded per Section 9.1: `file_id` (UUIDv7), `org_id`, `key_label`, `key_version`, algorithm identifiers (a **cross-check only**—the reader compares them with the metadata store's policy and rejects the file on any mismatch), `chunk_size` (e.g., 64 KB–1 MB), the random base IV (16 bytes for `AES-256-CTR`; 24-byte nonce for `XCHACHA20`), and `kem_ciphertext` (Mode B only, otherwise zero-length).
+1. **Header (`FileCryptoHeader`):** the canonical encoding (Section 9.1) of `FILE_HEADER:v1`, `file_id` (UUIDv7), `org_id`, `key_label`, `key_version` (`uint32`), `encryption_algorithm`, `ds_algorithm`, `chunk_size` (`uint32`, e.g., 64 KB–1 MB), the random base IV (16 bytes for `AES-256-CTR`; 24-byte nonce for `XCHACHA20`), and `kem_ciphertext` (Mode B only, otherwise zero-length). The algorithm identifiers are a **cross-check only**—the reader compares them with the metadata store's policy and rejects the file on any mismatch.
 2. **Body:** the encrypted chunks `E_0 … E_n`. Chunk `i` is encrypted at its own counter offset (`AES-256-CTR`: base IV plus the chunk's 16-byte block offset; `XCHACHA20`: the fixed nonce with the 32-bit block counter at `byte_offset / 64`, per draft-irtf-cfrg-xchacha). Because each chunk's counter range is fixed by its index, chunks can be encrypted or decrypted **in parallel** (e.g., multipart upload workers, ranged downloads) without counter overlap. A `XCHACHA20` file must not exceed 256 GiB. An empty file is a single, empty final chunk.
 3. **Footer (`FileCryptoFooter`):**
    * `chunk_count` and one hash per chunk: `h_i = SHA-512(FILE_CHUNK:v1, file_id, chunk_index (uint64), is_final_chunk (1 byte), E_i)`, encoded per Section 9.1.
    * One signature or MAC (`file_ds`) over the canonical input `FILE:v1`, `file_id`, `SHA-512(header bytes)`, `chunk_count` (`uint64`), `total_plaintext_length` (`uint64`), `SHA-512(h_0 || … || h_n)`, using `ds_algorithm`. Because the signed input is short, `ML-DSA`, `Ed25519`, and `HMAC` all sign it directly—no pre-hash signature variant is needed.
-   * The footer ends with a fixed 8-byte footer length, so a reader can locate it with one ranged read after learning the object size. `file_ds` may also be stored in a companion DB column.
+   * **Footer bytes:** the canonical encoding of `FILE_FOOTER:v1`, `chunk_count` (`uint64`), `total_plaintext_length` (`uint64`), `h_0`, …, `h_n` (each a 64-byte field), and `file_ds`.
+   * The object ends with the 8-byte footer length, so a reader can locate the footer with one ranged read after learning the object size. `file_ds` may also be stored in a companion DB column.
    * `SHA-512` is fixed for `FILE:v1`; changing the hash defines `FILE:v2`.
 
 **Verification (always before releasing plaintext):**
@@ -558,12 +569,58 @@ Extending the classic Payment Gateway <-> Merchant two-step `Encrypt-then-Sign` 
 
 | Channel | Transport Layer & Representative Stacks | Application-Layer `WireCryptoEnvelope` | Replay, Ordering & Context Binding |
 | :--- | :--- | :--- | :--- |
-| **B2B / Payment APIs** | HTTPS (TLS 1.3) + mTLS | Asymmetric KEM (`ML-KEM-768/1024`) + `AES-256-CTR` encrypted with recipient's public key, signed (`*_ds`) with sender's `ML-DSA-65` private key. | Binds `sender_org_id`, `receiver_org_id`, `idempotency_key` (`UUIDv7/v8`), and `timestamp_epoch_ms` into `SigInput`. |
-| **WebSockets** (`wss://`) | TLS 1.3 + RBAC on HTTP `Upgrade` *(e.g., Socket.IO in Node.js, SignalR in .NET)* | Wraps sensitive frames with `org_id`, `key_label`, `key_version`, `IV`, `ciphertext`, and `*_ds`. | Binds `session_id` + monotonic `frame_seq` + `timestamp_epoch_ms` into `SigInput` to block frame replay or cross-session injection. |
-| **WebTransport** (`https://` HTTP/3 QUIC) | QUIC / TLS 1.3 multi-stream & datagrams *(e.g., Envoy proxy, Rust `wtransport` / `quinn` gateways)* | Signs & encrypts per-stream message or unreliable datagram using the same `WireCryptoEnvelope`. | Binds `session_id` + `stream_id` + `datagram_seq` + `timestamp_epoch_ms` into `SigInput` (essential for out-of-order QUIC datagrams). |
-| **Webhooks** (Inbound & Outbound HTTP POST) | TLS 1.3 + mTLS (where supported) | Encrypts sensitive payload fields (or full body) and signs canonical payload (`X-Signature-DS`, `X-Key-Label`, `X-Key-Version`, `X-Org-Id`). | Binds `X-Webhook-Id` (`UUIDv7`/`UUIDv8`) + `X-Timestamp` into `SigInput`; rejects timestamps outside a strict window (e.g., +/- 5 min) and deduplicates `webhook_id`. |
+| **B2B / Payment APIs** | HTTPS (TLS 1.3) + mTLS | Asymmetric KEM (`ML-KEM-768/1024`) + `AES-256-CTR` encrypted with recipient's public key, signed (`*_ds`) with sender's `ML-DSA-65` private key. | Binds `sender_org_id`, `receiver_org_id`, the idempotency key (`message_id`, `UUIDv7/v8`), `endpoint`, and `timestamp_epoch_ms` into `SigInput`. |
+| **WebSockets** (`wss://`) | TLS 1.3 + RBAC on HTTP `Upgrade` *(e.g., Socket.IO in Node.js, SignalR in .NET)* | One `WireCryptoEnvelope` per text frame. | Binds `session_id` + monotonic `frame_seq` + `timestamp_epoch_ms` into `SigInput` to block frame replay or cross-session injection. |
+| **WebTransport** (`https://` HTTP/3 QUIC) | QUIC / TLS 1.3 multi-stream & datagrams *(e.g., Envoy proxy, Rust `wtransport` / `quinn` gateways)* | One `WireCryptoEnvelope` per stream message, length-delimited. Datagrams are not covered in v1 (see below). | Binds `session_id` + `stream_id` + `sequence` + `timestamp_epoch_ms` into `SigInput`. |
+| **Webhooks** (Inbound & Outbound HTTP POST) | TLS 1.3 + mTLS (where supported) | `WireCryptoEnvelope` as the JSON request body. | Binds the webhook ID (`message_id`, `UUIDv7`/`UUIDv8`), `endpoint`, and `timestamp_epoch_ms` into `SigInput`; rejects timestamps outside a strict window (e.g., +/- 5 min) and de-duplicates `message_id`. |
 
-All channels build `SigInput` per Section 9.1, starting with the `WIRE:v1` domain tag, followed by `channel` (`b2b` | `ws` | `wt` | `webhook`), `sender_org_id`, `receiver_org_id`, `key_label`, `key_version`, the channel's replay and context fields listed above (in the order shown), `kem_ciphertext`, `IV`, and `ciphertext`. Binding both sender and receiver prevents a message intended for one party from being replayed to another. A full per-channel byte layout and test vectors will follow in a later revision.
+**`WIRE:v1` signed input (normative).** Every channel uses one field list, in this order, encoded per Section 9.1. Fields a channel does not use are zero-length, never omitted.
+
+| # | Field | Type | Used by |
+| :--- | :--- | :--- | :--- |
+| 1 | `WIRE:v1` | domain tag | all |
+| 2 | `channel` | string: `b2b`, `ws`, `wt`, `webhook` | all |
+| 3 | `sender_org_id` | UUID string | all |
+| 4 | `receiver_org_id` | UUID string | all |
+| 5 | `signer_key_label` | string | all — the sender's signature or MAC key |
+| 6 | `signer_key_version` | `uint32` | all |
+| 7 | `recipient_key_label` | string | all — the key that protects the payload: the recipient's KEM public key (Mode B) or a shared symmetric key (Mode A) |
+| 8 | `recipient_key_version` | `uint32` | all |
+| 9 | `message_id` | UUID string | `b2b` (idempotency key), `webhook` (webhook ID) |
+| 10 | `endpoint` | string: upper-case HTTP method, one space, request target (path and query) | `b2b`, `webhook` |
+| 11 | `session_id` | string | `ws`, `wt` |
+| 12 | `stream_id` | `uint64` | `wt` |
+| 13 | `sequence` | `uint64`, strictly increasing per session (and stream) | `ws`, `wt` |
+| 14 | `timestamp_epoch_ms` | `uint64` | all |
+| 15 | `kem_ciphertext` | bytes | Mode B only |
+| 16 | `IV` | bytes | all |
+| 17 | `ciphertext` | bytes | all |
+
+Binding both sender and receiver prevents a message intended for one party from being replayed to another; binding `endpoint` prevents a message from being replayed to a different API operation. When the payload is protected with a KEM (Mode B), the data key is derived per Section 9.2 with `org_id = receiver_org_id`, `key_label = recipient_key_label`, and `key_version = recipient_key_version`.
+
+**Envelope representation.** The `WireCryptoEnvelope` is a JSON object carrying the fields above under the same names, plus `"v": "WIRE:v1"` and `signature`:
+* Byte fields (`kem_ciphertext`, `iv`, `ciphertext`, `signature`) use standard padded Base64; absent fields are `null`.
+* `uint32` fields are JSON numbers; `uint64` fields are **JSON strings of decimal digits**, because many JSON parsers lose precision above 2^53.
+* The JSON text itself is never signed. The receiver decodes the fields and rebuilds `SigInput`, so whitespace, key order, and JSON canonicalization do not matter.
+* Unknown fields or an unknown `v` value cause rejection.
+* A message protects **one payload** as a single ciphertext. Routing information a recipient needs before decryption travels as signed envelope fields, not as unsigned plaintext.
+
+**Transport mapping:**
+* **B2B APIs and webhooks:** the envelope is the HTTP request (or response) body with `Content-Type: application/json`. Envelope values are not carried in HTTP headers: an ML-DSA-65 signature alone is about 4.4 KB in Base64, and together with a KEM ciphertext it can exceed common proxy and load-balancer header limits. Responses use the same envelope with sender and receiver swapped.
+* **WebSockets:** one envelope per text frame.
+* **WebTransport streams:** each envelope is preceded by its length as `uint32` (big-endian), because streams carry bytes without message boundaries.
+* **WebTransport datagrams** are **not covered by `WIRE:v1`**. A QUIC datagram must fit in a single packet (typically about 1,200 bytes), which is smaller than an ML-DSA-65 signature (3,309 bytes) or an ML-KEM-768 ciphertext (1,088 bytes). Sensitive payloads use streams.
+
+**Receiver verification order:**
+1. Parse the envelope; reject an unknown version or unknown fields.
+2. Check that `receiver_org_id` is the receiving organization and that `channel` matches the transport.
+3. Resolve the signer's key from the metadata store as a counterparty key for `sender_org_id` (Section 8.2), in state `active` or `verify_decrypt_only`; the algorithm comes from the registry, never from the message.
+4. Check freshness: `timestamp_epoch_ms` within the configured window; `sequence` greater than the last accepted value for the session (and stream); `message_id` not already recorded.
+5. Rebuild `SigInput` and verify `signature`.
+6. Decapsulate and derive the data key (Mode B) or resolve the shared key (Mode A), then decrypt.
+7. Only after successful verification, record `message_id` (and the new `sequence`) in the replay store, so that forged messages cannot fill the replay store with identifiers.
+
+Any failure returns the uniform error of Section 9.6. A test vector is in Appendix B.5.
 
 * **Configuration-based enablement:** HTTPS with TLS 1.3 is always the baseline. Payload-level envelopes for B2B APIs, webhooks, WebSockets, and WebTransport are **enabled by configuration** per channel and per tenant or partner: whether the envelope is required, which `key_label` to use, and the replay window. The configuration source is an adapter, so it may be a metadata table or a configuration file.
 * **Peers:** envelopes apply to **server-to-server** traffic (gateways, backend services, partners). With a browser at one end, TLS 1.3 is the protection (Section 5).
@@ -869,4 +926,120 @@ This vector checks the derivation step only, using a fixed test shared secret, s
 * `PRK` = `fff6bab75d4df43e3a58d45a6b3d6ebaa0f75da67d71520fc66467d24f537e5e`
 * `DEK` (`L = 32`) = `8f69fefbf073533a69c13afcff8097613750a90d5451edfc094daf15a05b3580`
 
-*Vectors for `FILE:v1`, `FILE_CHUNK:v1`, and `WIRE:v1` will follow in a later revision.*
+### B.5 `WIRE:v1` Signed Input (Webhook, Mode A)
+
+Uses the B.1 `IV`, `ciphertext`, and `*_ds` HMAC key. Mode A (shared symmetric key), so `kem_ciphertext` is absent.
+
+| Input | Value |
+| :--- | :--- |
+| `channel` | `webhook` |
+| `sender_org_id` | `0190f1a2-7b3c-7d4e-8f50-123456789abc` |
+| `receiver_org_id` | `0190f1a2-7e00-7c44-9d55-0123456789ab` |
+| `signer_key_label` / version | `acme-webhook-sig` / `2` |
+| `recipient_key_label` / version | `acme-webhook-enc` / `5` |
+| `message_id` | `0190f1a2-7f00-7d66-ae77-0123456789ab` |
+| `endpoint` | `POST /hooks/payments` |
+| `session_id`, `stream_id`, `sequence` | absent |
+| `timestamp_epoch_ms` | `1765000000000` |
+
+`SigInput` (291 bytes), one field per line, joined without separators:
+
+```text
+00000007574952453a7631
+00000007776562686f6f6b
+0000002430313930663161322d376233632d376434652d386635302d313233343536373839616263
+0000002430313930663161322d376530302d376334342d396435352d303132333435363738396162
+0000001061636d652d776562686f6f6b2d736967
+0000000400000002
+0000001061636d652d776562686f6f6b2d656e63
+0000000400000005
+0000002430313930663161322d376630302d376436362d616537372d303132333435363738396162
+00000014504f5354202f686f6f6b732f7061796d656e7473
+00000000
+00000000
+00000000
+000000080000019af232b200
+00000000
+00000010000102030405060708090a0b0c0d0e0f
+000000113f9a6c21d40b8e57a1c2f30e9d4b7a65e2
+```
+
+`HMAC-SHA512(ds_key, SigInput)` (hex):
+```text
+768d32b0ebbc20e1f9bf0ebd701d1fa5238a5253d9620231bb405e6e55379a41cda01f7c1e4e6a403a62356c26c8a0ec7aef63c908905a958e16d981654d4f89
+```
+
+Resulting envelope:
+```json
+{
+  "v": "WIRE:v1",
+  "channel": "webhook",
+  "sender_org_id": "0190f1a2-7b3c-7d4e-8f50-123456789abc",
+  "receiver_org_id": "0190f1a2-7e00-7c44-9d55-0123456789ab",
+  "signer_key_label": "acme-webhook-sig",
+  "signer_key_version": 2,
+  "recipient_key_label": "acme-webhook-enc",
+  "recipient_key_version": 5,
+  "message_id": "0190f1a2-7f00-7d66-ae77-0123456789ab",
+  "endpoint": "POST /hooks/payments",
+  "session_id": null,
+  "stream_id": null,
+  "sequence": null,
+  "timestamp_epoch_ms": "1765000000000",
+  "kem_ciphertext": null,
+  "iv": "AAECAwQFBgcICQoLDA0ODw==",
+  "ciphertext": "P5psIdQLjlehwvMOnUt6ZeI=",
+  "signature": "do0ysOu8IOH5vw69cB0fpSOKUlPZYgIxu0BeblU3mkHNoB98Hk5qQDpiNWwmyKDseu9jyQiQWpWOFtmBZU1PiQ=="
+}
+```
+
+### B.6 `FILE:v1` Object (Two Chunks, Mode A)
+
+Uses the B.1 `org_id`, `IV`, and `*_ds` HMAC key; `key_label` = `documents`, `key_version` = `1`, `encryption_algorithm` = `AES-256-CTR`, `ds_algorithm` = `HMAC-SHA512`, `chunk_size` = `16`. `file_id` = `0190f1a2-7d00-7b22-8c33-0123456789ab`. The ciphertext chunks are opaque test bytes: `E_0` = bytes `0x30`–`0x3f` (16 bytes), `E_1` = bytes `0x40`–`0x44` (5 bytes, final chunk); `total_plaintext_length` = `21`.
+
+Header (181 bytes), one field per line:
+
+```text
+0000000e46494c455f4845414445523a7631
+0000002430313930663161322d376430302d376232322d386333332d303132333435363738396162
+0000002430313930663161322d376233632d376434652d386635302d313233343536373839616263
+00000009646f63756d656e7473
+0000000400000001
+0000000b4145532d3235362d435452
+0000000b484d41432d534841353132
+0000000400000010
+00000010000102030405060708090a0b0c0d0e0f
+00000000
+```
+
+* `SHA-512(header)` = `6370c4d44f7ee8ec0c3e87898764d00e1f359439981a41fa3f90d5aaf14d64e47f1ef2262f2a6c159d6679bad7a691db0b240b7c02b751f6ab750d27553226b3`
+* `h_0` = `eb6847e5bd679084d197e0f9a0df19fbdb1f9e0ecb02ecc70b498811d7a437f2784339b847d05832e50c5e48ed6df6ee61b17dfd996471841e95a82b3a53a3ac`
+* `h_1` = `6cba37274a200cdafa01252e9194815ac4a12ed9cd667a5a8ae99fbaa5f2978d2ce2e4c7b67051e3258732b78df1655efe0e8ee2327adfb901704f07c5ba6895`
+* `FILE:v1` signed input (211 bytes) has `SHA-512` = `f84af31e85596c0bd9b41ae4776450c86124dbcb27a0bac7ea2923ca1c251a03e4004fa4b6a48ae1868d0827e38971202a7a6cd3a965b12f778fac26e8652c00`
+* `file_ds` = `HMAC-SHA512(ds_key, FILE:v1 input)` = `e74fa1f855d4ab9486cd5872ca1f70fa200d5402009a6c32c9e44d30fef801a3986f96609a691d52d57cbc1b6e0b34f514a9acae57666d4a5044a275560fe027`
+* Footer: 246 bytes; complete object: 464 bytes, `SHA-256(object)` = `95d1b4d324ef78a18c097d89d8ce639d33f6b4244cf7889efbe9d2185b0838a9`
+
+### B.7 `LOG_FIELD:v1` Signed Input
+
+Uses the B.1 `org_id`, `IV`, `ciphertext`, and `*_ds` HMAC key; `key_label` = `audit-log-pii`, `key_version` = `1`, `log_stream` = `payments-api`, `field_name` = `customer_email`, `log_event_id` = `0190f1a2-8000-7e88-bf99-0123456789ab`; `row_version` and `kem_ciphertext` absent.
+
+`SigInput` (204 bytes), one field per line:
+
+```text
+0000000c4c4f475f4649454c443a7631
+0000002430313930663161322d376233632d376434652d386635302d313233343536373839616263
+0000000d61756469742d6c6f672d706969
+0000000400000001
+0000000c7061796d656e74732d617069
+0000000e637573746f6d65725f656d61696c
+0000002430313930663161322d383030302d376538382d626639392d303132333435363738396162
+00000000
+00000000
+00000010000102030405060708090a0b0c0d0e0f
+000000113f9a6c21d40b8e57a1c2f30e9d4b7a65e2
+```
+
+`HMAC-SHA512(ds_key, SigInput)` (hex):
+```text
+683524b527d32919510769bff291bb4bf310d984629f632d42df67fd0bb9221207b5aa9d02aa3cf105860d8f1659445c98dc314dfc26af2e99be1f0f9f10bc72
+```
