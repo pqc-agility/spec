@@ -39,7 +39,7 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 
 This is a working specification and a starting point. The blueprint is organized in three parts: architecture & rationale (including the threat model), the normative specification (including byte-level formats for database fields, files, logs, and wire messages, with conformance test vectors), and reference material.
 
-Planned next: the Rust core (`core-rust`), validated against the conformance vectors. Later: a storage sizing and performance guide, and the next policy data pack once the items listed in the first pack's verification to-do are confirmed.
+In progress: the Rust core in [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust), which pins this repository as a submodule and runs the conformance vectors in its CI. Later: a storage sizing and performance guide, and the next policy data pack once the items listed in the first pack's verification to-do are confirmed.
 
 ## License
 
