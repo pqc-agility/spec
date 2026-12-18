@@ -3,7 +3,7 @@
 **Companion to:** [Blueprint v8.2](../../docs/pqc_cryptographic_agility_architecture_blueprint_v8_2.md) · [Interface contracts](../../interfaces/contracts.md)
 **Target:** MySQL 8.4 LTS (minimum 8.0.16 for `CHECK` constraints). Validated on MySQL 8.4.13.
 
-This is the reference **MySQL adapter** for the repository ports defined in the interface contracts. Other databases implement the same logical model as separate adapters; see the [collation and porting guide](#collation-and-porting-guide).
+This is the reference **MySQL adapter** for the repository ports defined in the interface contracts. Other databases—MariaDB, PostgreSQL, SQL Server, and MongoDB—implement the same logical model as separate adapters; see the [collation and porting guide](#collation-and-porting-guide).
 
 ## Files
 
@@ -51,14 +51,40 @@ MYSQL_EXEC="docker exec -i pqca-mysql" ROOT_PW=<test-only> bash tests/grant_chec
 
 Binary collations for anything compared exactly or used in signed inputs; linguistic collations only for text that people read.
 
-| Column kind | Examples | MySQL 8.4 | MariaDB 11.4+ | PostgreSQL 16+ | SQL Server 2022 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| UUID identifiers | `mek_id`, `org_id`, `record_pk` (UUID form) | `CHAR(36) CHARACTER SET ascii COLLATE ascii_bin` | `CHAR(36) CHARACTER SET ascii COLLATE ascii_bin` (or native `UUID`) | native `uuid` | `CHAR(36) COLLATE Latin1_General_100_BIN2` (or `uniqueidentifier`, which displays upper case) |
-| Identifiers in signed inputs | `key_label`, `algorithm_name`, service / table / column names | `VARCHAR(n) CHARACTER SET ascii COLLATE ascii_bin` | same | `varchar(n) COLLATE "C"` | `VARCHAR(n) COLLATE Latin1_General_100_BIN2` |
-| Encoded cryptographic values | ciphertext, `*_ds`, `*_bi`, fingerprints, secret references | `ascii_bin` | `ascii_bin` | `COLLATE "C"` (or `bytea` for raw bytes) | `…_BIN2` (or `VARBINARY`) |
-| Enumerations and codes | statuses, channels, modes | `ENUM … ascii_bin` | `ENUM … ascii_bin` | `CHECK (col IN (…))` or an enum type | `CHECK (col IN (…))` |
-| Human-readable text | display names, titles, descriptions, reasons | `utf8mb4` / `utf8mb4_0900_ai_ci` | `utf8mb4` / `utf8mb4_uca1400_ai_ci` | `text` with an ICU collation | `NVARCHAR` with a `…_CI_AS` collation |
-| Structured data | `*_json` | `JSON` | `JSON` (alias of `LONGTEXT` with validation) | `jsonb` | `NVARCHAR(MAX)` with `ISJSON` check |
+| Column kind | Examples | MySQL 8.4 | MariaDB 11.4+ | PostgreSQL 16+ | SQL Server 2022 | MongoDB 7.0+ |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| UUID identifiers | `mek_id`, `org_id`, `record_pk` (UUID form) | `CHAR(36) CHARACTER SET ascii COLLATE ascii_bin` | `CHAR(36) CHARACTER SET ascii COLLATE ascii_bin` (or native `UUID`) | native `uuid` | `CHAR(36) COLLATE Latin1_General_100_BIN2` (or `uniqueidentifier`, which displays upper case) |string (lowercase canonical), or `BinData` subtype 4 with `uuidRepresentation=standard` |
+| Identifiers in signed inputs | `key_label`, `algorithm_name`, service / table / column names | `VARCHAR(n) CHARACTER SET ascii COLLATE ascii_bin` | same | `varchar(n) COLLATE "C"` | `VARCHAR(n) COLLATE Latin1_General_100_BIN2` |string, **simple** (binary) collation |
+| Encoded cryptographic values | ciphertext, `*_ds`, `*_bi`, fingerprints, secret references | `ascii_bin` | `ascii_bin` | `COLLATE "C"` (or `bytea` for raw bytes) | `…_BIN2` (or `VARBINARY`) |string with simple collation, or `BinData` for raw bytes |
+| Enumerations and codes | statuses, channels, modes | `ENUM … ascii_bin` | `ENUM … ascii_bin` | `CHECK (col IN (…))` or an enum type | `CHECK (col IN (…))` |string with a `$jsonSchema` `enum` |
+| Human-readable text | display names, titles, descriptions, reasons | `utf8mb4` / `utf8mb4_0900_ai_ci` | `utf8mb4` / `utf8mb4_uca1400_ai_ci` | `text` with an ICU collation | `NVARCHAR` with a `…_CI_AS` collation |string; ICU collation (e.g., `{locale: "en", strength: 2}`) only on the indexes and queries that need it |
+| Structured data | `*_json` | `JSON` | `JSON` (alias of `LONGTEXT` with validation) | `jsonb` | `NVARCHAR(MAX)` with `ISJSON` check |embedded document |
+
+### MongoDB
+
+MongoDB stores the same logical model as collections. The structural differences matter more than the type mapping:
+
+| Relational feature | MongoDB equivalent | Notes |
+| :--- | :--- | :--- |
+| Databases (`security_keys`, `security_subject_keys`, …) | Separate databases | Keep `security_subject_keys` separate so that it can have its own short backup retention |
+| Tables, current-state and `*_history` | Collections; history in its own collection, not an embedded array | Unbounded embedded arrays grow documents without limit and complicate retention |
+| `CHECK` constraints (UUID pattern, `key_label` pattern, Modes A/B, counterparty rules) | `$jsonSchema` validators with `validationLevel: "strict"` and `validationAction: "error"` | Use `pattern`, `enum`, `required`, and `oneOf` / `anyOf` for the conditional rules |
+| `UNIQUE (org_id, key_label, key_version)` | Compound unique index | MongoDB treats `null` and missing values as equal in a unique index, so application-scope keys (`org_id: null`) are protected by the index itself—the application-layer check needed in MySQL is unnecessary |
+| `UNIQUE (prev_row_hash)`, `UNIQUE (entity id, record_version)` | Unique indexes | Same guarantees for the audit chain and history versions |
+| Foreign keys (registry, counterparties, profiles) | None; enforced by the library | Validate references before writing; `$lookup` does not enforce integrity |
+| `v_current_*` views | Read-only views over an aggregation pipeline | Same semantics: rows not superseded by another row |
+| Transactions (current state + history + audit event) | Multi-document transactions | **Require a replica set or sharded cluster** |
+| `SELECT … FOR UPDATE` | No direct equivalent; inside a transaction, update the current document first (e.g., `findOneAndUpdate` filtered on `record_version`) to take its write lock | Concurrent transactions on the same document fail with `WriteConflict`; retry the whole transaction |
+| Roles: insert-only for append-only tables, no delete on key metadata | Custom roles granting only `find` and `insert` (no `update`, `remove`) on the relevant collections | Same append-only and no-delete guarantees through grants |
+| `DATETIME(6)` | BSON `Date` has **millisecond** precision only | Keep `*_datetime_epoch` (milliseconds); store sub-millisecond values separately if they are required |
+| `BIGINT` epoch, `INT UNSIGNED` versions | `long` (int64) | Values fit; there is no unsigned type |
+| `JSON` columns | Embedded documents | — |
+| Sidecar `crypto_envelopes` | Separate collection, or an embedded sub-document `{ ciphertext, ds, bi, key_label, key_version }` beside each protected field | Embedding is the natural inline pattern in MongoDB; the canonical signed input is unchanged |
+
+**MongoDB-specific cautions**
+* **Never set a case-insensitive default collation on a collection** that holds identifiers, UUIDs, or Base64 values. A collection-level collation applies to every string comparison in its indexes and queries; keep the default **simple** (binary) collation, and apply ICU collations only to specific human-text indexes or queries.
+* **UUID byte order:** older drivers used incompatible "legacy" UUID representations (C#, Java, and Python legacy formats store bytes in different orders under `BinData` subtype 3). Configure every driver with `uuidRepresentation=standard` (subtype 4), or store UUIDs as lowercase strings, so that all language bindings read the same identifier.
+* **Erasure and the oplog:** deleting a wrapped subject key does not immediately remove it from the replica-set oplog, change streams, or backups. The deleted key remains there until the oplog rolls over and backups expire; size the oplog window and backup retention of `security_subject_keys` to the erasure response time, and replay erasure events after any restore (Blueprint Section 9.8).
 
 **Why binary for identifiers and encoded values**
 * **Base64 is case-sensitive.** Under a case-insensitive collation, a blind-index lookup for `…aB…` would also match a different value `…Ab…`.
