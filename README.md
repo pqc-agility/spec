@@ -11,6 +11,7 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 | [Blueprint v8.2](docs/pqc_cryptographic_agility_architecture_blueprint_v8_2.md) | **Current.** See "What Changed in v8.2" at the top of the document. |
 | [Blueprint v8.1](docs/pqc_cryptographic_agility_architecture_blueprint_v8_1.md) | Kept unchanged as the version referenced by the published article. |
 | [Interface contracts](interfaces/contracts.md) | Language-neutral contracts for runtime, provisioning, erasure, policy, and adapter ports; [JSON Schema for the wire envelope](interfaces/schemas/wire-envelope-v1.schema.json). |
+| [Conformance vectors](conformance/README.md) | Machine-readable vectors every implementation must reproduce: canonical encodings, identifiers, wire envelopes, policy resolution; independent verifier and CI. |
 | [Policy data packs](policy-packs/README.md) | Versioned policy reference data with provenance; first pack `pqca-core` 2026.12.0 with five preloaded profiles. |
 | [Reference MySQL schema](schema/mysql/README.md) | MySQL 8.4 reference adapter with behavioural smoke tests, and the re-validation of the v8.1 key tables. |
 | [Runtime & provider compatibility matrix](docs/compatibility/runtime-and-provider-matrix.md) | Dated reference data: PQC support across Java, .NET, Node.js, Python, Go, Rust, PHP, Ruby, Swift, C/C++, and cryptographic libraries. |
@@ -38,7 +39,7 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 
 This is a working specification and a starting point. The blueprint is organized in three parts: architecture & rationale (including the threat model), the normative specification (including byte-level formats for database fields, files, logs, and wire messages, with conformance test vectors), and reference material.
 
-Planned next: machine-readable conformance vectors for CI, then the Rust core. Later: a storage sizing and performance guide, and the next policy data pack once the items listed in the first pack's verification to-do are confirmed.
+Planned next: the Rust core (`core-rust`), validated against the conformance vectors. Later: a storage sizing and performance guide, and the next policy data pack once the items listed in the first pack's verification to-do are confirmed.
 
 ## License
 

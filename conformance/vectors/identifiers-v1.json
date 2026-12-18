@@ -1,0 +1,202 @@
+{
+  "format": "pqca-conformance/v1",
+  "suite": "identifiers",
+  "spec": "Blueprint v8.2, Sections 8.1 and 9.1; schema/mysql README",
+  "uuid_normalization": {
+    "rule": "Accept the 36-character hyphenated form in any case; emit lowercase. Reject every other form.",
+    "cases": [
+      {
+        "description": "lowercase canonical",
+        "input": "0190f1a2-7b3c-7d4e-8f50-123456789abc",
+        "expected": "0190f1a2-7b3c-7d4e-8f50-123456789abc"
+      },
+      {
+        "description": "uppercase is lowercased",
+        "input": "0190F1A2-7B3C-7D4E-8F50-123456789ABC",
+        "expected": "0190f1a2-7b3c-7d4e-8f50-123456789abc"
+      },
+      {
+        "description": "mixed case is lowercased",
+        "input": "0190f1A2-7b3C-7D4e-8f50-123456789AbC",
+        "expected": "0190f1a2-7b3c-7d4e-8f50-123456789abc"
+      },
+      {
+        "description": "UUIDv8 accepted",
+        "input": "019b2ec1-a000-8937-92e4-4818453ee196",
+        "expected": "019b2ec1-a000-8937-92e4-4818453ee196"
+      },
+      {
+        "description": "braces rejected",
+        "input": "{0190f1a2-7b3c-7d4e-8f50-123456789abc}",
+        "expected": null
+      },
+      {
+        "description": "URN prefix rejected",
+        "input": "urn:uuid:0190f1a2-7b3c-7d4e-8f50-123456789abc",
+        "expected": null
+      },
+      {
+        "description": "missing hyphens rejected",
+        "input": "0190f1a27b3c7d4e8f50123456789abc",
+        "expected": null
+      },
+      {
+        "description": "non-hex character rejected",
+        "input": "0190f1a2-7b3c-7d4e-8f50-123456789abg",
+        "expected": null
+      },
+      {
+        "description": "wrong length rejected",
+        "input": "0190f1a2-7b3c-7d4e-8f50-123456789ab",
+        "expected": null
+      },
+      {
+        "description": "surrounding whitespace rejected",
+        "input": " 0190f1a2-7b3c-7d4e-8f50-123456789abc",
+        "expected": null
+      }
+    ]
+  },
+  "record_pk": {
+    "rule": "UUID: lowercase string. Integer: decimal string without leading zeros. Composite: one part per key column in declared order; sidecar storage is a JSON array of the parts without whitespace.",
+    "cases": [
+      {
+        "description": "UUID primary key",
+        "columns": [
+          {
+            "type": "uuid",
+            "value": "0190F1A2-7C00-7A11-9B22-0123456789AB"
+          }
+        ],
+        "expected": {
+          "parts": [
+            "0190f1a2-7c00-7a11-9b22-0123456789ab"
+          ],
+          "sidecar_record_pk": "0190f1a2-7c00-7a11-9b22-0123456789ab"
+        }
+      },
+      {
+        "description": "Integer primary key",
+        "columns": [
+          {
+            "type": "integer",
+            "value": "1001"
+          }
+        ],
+        "expected": {
+          "parts": [
+            "1001"
+          ],
+          "sidecar_record_pk": "1001"
+        }
+      },
+      {
+        "description": "Integer with leading zeros in its source text",
+        "columns": [
+          {
+            "type": "integer",
+            "value": "0007"
+          }
+        ],
+        "expected": {
+          "parts": [
+            "7"
+          ],
+          "sidecar_record_pk": "7"
+        }
+      },
+      {
+        "description": "Negative integer",
+        "columns": [
+          {
+            "type": "integer",
+            "value": "-42"
+          }
+        ],
+        "expected": {
+          "parts": [
+            "-42"
+          ],
+          "sidecar_record_pk": "-42"
+        }
+      },
+      {
+        "description": "Composite key in declared key-column order",
+        "columns": [
+          {
+            "type": "integer",
+            "value": "1001"
+          },
+          {
+            "type": "integer",
+            "value": "2"
+          }
+        ],
+        "expected": {
+          "parts": [
+            "1001",
+            "2"
+          ],
+          "sidecar_record_pk": "[\"1001\",\"2\"]"
+        }
+      },
+      {
+        "description": "Composite key with a string part",
+        "columns": [
+          {
+            "type": "integer",
+            "value": "1001"
+          },
+          {
+            "type": "string",
+            "value": "IN-KA"
+          }
+        ],
+        "expected": {
+          "parts": [
+            "1001",
+            "IN-KA"
+          ],
+          "sidecar_record_pk": "[\"1001\",\"IN-KA\"]"
+        }
+      }
+    ]
+  },
+  "key_label": {
+    "rule": "Must match ^[a-z0-9][a-z0-9._:-]*$ (lowercase ASCII).",
+    "cases": [
+      {
+        "input": "customer-pii",
+        "valid": true
+      },
+      {
+        "input": "app-logs.v2",
+        "valid": true
+      },
+      {
+        "input": "tenant:acme:documents",
+        "valid": true
+      },
+      {
+        "input": "Customer-PII",
+        "valid": false
+      },
+      {
+        "input": "customer pii",
+        "valid": false
+      },
+      {
+        "input": "-leading-hyphen",
+        "valid": false
+      },
+      {
+        "input": "kunde-ä",
+        "valid": false
+      },
+      {
+        "input": "",
+        "valid": false
+      }
+    ]
+  }
+}

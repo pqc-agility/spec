@@ -4,7 +4,8 @@ Versioned, dated reference data for the policy model of [Blueprint v8.2](../docs
 
 | Pack | Version | Published | Notes |
 | :--- | :--- | :--- | :--- |
-| [`pqca-core`](core/2026.12.1/README.md) | **2026.12.1** | 2026-12-18 | Current. Adds authority recommendations (ML-KEM-768 per NIST IR 8547) and default algorithms per purpose for each profile |
+| [`pqca-core`](core/2026.12.2/README.md) | **2026.12.2** | 2026-12-18 | Current. `EU_BSI_HYBRID` also follows NIST IR 8547, so every enabled algorithm is permitted by a followed publication |
+| [`pqca-core`](core/2026.12.1/README.md) | 2026.12.1 | 2026-12-18 | Adds authority recommendations (ML-KEM-768 per NIST IR 8547) and default algorithms per purpose for each profile |
 | [`pqca-core`](core/2026.12.0/README.md) | 2026.12.0 | 2026-12-18 | First pack: NIST, US federal mandates, RBI, CERT-In, EU, BSI, UK NCSC, Singapore CSA and MAS; five default profiles. Kept as published |
 
 ## Format
@@ -21,7 +22,7 @@ Versioned, dated reference data for the policy model of [Blueprint v8.2](../docs
 ## Tools
 | Tool | Purpose |
 | :--- | :--- |
-| [`tools/pack_to_mysql.py`](tools/pack_to_mysql.py) | Validates references (authorities, publications, registry algorithm names, setting coverage, date precision) and generates the idempotent MySQL import |
+| [`tools/pack_to_mysql.py`](tools/pack_to_mysql.py) | Validates references (authorities, publications, registry algorithm names, setting coverage, defaults, date precision) and that every enabled algorithm is permitted by a followed publication (`--strict` turns this warning into an error), then generates the idempotent MySQL import |
 | [`tests/pack_checks.sql`](tests/pack_checks.sql) | Post-import checks, including rule resolution over time and profile settings |
 
 These packs may move to a dedicated repository with their own release cadence once library releases begin.

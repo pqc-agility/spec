@@ -60,6 +60,8 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 51 | **Collations:** `ascii_bin` for UUIDs, codes, signed-input identifiers (`key_label` restricted to a lowercase ASCII pattern), and encoded values; `utf8mb4_0900_ai_ci` for human-readable text; porting guide for MariaDB, PostgreSQL, and SQL Server. | Appendix A |
 | 52 | **First policy data pack (`pqca-core` 2026.12.0):** canonical JSON with a JSON Schema, generated idempotent MySQL import with deterministic UUIDv8 identifiers, per-fact provenance (`verification_status`) and date precision, rule resolution over time, and five preloaded profiles. | 7.3, 7.4, 7.6 |
 | 53 | **Recommendations and profile defaults (`pqca-core` 2026.12.1):** algorithm rules record an authority's own recommendation separately from approval status (NIST IR 8547 recommends ML-KEM-768 as the default); each profile names a default algorithm per purpose for new key versions. | 7.3, 7.4, 9.2 |
+| 54 | **Machine-readable conformance vectors and CI:** canonical, identifier, wire-envelope, and policy-resolution suites in `conformance/`, verified by an independent implementation that also cross-checks Appendix B; a CI workflow runs the vectors and the full MySQL suite on every change. | 7.4, Appendix B |
+| 55 | **Policy pack 2026.12.2:** `EU_BSI_HYBRID` also follows NIST IR 8547, so its hybrid, composite, and symmetric algorithms are permitted by a followed publication; pack validation checks that every enabled algorithm is permitted. | 7.4 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -343,7 +345,8 @@ The key metadata tables (Section 8.2) reference algorithms by registry `algorith
 
 * A profile may follow several publications—for example, a bank in India serving EU customers may follow RBI publications together with the EU roadmap and BSI TR-02102.
 * **Rules over time:** for one publication and algorithm, the applicable rule on a given date is the non-superseded rule with the latest `effective_from` on or before that date. A status change announced in advance—for example, *deprecated after 2030*—is therefore a separate rule with a future `effective_from`, not a supersession; supersession is reserved for corrections and revised publications.
-* **The strictest rule wins:** an algorithm is usable only if every followed publication that addresses it allows it, and when several milestones apply, the **earliest due date** wins.
+* **The strictest rule wins:** an algorithm is usable only if every followed publication that addresses it allows it, and when several milestones apply, the **earliest due date** wins. Statuses are ordered from least to most restrictive as `approved` < `acceptable` < `approved_hybrid_only` < `legacy_use` < `deprecated` < `disallowed`; the effective status is the most restrictive among the followed publications that address the algorithm.
+* **Every enabled algorithm must be permitted** by at least one publication its profile follows; otherwise the evaluator reports the profile's own settings. Policy data packs are validated against this rule before release.
 * **Profile algorithm settings apply to new key versions.** Existing key versions remain usable for verification and decryption until a followed publication's rule disallows their algorithm, so data protected before a migration stays readable while it is re-encrypted.
 * **Recommendation is not approval.** A rule's `recommendation` records only what the publication itself recommends (for example, NIST IR 8547 recommends ML-KEM-768 as the default parameter set); an approved or acceptable algorithm without a recommendation is permitted, not preferred.
 * **Profile defaults:** each profile names one default algorithm per purpose, used when a key version is provisioned without naming an algorithm. A default must be enabled in the profile and match its purpose. Preloaded defaults follow the Recommended Defaults of Section 9.2; a hybrid profile defaults to the hybrid KEM and a composite signature.
@@ -779,6 +782,8 @@ The previous inline DDL (v8.1 and early v8.2) is superseded by these files.
 ---
 
 ## Appendix B: Canonical Encoding Test Vectors
+
+The vectors below are also published in machine-readable form, together with identifier, wire-envelope, and policy-resolution suites, in [`conformance/`](../conformance/README.md). An independent verifier checks that the values printed in this appendix match those files.
 
 These vectors check that a language binding builds `SigInput` / `BIInput` exactly as Section 9.1 defines. Every binding must reproduce the hex values below byte for byte. The keys and ciphertext are test values only and must never be used in production. `HMAC-SHA512` is used so that results are deterministic; ML-DSA signatures are randomized and are checked by verification rather than by comparing bytes.
 

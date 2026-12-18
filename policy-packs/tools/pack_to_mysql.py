@@ -96,15 +96,42 @@ def validate(pack, registry_names, registry_types):
         if 'defaults' in s and set(s['defaults']) != set(PURPOSE_TYPES): errors.append(f'setting set {name}: defaults must cover {sorted(PURPOSE_TYPES)}')
     return errors
 
+PERMITTED = ('approved', 'acceptable', 'approved_hybrid_only')
+
+def endorsement_warnings(pack):
+    """Every algorithm a profile enables must be permitted by at least one publication the profile follows,
+    as of the pack's published date (otherwise the policy evaluator would report the profile's own settings)."""
+    superseded = {r['supersedes'] for r in pack['algorithm_rules'] if r.get('supersedes')}
+    current = [r for r in pack['algorithm_rules'] if rule_key(r) not in superseded]
+    warnings = []
+    for pr in pack['profiles']:
+        sset = pack['algorithm_setting_sets'][pr['algorithm_settings']]
+        for alg in sset['enabled']:
+            ok = False
+            for pub in pr['publications']:
+                rs = sorted([r for r in current if r['publication'] == pub and r['algorithm_name'] == alg
+                             and r['effective_from'] <= pack['published_date']], key=lambda r: r['effective_from'])
+                if rs and rs[-1]['rule_status'] in PERMITTED:
+                    ok = True
+            if not ok:
+                warnings.append(f"profile {pr['profile_name']}: enabled algorithm {alg} is not permitted by any followed publication")
+    return warnings
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('pack'); ap.add_argument('--registry', required=True)
+    ap.add_argument('--strict', action='store_true', help='treat endorsement warnings as errors (used in CI for the current pack)')
     a = ap.parse_args()
     raw = open(a.pack, 'rb').read()
     pack = json.loads(raw)
     registry_types = dict(re.findall(r"^\('[0-9a-f-]{36}','([A-Za-z0-9-]+)','([a-z_]+)',", open(a.registry, encoding='utf-8').read(), re.M))
     registry_names = set(registry_types)
     errors = validate(pack, registry_names, registry_types)
+    warnings = endorsement_warnings(pack) if not errors else []
+    if a.strict:
+        errors += warnings
+    elif warnings:
+        sys.stderr.write('\n'.join('warning: ' + w for w in warnings) + '\n')
     if errors:
         sys.stderr.write('\n'.join(errors) + '\n'); sys.exit(1)
 

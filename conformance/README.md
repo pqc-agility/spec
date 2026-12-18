@@ -1,0 +1,49 @@
+# Conformance Vectors
+
+**Companion to:** [Blueprint v8.2](../docs/pqc_cryptographic_agility_architecture_blueprint_v8_2.md) (Part II and Appendix B) · [Interface contracts](../interfaces/contracts.md)
+
+Machine-readable test vectors that every implementation of the library—the shared Rust core, each FFI binding, and each native implementation—must reproduce byte for byte. They are the contract that makes implementations interchangeable (Blueprint Section 6.3).
+
+## Suites
+
+| File | Covers | Operations |
+| :--- | :--- | :--- |
+| [`vectors/canonical-v1.json`](vectors/canonical-v1.json) | Canonical byte encoding (Section 9.1) for `DB_FIELD:v1`, `BLIND_INDEX:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`, `FILE:v1`, and the `AUDIT_EVENT:v1` hash chain | `canonical_mac`, `canonical_distinct`, `hkdf_sha256`, `file_object_v1`, `audit_chain_v1` |
+| [`vectors/identifiers-v1.json`](vectors/identifiers-v1.json) | UUID normalization (accept either case, emit lowercase, reject other forms), `record_pk` canonical forms (UUID, integer, composite, sidecar storage), `key_label` naming rule | input → expected |
+| [`vectors/wire-envelope-v1.json`](vectors/wire-envelope-v1.json) | `WIRE:v1` JSON envelopes: one valid envelope (Appendix B.5) and nine that must be rejected | validate against [`wire-envelope-v1.schema.json`](../interfaces/schemas/wire-envelope-v1.schema.json) |
+| [`vectors/policy-resolution-v1.json`](vectors/policy-resolution-v1.json) | Policy evaluation against policy pack `pqca-core` 2026.12.2: rule over time, strictest-wins status, recommendations, enabled-for-new-keys, profile defaults, earliest milestones | profile + algorithm + date → expected |
+
+### Field types (canonical suite)
+| Type | Encoding |
+| :--- | :--- |
+| `utf8` | UTF-8 bytes |
+| `uuid` | lowercase 36-character string, as UTF-8 bytes |
+| `uint32` | 4-byte big-endian |
+| `uint64` | 8-byte big-endian; the value is given as a decimal string (JSON numbers lose precision above 2^53) |
+| `hex` | raw bytes, given in hex |
+| `absent` | zero-length field |
+
+Each field is encoded as `uint32_be(byte_length) || bytes`, and fields are concatenated in the listed order. A conforming implementation needs only this rule plus the operation definitions to run every canonical vector generically.
+
+### What the vectors do not cover
+* **Randomized algorithms** (ML-DSA and SLH-DSA signatures, ML-KEM encapsulation, random IVs) cannot be checked byte for byte. Implementations verify them through round trips and rely on their providers' NIST ACVP known-answer tests; the vectors fix every input that is deterministic, including the derivation step after encapsulation (`kem-dek-001`).
+* Ciphertexts in the vectors are opaque test bytes: the vectors check framing, binding, and authentication, not AES itself.
+
+## Tools
+
+| Tool | Purpose |
+| :--- | :--- |
+| [`tools/generate_vectors.py`](tools/generate_vectors.py) | Generates every suite from first principles (policy vectors from the current policy pack) |
+| [`tools/verify_vectors.py`](tools/verify_vectors.py) | A separate implementation that recomputes every vector, cross-checks the values printed in Appendix B, and validates the wire-envelope cases when `jsonschema` is installed |
+
+```bash
+python conformance/tools/generate_vectors.py .     # regenerate (output must not change unless the spec changes)
+python conformance/tools/verify_vectors.py .       # 96 checks
+```
+
+## Continuous Integration
+[`.github/workflows/conformance.yml`](../.github/workflows/conformance.yml) runs on every push and pull request:
+1. **Vectors, schemas, and generated files:** vectors regenerate identically, the independent verifier passes, every policy pack validates against its JSON Schema, the current pack passes strict validation and its committed MySQL import is up to date, and the generated history tables are up to date.
+2. **MySQL 8.4:** [`schema/mysql/tests/run_all.sh`](../schema/mysql/tests/run_all.sh) builds the schema, runs the 55 smoke tests and 16 grant checks, and imports the policy packs (fresh and upgrade paths, each twice) under `pqca_policy_admin`, followed by the pack checks.
+
+Language bindings run these same vector files in their own CI.

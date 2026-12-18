@@ -3,13 +3,14 @@
 # PQC Agility — role and grant checks (run after 01-09 and tests/smoke_tests.sql)
 # Usage: MYSQL_EXEC="kubectl -n pqca-schema-test exec -i mysql --" ROOT_PW=... ./grant_checks.sh
 #        MYSQL_EXEC="docker exec -i pqca-mysql" ROOT_PW=... ./grant_checks.sh
+#        MYSQL_EXEC="" MYSQL_ARGS="-h127.0.0.1 -P3306" ROOT_PW=... ./grant_checks.sh   (local client, e.g., CI)
 # Creates throwaway test accounts, then verifies that each role can do exactly what the
 # access model allows. Append-only and no-delete rules depend on these grants.
 # =============================================================================
 set -u
-EXEC=${MYSQL_EXEC:?set MYSQL_EXEC}; PW=${ROOT_PW:?set ROOT_PW}
-root() { $EXEC mysql -uroot -p"$PW" -N -e "$1" 2>&1 | grep -v "Using a password"; }
-as()   { $EXEC mysql -u"$1" -p"$1-test" -N -e "$2" 2>&1 | grep -v "Using a password"; }
+EXEC=${MYSQL_EXEC-}; ARGS=${MYSQL_ARGS-}; PW=${ROOT_PW:?set ROOT_PW}
+root() { $EXEC mysql $ARGS -uroot -p"$PW" -N -e "$1" 2>&1 | grep -v "Using a password"; }
+as()   { $EXEC mysql $ARGS -u"$1" -p"$1-test" -N -e "$2" 2>&1 | grep -v "Using a password"; }
 pass=0; fail=0
 check() { # name, user, sql, expect(ok|denied)
   out=$(as "$2" "$3"); if echo "$out" | grep -q "denied"; then got=denied; elif echo "$out" | grep -q "ERROR"; then got="error: $out"; else got=ok; fi

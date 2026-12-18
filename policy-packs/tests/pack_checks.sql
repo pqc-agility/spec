@@ -1,7 +1,7 @@
 -- =============================================================================
--- PQC Agility — policy pack checks for pqca-core (state after 2026.12.1)
--- Run after schema/mysql/01-09 and either (a) 2026.12.1 alone or (b) 2026.12.0 followed by
--- 2026.12.1 (upgrade path). Importing any pack twice must not change any count.
+-- PQC Agility — policy pack checks for pqca-core (state after 2026.12.2)
+-- Run after schema/mysql/01-09 and either (a) 2026.12.2 alone or (b) 2026.12.0, 2026.12.1, then
+-- 2026.12.2 (upgrade path). Importing any pack twice must not change any count.
 -- Every row must show 'passed'.
 -- =============================================================================
 DROP DATABASE IF EXISTS `pqca_pack_tests`;
@@ -31,7 +31,17 @@ BEGIN
 END//
 DELIMITER ;
 
-CALL expect_true('2026.12.1 recorded as a data pack', (SELECT COUNT(*) FROM security_keys.crypto_policy_data_packs WHERE pack_version = '2026.12.1') = 1);
+CALL expect_true('2026.12.2 recorded as a data pack', (SELECT COUNT(*) FROM security_keys.crypto_policy_data_packs WHERE pack_version = '2026.12.2') = 1);
+CALL expect_true('Every enabled algorithm is permitted by a publication its profile follows',
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings s
+   WHERE s.enabled = 1 AND NOT EXISTS (
+     SELECT 1 FROM security_keys.v_current_publication_algorithm_rules r
+     JOIN security_keys.crypto_policy_profile_publications pp ON pp.publication_id = r.publication_id AND pp.profile_id = s.profile_id
+     WHERE r.algorithm_id = s.algorithm_id AND r.effective_from <= '2026-12-18'
+       AND r.rule_status IN ('approved', 'acceptable', 'approved_hybrid_only'))) = 0);
+CALL expect_true('EU_BSI_HYBRID follows NIST IR 8547',
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_publications pp JOIN security_keys.crypto_policy_profiles p USING (profile_id)
+   JOIN security_keys.policy_publications pub USING (publication_id) WHERE p.profile_name = 'EU_BSI_HYBRID' AND pub.short_ref = 'NIST IR 8547') = 1);
 CALL expect_true('10 authorities', (SELECT COUNT(*) FROM security_keys.policy_authorities) = 10);
 CALL expect_true('14 publications', (SELECT COUNT(*) FROM security_keys.policy_publications) = 14);
 CALL expect_true('41 algorithm rules stored, 40 current (one superseded)',

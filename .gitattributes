@@ -6,3 +6,5 @@
 *.py    text eol=lf
 *.md    text eol=lf
 *.jpeg  binary
+*.yml   text eol=lf
+*.yaml  text eol=lf

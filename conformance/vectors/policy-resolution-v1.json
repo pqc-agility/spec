@@ -1,0 +1,284 @@
+{
+  "format": "pqca-conformance/v1",
+  "suite": "policy-resolution",
+  "spec": "Blueprint v8.2, Sections 7.3 and 7.4",
+  "pack": {
+    "name": "pqca-core",
+    "version": "2026.12.2",
+    "path": "policy-packs/core/2026.12.2/pack.json"
+  },
+  "rules": {
+    "rule_over_time": "For each followed publication, the non-superseded rule with the latest effective_from on or before the date.",
+    "strictest_wins": "The effective status is the most restrictive across followed publications that address the algorithm, in the order approved < acceptable < approved_hybrid_only < legacy_use < deprecated < disallowed.",
+    "not_addressed": "If no followed publication addresses the algorithm, effective_status is null."
+  },
+  "algorithm_cases": [
+    {
+      "profile": "NIST_FIPS",
+      "algorithm": "ML-KEM-768",
+      "date": "2026-12-18",
+      "expected": {
+        "publication_rules": {
+          "FIPS 203": {
+            "status": "approved",
+            "recommendation": "none"
+          },
+          "NIST IR 8547": {
+            "status": "acceptable",
+            "recommendation": "recommended_default"
+          }
+        },
+        "effective_status": "acceptable",
+        "enabled_for_new_keys": true,
+        "default_for_purposes": [
+          "kem"
+        ]
+      }
+    },
+    {
+      "profile": "NIST_FIPS",
+      "algorithm": "ML-KEM-1024",
+      "date": "2026-12-18",
+      "expected": {
+        "publication_rules": {
+          "FIPS 203": {
+            "status": "approved",
+            "recommendation": "none"
+          },
+          "NIST IR 8547": {
+            "status": "acceptable",
+            "recommendation": "none"
+          }
+        },
+        "effective_status": "acceptable",
+        "enabled_for_new_keys": true,
+        "default_for_purposes": []
+      }
+    },
+    {
+      "profile": "NIST_FIPS",
+      "algorithm": "Ed25519",
+      "date": "2027-06-30",
+      "expected": {
+        "publication_rules": {
+          "NIST IR 8547": {
+            "status": "acceptable",
+            "recommendation": "none"
+          }
+        },
+        "effective_status": "acceptable",
+        "enabled_for_new_keys": false,
+        "default_for_purposes": []
+      }
+    },
+    {
+      "profile": "NIST_FIPS",
+      "algorithm": "Ed25519",
+      "date": "2031-01-01",
+      "expected": {
+        "publication_rules": {
+          "NIST IR 8547": {
+            "status": "deprecated",
+            "recommendation": "none"
+          }
+        },
+        "effective_status": "deprecated",
+        "enabled_for_new_keys": false,
+        "default_for_purposes": []
+      }
+    },
+    {
+      "profile": "NIST_FIPS",
+      "algorithm": "Ed25519",
+      "date": "2036-01-01",
+      "expected": {
+        "publication_rules": {
+          "NIST IR 8547": {
+            "status": "disallowed",
+            "recommendation": "none"
+          }
+        },
+        "effective_status": "disallowed",
+        "enabled_for_new_keys": false,
+        "default_for_purposes": []
+      }
+    },
+    {
+      "profile": "NIST_FIPS",
+      "algorithm": "RSA-4096",
+      "date": "2030-12-31",
+      "expected": {
+        "publication_rules": {
+          "NIST IR 8547": {
+            "status": "acceptable",
+            "recommendation": "none"
+          }
+        },
+        "effective_status": "acceptable",
+        "enabled_for_new_keys": false,
+        "default_for_purposes": []
+      }
+    },
+    {
+      "profile": "NIST_FIPS",
+      "algorithm": "X25519MLKEM768",
+      "date": "2040-01-01",
+      "expected": {
+        "publication_rules": {
+          "NIST IR 8547": {
+            "status": "acceptable",
+            "recommendation": "none"
+          }
+        },
+        "effective_status": "acceptable",
+        "enabled_for_new_keys": true,
+        "default_for_purposes": []
+      }
+    },
+    {
+      "profile": "NIST_FIPS",
+      "algorithm": "XCHACHA20",
+      "date": "2026-12-18",
+      "expected": {
+        "publication_rules": {},
+        "effective_status": null,
+        "enabled_for_new_keys": false,
+        "default_for_purposes": []
+      }
+    },
+    {
+      "profile": "EU_BSI_HYBRID",
+      "algorithm": "ML-KEM-768",
+      "date": "2026-12-18",
+      "expected": {
+        "publication_rules": {
+          "FIPS 203": {
+            "status": "approved",
+            "recommendation": "none"
+          },
+          "NIST IR 8547": {
+            "status": "acceptable",
+            "recommendation": "recommended_default"
+          }
+        },
+        "effective_status": "acceptable",
+        "enabled_for_new_keys": false,
+        "default_for_purposes": []
+      }
+    },
+    {
+      "profile": "EU_BSI_HYBRID",
+      "algorithm": "X25519MLKEM768",
+      "date": "2026-12-18",
+      "expected": {
+        "publication_rules": {
+          "NIST IR 8547": {
+            "status": "acceptable",
+            "recommendation": "none"
+          }
+        },
+        "effective_status": "acceptable",
+        "enabled_for_new_keys": true,
+        "default_for_purposes": [
+          "kem"
+        ]
+      }
+    },
+    {
+      "profile": "EU_BSI_HYBRID",
+      "algorithm": "MLDSA65-Ed25519-SHA512",
+      "date": "2026-12-18",
+      "expected": {
+        "publication_rules": {
+          "NIST IR 8547": {
+            "status": "acceptable",
+            "recommendation": "none"
+          }
+        },
+        "effective_status": "acceptable",
+        "enabled_for_new_keys": true,
+        "default_for_purposes": [
+          "signature"
+        ]
+      }
+    },
+    {
+      "profile": "RBI",
+      "algorithm": "ML-DSA-65",
+      "date": "2026-12-18",
+      "expected": {
+        "publication_rules": {
+          "FIPS 204": {
+            "status": "approved",
+            "recommendation": "none"
+          },
+          "NIST IR 8547": {
+            "status": "acceptable",
+            "recommendation": "none"
+          }
+        },
+        "effective_status": "acceptable",
+        "enabled_for_new_keys": true,
+        "default_for_purposes": [
+          "signature"
+        ]
+      }
+    }
+  ],
+  "milestone_cases": [
+    {
+      "profile": "NIST_FIPS",
+      "milestone_type": "key_establishment_migrated",
+      "expected_earliest": {
+        "key": "omb-hva-key-establishment",
+        "publication": "OMB M-26-15",
+        "due_date": "2030-12-31"
+      }
+    },
+    {
+      "profile": "NIST_FIPS",
+      "milestone_type": "signatures_migrated",
+      "expected_earliest": {
+        "key": "omb-hva-signatures",
+        "publication": "OMB M-26-15",
+        "due_date": "2031-12-31"
+      }
+    },
+    {
+      "profile": "RBI",
+      "milestone_type": "migration_completed",
+      "expected_earliest": {
+        "key": "rbi-pqc-adoption",
+        "publication": "RBI Q-SAFE",
+        "due_date": "2029-12-31"
+      }
+    },
+    {
+      "profile": "EU_BSI_HYBRID",
+      "milestone_type": "migration_completed",
+      "expected_earliest": {
+        "key": "eu-high-risk",
+        "publication": "EU PQC Roadmap",
+        "due_date": "2030-12-31"
+      }
+    },
+    {
+      "profile": "SG_CSA_MAS",
+      "milestone_type": "migration_completed",
+      "expected_earliest": {
+        "key": "mas-cii-migrated",
+        "publication": "MAS Quantum-Safe Consultation",
+        "due_date": "2029-12-31"
+      }
+    },
+    {
+      "profile": "UK_NCSC",
+      "milestone_type": "migration_plan",
+      "expected_earliest": {
+        "key": "ncsc-discovery-plan",
+        "publication": "NCSC PQC Migration Timelines",
+        "due_date": "2028-12-31"
+      }
+    }
+  ]
+}

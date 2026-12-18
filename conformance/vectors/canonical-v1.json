@@ -1,0 +1,893 @@
+{
+  "format": "pqca-conformance/v1",
+  "suite": "canonical",
+  "spec": "Blueprint v8.2, Section 9.1 and Appendix B",
+  "field_types": {
+    "utf8": "UTF-8 bytes",
+    "uuid": "lowercase 36-character string as UTF-8 bytes",
+    "uint32": "4-byte big-endian",
+    "uint64": "8-byte big-endian (value given as a decimal string)",
+    "hex": "raw bytes given in hex",
+    "absent": "zero-length field"
+  },
+  "encoding": "Each field is uint32_be(byte_length) || bytes; fields are concatenated in the listed order.",
+  "keys": {
+    "ds_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+    "bi_key": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"
+  },
+  "vectors": [
+    {
+      "id": "db-field-001",
+      "domain": "DB_FIELD:v1",
+      "section": "9.3; Appendix B.2",
+      "description": "Database field signed input, Mode A, no row_version.",
+      "operation": "canonical_mac",
+      "fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "DB_FIELD:v1"
+        },
+        {
+          "name": "org_id",
+          "type": "uuid",
+          "value": "0190f1a2-7b3c-7d4e-8f50-123456789abc"
+        },
+        {
+          "name": "key_label",
+          "type": "utf8",
+          "value": "customer-pii"
+        },
+        {
+          "name": "key_version",
+          "type": "uint32",
+          "value": 3
+        },
+        {
+          "name": "table",
+          "type": "utf8",
+          "value": "customers"
+        },
+        {
+          "name": "column",
+          "type": "utf8",
+          "value": "email"
+        },
+        {
+          "name": "record_pk",
+          "type": "uuid",
+          "value": "0190f1a2-7c00-7a11-9b22-0123456789ab"
+        },
+        {
+          "name": "row_version",
+          "type": "absent"
+        },
+        {
+          "name": "kem_ciphertext",
+          "type": "absent"
+        },
+        {
+          "name": "iv",
+          "type": "hex",
+          "value": "000102030405060708090a0b0c0d0e0f"
+        },
+        {
+          "name": "ciphertext",
+          "type": "hex",
+          "value": "3f9a6c21d40b8e57a1c2f30e9d4b7a65e2"
+        }
+      ],
+      "mac": {
+        "algorithm": "HMAC-SHA512",
+        "key": "ds_key"
+      },
+      "expected": {
+        "canonical_length": 190,
+        "canonical_hex": "0000000b44425f4649454c443a76310000002430313930663161322d376233632d376434652d386635302d3132333435363738396162630000000c637573746f6d65722d706969000000040000000300000009637573746f6d65727300000005656d61696c0000002430313930663161322d376330302d376131312d396232322d303132333435363738396162000000000000000000000010000102030405060708090a0b0c0d0e0f000000113f9a6c21d40b8e57a1c2f30e9d4b7a65e2",
+        "mac_hex": "5ad3857e548eb13aad6dda37c9f53477be3278f9475f98cb87b0691af13190722addf24f8f633b6fbc97488a2e6b01b09c3e328ef1068b6e46ac75d7bbe69b84"
+      }
+    },
+    {
+      "id": "db-field-002",
+      "domain": "DB_FIELD:v1",
+      "section": "9.3",
+      "description": "Database field signed input with row_version and an application-scope key (org_id absent).",
+      "operation": "canonical_mac",
+      "fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "DB_FIELD:v1"
+        },
+        {
+          "name": "org_id",
+          "type": "absent"
+        },
+        {
+          "name": "key_label",
+          "type": "utf8",
+          "value": "customer-pii"
+        },
+        {
+          "name": "key_version",
+          "type": "uint32",
+          "value": 4
+        },
+        {
+          "name": "table",
+          "type": "utf8",
+          "value": "customers"
+        },
+        {
+          "name": "column",
+          "type": "utf8",
+          "value": "email"
+        },
+        {
+          "name": "record_pk",
+          "type": "uuid",
+          "value": "0190f1a2-7c00-7a11-9b22-0123456789ab"
+        },
+        {
+          "name": "row_version",
+          "type": "uint32",
+          "value": 7
+        },
+        {
+          "name": "kem_ciphertext",
+          "type": "absent"
+        },
+        {
+          "name": "iv",
+          "type": "hex",
+          "value": "000102030405060708090a0b0c0d0e0f"
+        },
+        {
+          "name": "ciphertext",
+          "type": "hex",
+          "value": "3f9a6c21d40b8e57a1c2f30e9d4b7a65e2"
+        }
+      ],
+      "mac": {
+        "algorithm": "HMAC-SHA512",
+        "key": "ds_key"
+      },
+      "expected": {
+        "canonical_length": 158,
+        "canonical_hex": "0000000b44425f4649454c443a7631000000000000000c637573746f6d65722d706969000000040000000400000009637573746f6d65727300000005656d61696c0000002430313930663161322d376330302d376131312d396232322d30313233343536373839616200000004000000070000000000000010000102030405060708090a0b0c0d0e0f000000113f9a6c21d40b8e57a1c2f30e9d4b7a65e2",
+        "mac_hex": "138435160d33f4d8605e9690466277e76e8063fdc166b695f1941f7b0463f131d8101de268be18714f447c186c90b979a57970c89c8da4f7a4b27aefd82c83f4"
+      }
+    },
+    {
+      "id": "db-field-003",
+      "domain": "DB_FIELD:v1",
+      "section": "9.1; 9.3",
+      "description": "Brownfield composite primary key: one field per key column in declared order.",
+      "operation": "canonical_mac",
+      "fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "DB_FIELD:v1"
+        },
+        {
+          "name": "org_id",
+          "type": "uuid",
+          "value": "0190f1a2-7b3c-7d4e-8f50-123456789abc"
+        },
+        {
+          "name": "key_label",
+          "type": "utf8",
+          "value": "orders-pii"
+        },
+        {
+          "name": "key_version",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "name": "table",
+          "type": "utf8",
+          "value": "order_lines"
+        },
+        {
+          "name": "column",
+          "type": "utf8",
+          "value": "delivery_address"
+        },
+        {
+          "name": "record_pk_part_1",
+          "type": "utf8",
+          "value": "1001"
+        },
+        {
+          "name": "record_pk_part_2",
+          "type": "utf8",
+          "value": "2"
+        },
+        {
+          "name": "row_version",
+          "type": "absent"
+        },
+        {
+          "name": "kem_ciphertext",
+          "type": "absent"
+        },
+        {
+          "name": "iv",
+          "type": "hex",
+          "value": "000102030405060708090a0b0c0d0e0f"
+        },
+        {
+          "name": "ciphertext",
+          "type": "hex",
+          "value": "3f9a6c21d40b8e57a1c2f30e9d4b7a65e2"
+        }
+      ],
+      "mac": {
+        "algorithm": "HMAC-SHA512",
+        "key": "ds_key"
+      },
+      "expected": {
+        "canonical_length": 174,
+        "canonical_hex": "0000000b44425f4649454c443a76310000002430313930663161322d376233632d376434652d386635302d3132333435363738396162630000000a6f72646572732d70696900000004000000010000000b6f726465725f6c696e65730000001064656c69766572795f6164647265737300000004313030310000000132000000000000000000000010000102030405060708090a0b0c0d0e0f000000113f9a6c21d40b8e57a1c2f30e9d4b7a65e2",
+        "mac_hex": "a0d2a433616a1feeaa96e03b5f0f8cbd244adb625d4403383821eaae25abd125d4eb4a73dac2cf92e2f1ad152ec48c2b581db111c92ebd6bef7749ef3510b5ff"
+      }
+    },
+    {
+      "id": "blind-index-001",
+      "domain": "BLIND_INDEX:v1",
+      "section": "9.3; Appendix B.3",
+      "description": "Blind-index input after normalization (\"  Alice@Example.COM \" -> \"alice@example.com\", NFC, trim, lowercase).",
+      "operation": "canonical_mac",
+      "fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "BLIND_INDEX:v1"
+        },
+        {
+          "name": "org_id",
+          "type": "uuid",
+          "value": "0190f1a2-7b3c-7d4e-8f50-123456789abc"
+        },
+        {
+          "name": "key_label",
+          "type": "utf8",
+          "value": "customer-pii"
+        },
+        {
+          "name": "key_version",
+          "type": "uint32",
+          "value": 3
+        },
+        {
+          "name": "table",
+          "type": "utf8",
+          "value": "customers"
+        },
+        {
+          "name": "column",
+          "type": "utf8",
+          "value": "email"
+        },
+        {
+          "name": "normalized_plaintext",
+          "type": "utf8",
+          "value": "alice@example.com"
+        }
+      ],
+      "mac": {
+        "algorithm": "HMAC-SHA512",
+        "key": "bi_key"
+      },
+      "expected": {
+        "canonical_length": 125,
+        "canonical_hex": "0000000e424c494e445f494e4445583a76310000002430313930663161322d376233632d376434652d386635302d3132333435363738396162630000000c637573746f6d65722d706969000000040000000300000009637573746f6d65727300000005656d61696c00000011616c696365406578616d706c652e636f6d",
+        "mac_hex": "9819c84dfd95a744bf006c6dc8d5c1db6cad998d56ff69219392493f838512640ac07629541af8064d3f76d45085f04dfaa65b451805cc5252612edd29d5e899",
+        "mac_base64": "mBnITf2Vp0S/AGxtyNXB22ytmY1W/2khk5JJP4OFEmQKwHYpVBr4Bk0/dtRQhfBN+qZbRRgFzFJSYS7dKdXomQ=="
+      }
+    },
+    {
+      "id": "wire-001",
+      "domain": "WIRE:v1",
+      "section": "9.5; Appendix B.5",
+      "description": "Webhook envelope signed input, Mode A.",
+      "operation": "canonical_mac",
+      "fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "WIRE:v1"
+        },
+        {
+          "name": "channel",
+          "type": "utf8",
+          "value": "webhook"
+        },
+        {
+          "name": "sender_org_id",
+          "type": "uuid",
+          "value": "0190f1a2-7b3c-7d4e-8f50-123456789abc"
+        },
+        {
+          "name": "receiver_org_id",
+          "type": "uuid",
+          "value": "0190f1a2-7e00-7c44-9d55-0123456789ab"
+        },
+        {
+          "name": "signer_key_label",
+          "type": "utf8",
+          "value": "acme-webhook-sig"
+        },
+        {
+          "name": "signer_key_version",
+          "type": "uint32",
+          "value": 2
+        },
+        {
+          "name": "recipient_key_label",
+          "type": "utf8",
+          "value": "acme-webhook-enc"
+        },
+        {
+          "name": "recipient_key_version",
+          "type": "uint32",
+          "value": 5
+        },
+        {
+          "name": "message_id",
+          "type": "uuid",
+          "value": "0190f1a2-7f00-7d66-ae77-0123456789ab"
+        },
+        {
+          "name": "endpoint",
+          "type": "utf8",
+          "value": "POST /hooks/payments"
+        },
+        {
+          "name": "session_id",
+          "type": "absent"
+        },
+        {
+          "name": "stream_id",
+          "type": "absent"
+        },
+        {
+          "name": "sequence",
+          "type": "absent"
+        },
+        {
+          "name": "timestamp_epoch_ms",
+          "type": "uint64",
+          "value": "1765000000000"
+        },
+        {
+          "name": "kem_ciphertext",
+          "type": "absent"
+        },
+        {
+          "name": "iv",
+          "type": "hex",
+          "value": "000102030405060708090a0b0c0d0e0f"
+        },
+        {
+          "name": "ciphertext",
+          "type": "hex",
+          "value": "3f9a6c21d40b8e57a1c2f30e9d4b7a65e2"
+        }
+      ],
+      "mac": {
+        "algorithm": "HMAC-SHA512",
+        "key": "ds_key"
+      },
+      "expected": {
+        "canonical_length": 291,
+        "canonical_hex": "00000007574952453a763100000007776562686f6f6b0000002430313930663161322d376233632d376434652d386635302d3132333435363738396162630000002430313930663161322d376530302d376334342d396435352d3031323334353637383961620000001061636d652d776562686f6f6b2d73696700000004000000020000001061636d652d776562686f6f6b2d656e6300000004000000050000002430313930663161322d376630302d376436362d616537372d30313233343536373839616200000014504f5354202f686f6f6b732f7061796d656e7473000000000000000000000000000000080000019af232b2000000000000000010000102030405060708090a0b0c0d0e0f000000113f9a6c21d40b8e57a1c2f30e9d4b7a65e2",
+        "mac_hex": "768d32b0ebbc20e1f9bf0ebd701d1fa5238a5253d9620231bb405e6e55379a41cda01f7c1e4e6a403a62356c26c8a0ec7aef63c908905a958e16d981654d4f89"
+      }
+    },
+    {
+      "id": "wire-002",
+      "domain": "WIRE:v1",
+      "section": "9.5",
+      "description": "WebTransport stream message: session, stream, and sequence bound; uint64 values above 2^53.",
+      "operation": "canonical_mac",
+      "fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "WIRE:v1"
+        },
+        {
+          "name": "channel",
+          "type": "utf8",
+          "value": "wt"
+        },
+        {
+          "name": "sender_org_id",
+          "type": "uuid",
+          "value": "0190f1a2-7b3c-7d4e-8f50-123456789abc"
+        },
+        {
+          "name": "receiver_org_id",
+          "type": "uuid",
+          "value": "0190f1a2-7e00-7c44-9d55-0123456789ab"
+        },
+        {
+          "name": "signer_key_label",
+          "type": "utf8",
+          "value": "gateway-sig"
+        },
+        {
+          "name": "signer_key_version",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "name": "recipient_key_label",
+          "type": "utf8",
+          "value": "gateway-enc"
+        },
+        {
+          "name": "recipient_key_version",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "name": "message_id",
+          "type": "absent"
+        },
+        {
+          "name": "endpoint",
+          "type": "absent"
+        },
+        {
+          "name": "session_id",
+          "type": "utf8",
+          "value": "sess-7f3a"
+        },
+        {
+          "name": "stream_id",
+          "type": "uint64",
+          "value": "9007199254740993"
+        },
+        {
+          "name": "sequence",
+          "type": "uint64",
+          "value": "18446744073709551615"
+        },
+        {
+          "name": "timestamp_epoch_ms",
+          "type": "uint64",
+          "value": "1765000000123"
+        },
+        {
+          "name": "kem_ciphertext",
+          "type": "absent"
+        },
+        {
+          "name": "iv",
+          "type": "hex",
+          "value": "000102030405060708090a0b0c0d0e0f"
+        },
+        {
+          "name": "ciphertext",
+          "type": "hex",
+          "value": "3f9a6c21d40b8e57a1c2f30e9d4b7a65e2"
+        }
+      ],
+      "mac": {
+        "algorithm": "HMAC-SHA512",
+        "key": "ds_key"
+      },
+      "expected": {
+        "canonical_length": 245,
+        "canonical_hex": "00000007574952453a76310000000277740000002430313930663161322d376233632d376434652d386635302d3132333435363738396162630000002430313930663161322d376530302d376334342d396435352d3031323334353637383961620000000b676174657761792d73696700000004000000010000000b676174657761792d656e630000000400000001000000000000000000000009736573732d3766336100000008002000000000000100000008ffffffffffffffff000000080000019af232b27b0000000000000010000102030405060708090a0b0c0d0e0f000000113f9a6c21d40b8e57a1c2f30e9d4b7a65e2",
+        "mac_hex": "159cd0a21a73ed7fd2db5d54b836919de3ab1354d7e07378c3fb350c88d9541ff945195a6bf0c1d366b53ee60bb889ddd9e41189dba87dbed0aad1a054ab40eb"
+      }
+    },
+    {
+      "id": "log-field-001",
+      "domain": "LOG_FIELD:v1",
+      "section": "9.7; Appendix B.7",
+      "description": "Sensitive log field signed input.",
+      "operation": "canonical_mac",
+      "fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "LOG_FIELD:v1"
+        },
+        {
+          "name": "org_id",
+          "type": "uuid",
+          "value": "0190f1a2-7b3c-7d4e-8f50-123456789abc"
+        },
+        {
+          "name": "key_label",
+          "type": "utf8",
+          "value": "audit-log-pii"
+        },
+        {
+          "name": "key_version",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "name": "log_stream",
+          "type": "utf8",
+          "value": "payments-api"
+        },
+        {
+          "name": "field_name",
+          "type": "utf8",
+          "value": "customer_email"
+        },
+        {
+          "name": "log_event_id",
+          "type": "uuid",
+          "value": "0190f1a2-8000-7e88-bf99-0123456789ab"
+        },
+        {
+          "name": "row_version",
+          "type": "absent"
+        },
+        {
+          "name": "kem_ciphertext",
+          "type": "absent"
+        },
+        {
+          "name": "iv",
+          "type": "hex",
+          "value": "000102030405060708090a0b0c0d0e0f"
+        },
+        {
+          "name": "ciphertext",
+          "type": "hex",
+          "value": "3f9a6c21d40b8e57a1c2f30e9d4b7a65e2"
+        }
+      ],
+      "mac": {
+        "algorithm": "HMAC-SHA512",
+        "key": "ds_key"
+      },
+      "expected": {
+        "canonical_length": 204,
+        "canonical_hex": "0000000c4c4f475f4649454c443a76310000002430313930663161322d376233632d376434652d386635302d3132333435363738396162630000000d61756469742d6c6f672d70696900000004000000010000000c7061796d656e74732d6170690000000e637573746f6d65725f656d61696c0000002430313930663161322d383030302d376538382d626639392d303132333435363738396162000000000000000000000010000102030405060708090a0b0c0d0e0f000000113f9a6c21d40b8e57a1c2f30e9d4b7a65e2",
+        "mac_hex": "683524b527d32919510769bff291bb4bf310d984629f632d42df67fd0bb9221207b5aa9d02aa3cf105860d8f1659445c98dc314dfc26af2e99be1f0f9f10bc72"
+      }
+    },
+    {
+      "id": "ambiguity-001",
+      "domain": "encoding",
+      "section": "9.1",
+      "operation": "canonical_distinct",
+      "description": "Plain concatenation of \"ab\"+\"cde\" and \"abc\"+\"de\" is identical; the length-prefixed canonical encodings must differ.",
+      "fields_a": [
+        {
+          "name": "a",
+          "type": "utf8",
+          "value": "ab"
+        },
+        {
+          "name": "b",
+          "type": "utf8",
+          "value": "cde"
+        }
+      ],
+      "fields_b": [
+        {
+          "name": "a",
+          "type": "utf8",
+          "value": "abc"
+        },
+        {
+          "name": "b",
+          "type": "utf8",
+          "value": "de"
+        }
+      ],
+      "expected": {
+        "canonical_hex_a": "00000002616200000003636465",
+        "canonical_hex_b": "00000003616263000000026465",
+        "distinct": true
+      }
+    },
+    {
+      "id": "kem-dek-001",
+      "domain": "KEM_DEK:v1",
+      "section": "9.2; Appendix B.4",
+      "operation": "hkdf_sha256",
+      "description": "Data-key derivation from a fixed test shared secret (pure ML-KEM-768 inputs).",
+      "ikm_hex": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "salt_hex": "",
+      "info_fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "KEM_DEK:v1"
+        },
+        {
+          "name": "org_id",
+          "type": "uuid",
+          "value": "0190f1a2-7b3c-7d4e-8f50-123456789abc"
+        },
+        {
+          "name": "key_label",
+          "type": "utf8",
+          "value": "customer-pii"
+        },
+        {
+          "name": "key_version",
+          "type": "uint32",
+          "value": 3
+        },
+        {
+          "name": "kem_algorithm",
+          "type": "utf8",
+          "value": "ML-KEM-768"
+        },
+        {
+          "name": "recipient_public_key_sha256",
+          "type": "hex",
+          "value": "9a88f14b912ea576701b168f49156bdce8fb91ba70d212e06bedf950543a4765"
+        },
+        {
+          "name": "kem_ciphertext",
+          "type": "hex",
+          "value": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+        }
+      ],
+      "length": 32,
+      "expected": {
+        "info_length": 1220,
+        "info_sha256": "1528fb82c51b177a138b7c11619fef448d860b0f9e1e4607a48558c6b8b09ecb",
+        "prk_hex": "fff6bab75d4df43e3a58d45a6b3d6ebaa0f75da67d71520fc66467d24f537e5e",
+        "okm_hex": "8f69fefbf073533a69c13afcff8097613750a90d5451edfc094daf15a05b3580"
+      }
+    },
+    {
+      "id": "file-001",
+      "domain": "FILE:v1",
+      "section": "9.4; Appendix B.6",
+      "operation": "file_object_v1",
+      "description": "Two-chunk file object (opaque test ciphertext), HMAC-SHA512 file signature.",
+      "header_fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "FILE_HEADER:v1"
+        },
+        {
+          "name": "file_id",
+          "type": "uuid",
+          "value": "0190f1a2-7d00-7b22-8c33-0123456789ab"
+        },
+        {
+          "name": "org_id",
+          "type": "uuid",
+          "value": "0190f1a2-7b3c-7d4e-8f50-123456789abc"
+        },
+        {
+          "name": "key_label",
+          "type": "utf8",
+          "value": "documents"
+        },
+        {
+          "name": "key_version",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "name": "encryption_algorithm",
+          "type": "utf8",
+          "value": "AES-256-CTR"
+        },
+        {
+          "name": "ds_algorithm",
+          "type": "utf8",
+          "value": "HMAC-SHA512"
+        },
+        {
+          "name": "chunk_size",
+          "type": "uint32",
+          "value": 16
+        },
+        {
+          "name": "base_iv",
+          "type": "hex",
+          "value": "000102030405060708090a0b0c0d0e0f"
+        },
+        {
+          "name": "kem_ciphertext",
+          "type": "absent"
+        }
+      ],
+      "chunk_ciphertexts_hex": [
+        "303132333435363738393a3b3c3d3e3f",
+        "4041424344"
+      ],
+      "total_plaintext_length": 21,
+      "mac": {
+        "algorithm": "HMAC-SHA512",
+        "key": "ds_key"
+      },
+      "expected": {
+        "header_hex": "0000000e46494c455f4845414445523a76310000002430313930663161322d376430302d376232322d386333332d3031323334353637383961620000002430313930663161322d376233632d376434652d386635302d31323334353637383961626300000009646f63756d656e747300000004000000010000000b4145532d3235362d4354520000000b484d41432d534841353132000000040000001000000010000102030405060708090a0b0c0d0e0f00000000",
+        "header_sha512": "6370c4d44f7ee8ec0c3e87898764d00e1f359439981a41fa3f90d5aaf14d64e47f1ef2262f2a6c159d6679bad7a691db0b240b7c02b751f6ab750d27553226b3",
+        "chunk_hashes_hex": [
+          "eb6847e5bd679084d197e0f9a0df19fbdb1f9e0ecb02ecc70b498811d7a437f2784339b847d05832e50c5e48ed6df6ee61b17dfd996471841e95a82b3a53a3ac",
+          "6cba37274a200cdafa01252e9194815ac4a12ed9cd667a5a8ae99fbaa5f2978d2ce2e4c7b67051e3258732b78df1655efe0e8ee2327adfb901704f07c5ba6895"
+        ],
+        "signed_input_sha512": "f84af31e85596c0bd9b41ae4776450c86124dbcb27a0bac7ea2923ca1c251a03e4004fa4b6a48ae1868d0827e38971202a7a6cd3a965b12f778fac26e8652c00",
+        "file_ds_hex": "e74fa1f855d4ab9486cd5872ca1f70fa200d5402009a6c32c9e44d30fef801a3986f96609a691d52d57cbc1b6e0b34f514a9acae57666d4a5044a275560fe027",
+        "footer_length": 246,
+        "object_length": 464,
+        "object_sha256": "95d1b4d324ef78a18c097d89d8ce639d33f6b4244cf7889efbe9d2185b0838a9"
+      }
+    },
+    {
+      "id": "audit-chain-001",
+      "domain": "AUDIT_EVENT:v1",
+      "section": "interfaces/contracts.md 4.4",
+      "operation": "audit_chain_v1",
+      "description": "Two chained audit events: row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.",
+      "events": [
+        {
+          "fields": [
+            {
+              "name": "domain_tag",
+              "type": "utf8",
+              "value": "AUDIT_EVENT:v1"
+            },
+            {
+              "name": "audit_event_id",
+              "type": "uuid",
+              "value": "0190f1a2-9000-7a01-8b02-0123456789ab"
+            },
+            {
+              "name": "event_type",
+              "type": "utf8",
+              "value": "key_version_added"
+            },
+            {
+              "name": "org_id",
+              "type": "absent"
+            },
+            {
+              "name": "key_label",
+              "type": "utf8",
+              "value": "customer-pii"
+            },
+            {
+              "name": "key_version",
+              "type": "uint32",
+              "value": 4
+            },
+            {
+              "name": "target_table",
+              "type": "utf8",
+              "value": "message_encryption_keys"
+            },
+            {
+              "name": "target_id",
+              "type": "uuid",
+              "value": "0190f1a2-9000-7a01-8b02-0000000000a4"
+            },
+            {
+              "name": "old_value",
+              "type": "absent"
+            },
+            {
+              "name": "new_value",
+              "type": "utf8",
+              "value": "active"
+            },
+            {
+              "name": "request_ref",
+              "type": "utf8",
+              "value": "CHG-2026-1201"
+            },
+            {
+              "name": "details_json",
+              "type": "utf8",
+              "value": "{\"reason\":\"scheduled rotation\"}"
+            },
+            {
+              "name": "actor_sm_memb_id",
+              "type": "uuid",
+              "value": "0190f1a2-0000-7000-8000-000000000001"
+            },
+            {
+              "name": "event_datetime_epoch",
+              "type": "uint64",
+              "value": "1766016000000"
+            }
+          ],
+          "expected": {
+            "prev_row_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "row_hash": "51d5361c198ef59ba4babb4b3d7d0d7eea254e70af8c0ba3e6728c134e6e3816"
+          }
+        },
+        {
+          "fields": [
+            {
+              "name": "domain_tag",
+              "type": "utf8",
+              "value": "AUDIT_EVENT:v1"
+            },
+            {
+              "name": "audit_event_id",
+              "type": "uuid",
+              "value": "0190f1a2-9000-7a02-8b03-0123456789ab"
+            },
+            {
+              "name": "event_type",
+              "type": "utf8",
+              "value": "status_changed"
+            },
+            {
+              "name": "org_id",
+              "type": "absent"
+            },
+            {
+              "name": "key_label",
+              "type": "utf8",
+              "value": "customer-pii"
+            },
+            {
+              "name": "key_version",
+              "type": "uint32",
+              "value": 3
+            },
+            {
+              "name": "target_table",
+              "type": "utf8",
+              "value": "message_encryption_keys"
+            },
+            {
+              "name": "target_id",
+              "type": "uuid",
+              "value": "0190f1a2-9000-7a01-8b02-0000000000a3"
+            },
+            {
+              "name": "old_value",
+              "type": "utf8",
+              "value": "active"
+            },
+            {
+              "name": "new_value",
+              "type": "utf8",
+              "value": "verify_decrypt_only"
+            },
+            {
+              "name": "request_ref",
+              "type": "utf8",
+              "value": "CHG-2026-1201"
+            },
+            {
+              "name": "details_json",
+              "type": "utf8",
+              "value": "{}"
+            },
+            {
+              "name": "actor_sm_memb_id",
+              "type": "uuid",
+              "value": "0190f1a2-0000-7000-8000-000000000001"
+            },
+            {
+              "name": "event_datetime_epoch",
+              "type": "uint64",
+              "value": "1766016000500"
+            }
+          ],
+          "expected": {
+            "prev_row_hash": "51d5361c198ef59ba4babb4b3d7d0d7eea254e70af8c0ba3e6728c134e6e3816",
+            "row_hash": "75779e35ff307fc775d1234afb3946caffbacfab6cca3302190f43a9add3a6bb"
+          }
+        }
+      ]
+    }
+  ]
+}

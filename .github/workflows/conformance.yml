@@ -1,0 +1,82 @@
+name: conformance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  vectors-and-packs:
+    name: Vectors, schemas, and generated files
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install jsonschema
+        run: pip install jsonschema==4.23.0
+
+      - name: Conformance vectors are up to date
+        run: |
+          python conformance/tools/generate_vectors.py .
+          git diff --exit-code -- conformance/vectors
+
+      - name: Verify conformance vectors (independent implementation, Appendix B cross-check)
+        run: python conformance/tools/verify_vectors.py .
+
+      - name: Validate policy packs against the JSON Schema
+        run: |
+          python - <<'EOF'
+          import glob, json, jsonschema
+          schema = json.load(open('interfaces/schemas/policy-data-pack-v1.schema.json'))
+          jsonschema.Draft202012Validator.check_schema(schema)
+          validator = jsonschema.Draft202012Validator(schema)
+          bad = 0
+          for path in sorted(glob.glob('policy-packs/core/*/pack.json')):
+              errors = list(validator.iter_errors(json.load(open(path, encoding='utf-8'))))
+              print(path, 'OK' if not errors else errors[:3]); bad += len(errors)
+          raise SystemExit(1 if bad else 0)
+          EOF
+
+      - name: Current policy pack passes strict validation and its import is up to date
+        run: |
+          current=$(ls -d policy-packs/core/*/ | sort -V | tail -1)
+          python policy-packs/tools/pack_to_mysql.py "${current}pack.json" --registry schema/mysql/05_seed_algorithm_registry.sql --strict > /tmp/current.sql
+          diff -u "${current}pack.mysql.sql" /tmp/current.sql
+
+      - name: Earlier policy packs still validate
+        run: |
+          for p in $(ls -d policy-packs/core/*/ | sort -V | head -n -1); do
+            python policy-packs/tools/pack_to_mysql.py "${p}pack.json" --registry schema/mysql/05_seed_algorithm_registry.sql > /dev/null
+          done
+
+      - name: Generated history tables are up to date
+        run: |
+          python schema/mysql/tools/gen_history.py schema/mysql
+          git diff --exit-code -- schema/mysql/08_history.sql
+
+  mysql:
+    name: MySQL 8.4 schema, roles, and policy packs
+    runs-on: ubuntu-24.04
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-test-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-test-only"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the full MySQL suite
+        env:
+          MYSQL_EXEC: ''
+          MYSQL_ARGS: '-h127.0.0.1 -P3306'
+          ROOT_PW: ci-test-only
+        run: bash schema/mysql/tests/run_all.sh

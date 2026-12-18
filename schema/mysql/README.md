@@ -20,6 +20,7 @@ This is the reference **MySQL adapter** for the repository ports defined in the 
 | `09_roles_and_grants.sql` | — | Roles: `pqca_runtime`, `pqca_provisioning`, `pqca_policy_admin`, `pqca_erasure_operator`, `pqca_auditor` |
 | `tests/smoke_tests.sql` | `pqca_tests` | 55 behavioural tests: constraints, foreign keys, collations, views, history versioning, audit chain |
 | `tests/grant_checks.sh` | — | 16 role checks: append-only and no-delete rules enforced by grants |
+| `tests/run_all.sh` | — | The full suite used by CI: schema build, smoke tests, grant checks, and policy-pack imports (fresh and upgrade paths) with pack checks |
 
 Run the files in numeric order, then the tests. Regenerate `08_history.sql` with `python tools/gen_history.py .` after changing tables in 01–03.
 
