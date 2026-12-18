@@ -163,7 +163,6 @@ record KeyVersionRequest {
   blindIndexAlgorithm?: String
   outputEncoding: Encoding               // BASE64 | HEX, likewise dsOutputEncoding, biOutputEncoding
   secretStoreProvider: String            // ISecretKeyStore adapter id
-  validFrom: Instant
 }
 enum Encoding { BASE64 | HEX }
 ```
