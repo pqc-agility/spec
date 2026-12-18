@@ -42,6 +42,9 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 33 | **Signature construction rules:** the ML-DSA context string is empty; signature bytes are never used as identifiers. | 5.1 |
 | 34 | **FIPS-validated deployments:** `require_validated_module` profile setting; the CBOM records the module and its CMVP certificate. | 6.3 |
 | 35 | **Compatibility data moved to companion documents:** runtime & provider matrix and FIPS module list, maintained separately as dated reference data. | 6.2, 6.3 |
+| 36 | **Sector applicability:** payments, banking and finance, healthcare, government, and personal-data regimes, separating what the blueprint provides from what each organization owns. | 3.5 |
+| 37 | **Right to erasure & immutable stores:** immutable stores hold only ciphertext, signatures over ciphertext, and key references; erasure by key version, tenant, or data subject; optional Mode C per-data-subject keys wrapped with AES Key Wrap; legal holds; backup handling. | 5.1, 5.7 |
+| 38 | **Choosing a deployment architecture:** criteria for a shared Rust core with FFI bindings versus single-language native implementations. | 6.4 |
 
 ---
 
@@ -75,7 +78,7 @@ This blueprint defines a **topology-agnostic (Monoliths, Modular Monoliths, Micr
    * Sensitive database fields, streaming files, B2B payloads, and real-time wire messages (`WebSockets`, `WebTransport`, `Webhooks`) are encrypted first, then authenticated. Signature/MAC verification *always* precedes decryption.
    * **Why two steps rather than a single-step AEAD:** separate encryption and signature keys with independent lifecycles, and **auditability**. Asymmetric `*_ds` signatures let auditors and downstream verifiers hold only the public key, so they can verify records but cannot create or alter them. The encryption step therefore uses a stream cipher mode (`AES-256-CTR` by default), and authentication is always the separate `*_ds` step.
 6. **Reusable Wrapper Library (Monolithic Native & Polyglot Rust FFI):**
-   * Organizations can deploy the reusable wrapper library either as a **monolithic native implementation** in a single programming language (leveraging OS-installed C/C++ cryptographic libraries such as OpenSSL, libsodium, or `liboqs` where appropriate) or as a **polyglot library backed by a shared Rust cryptographic core and Rust FFI** consumed natively across **Node.js/TypeScript, .NET 9, Java, Python, and PHP** (Section 6.2).
+   * Organizations can deploy the reusable wrapper library either as a **monolithic native implementation** in a single programming language (leveraging OS-installed C/C++ cryptographic libraries such as OpenSSL, libsodium, or `liboqs` where appropriate) or as a **polyglot library backed by a shared Rust cryptographic core and Rust FFI** consumed natively across languages such as **Node.js/TypeScript, .NET, Java and other JVM languages, Python, Go, PHP, and Ruby** (Sections 6.2 and 6.4).
 
 ---
 
@@ -196,6 +199,18 @@ The `encryption_algorithm`, `kem_algorithm`, `ds_algorithm`, and `blind_index_al
 * When an authority publishes a change, a new data pack is released. Importing it adds new rows and preserves history; no code change is required.
 * **Responsibility:** the library enforces and reports on the configured rules. The accuracy of those rules and their legal interpretation for a given organization remain the responsibility of that organization's compliance function.
 
+
+### 3.5 Sector Applicability
+The blueprint uses only standardized algorithms that sector regulations themselves reference, so the cryptographic design is **sector-neutral** and applies to financial services, healthcare, government, and any other sector that processes sensitive or personal data. Sector rules also impose organizational, procedural, and assessment requirements that no library can satisfy alone. The library makes compliance achievable; each organization's own assessment establishes it.
+
+| Sector | Typical publications | What the blueprint provides | What remains with the organization |
+| :--- | :--- | :--- | :--- |
+| **Payments** | PCI DSS v4.x | Primary account numbers unreadable at rest; blind indexes built as **keyed** cryptographic hashes, as PCI DSS requires for hashed account numbers; a runtime CBOM that supports the periodic review of cryptographic cipher suites and protocols in use | Key-custody procedures (split knowledge, dual control), scoping, and the assessment itself |
+| **Banking & financial services** | RBI directions, DORA, MAS Notices and Guidelines, and equivalents | Crypto-agility, runtime CBOM, policy profiles, audit trails, legal holds on erasure (Section 5.7) | ICT risk-management frameworks, incident reporting, third-party risk oversight |
+| **Healthcare** | HIPAA Security Rule (US); health data as a special category under GDPR (EU) | Encryption at rest and in transit aligned with NIST guidance; FIPS-validated deployments (Section 6.3) where breach-notification safe harbours expect validated cryptography | Access policies, business-associate agreements, retention schedules |
+| **Government & public sector** | FIPS 140-3, EO 14412 and OMB M-26-15 (US federal), national equivalents | NIST policy profile, FIPS-validated deployments, CBOM evidence | System authorization (e.g., FedRAMP or national equivalents) |
+| **Any sector processing personal data** | EU GDPR, India's Digital Personal Data Protection Act 2023, and similar laws | Field-level encryption, per-data-subject erasure (Section 5.7), immutable-store rule | Lawful basis, data-protection officer decisions, data-subject request handling |
+
 ---
 
 ## 4. Cryptographic Metadata Store & Physical Data Model
@@ -271,6 +286,7 @@ Blind indexes exist only to support **searchable encryption**: the application c
 | Sensitive, searched, few possible values (e.g., gender, status flags) | Encrypt + sign | Prefer no standalone `*_bi`: narrow the query by other criteria and filter after decryption, or use a **compound** blind index over this field plus a field the query always includes. A standalone index is acceptable only when the leak below is a recorded, accepted risk. |
 
 * **Value-Distribution Caveat:** A blind index reveals which rows share a value and how often each value occurs, to anyone with database read access, **regardless of key strength**. For a field with few possible values, counting is enough to map index values back to plaintext.
+* **Erasable personal data:** fields holding personal data that must be erasable for an individual are additionally classified with `key_scope = 'data_subject'` and use Mode C (Sections 5.1 and 5.7).
 * **Normalization:** Each searchable field declares one normalization rule (e.g., for email: Unicode NFC, trim, lowercase) in `algorithm_metadata_json`. Every language binding applies it identically before computing `*_bi`.
 
 ---
@@ -292,8 +308,8 @@ Every language binding must produce byte-identical signed and MAC'd inputs, or c
 
 Field order for each domain is defined in Sections 5.2–5.4 and 5.6. Test vectors are in **Appendix B**.
 
-### 5.1 Encryption Key Modes: Per-Purpose Key (Default) & KEM Envelope (Optional)
-The encryption step supports two key modes, selected per key in `message_encryption_keys`. In both modes, key lifecycle is managed only for the purpose key identified by `key_label` / `key_version`; nothing is tracked per record.
+### 5.1 Encryption Key Modes: Per-Purpose Key (Default), KEM Envelope & Per-Data-Subject Key (Optional)
+The encryption step supports three key modes. Modes A and B are selected per key in `message_encryption_keys`; Mode C is selected per field through field classification (Section 4.4). In both modes, key lifecycle is managed only for the purpose key identified by `key_label` / `key_version`; nothing is tracked per record.
 
 **Mode A — Per-Purpose Symmetric Key (`kem_mode = 'none'`, default):**
 1. **One key per purpose and version:** each purpose (e.g., database fields, logs, file storage) has its own `key_label`. The current `key_version`'s 256-bit key is held in AWS Secrets Manager or HashiCorp Vault and resolved through the metadata store.
@@ -328,11 +344,20 @@ Use this mode when **the writer must not be able to read** the data: B2B and wir
   * **Security properties:** existentially unforgeable if either component is; weakly non-separable (removing one component leaves detectable traces). The composite is **not strongly unforgeable**.
 * **Signature bytes are never identifiers:** signatures are not used as keys for de-duplication, caching, or lookups; record, message, and webhook identifiers serve those purposes. This makes the lack of strong unforgeability irrelevant to the design.
 
+**Mode C — Per-Data-Subject Key (`key_scope = 'data_subject'`, optional):**
+Use this mode for fields classified as personal data when an individual's data must be erasable on request (Section 5.7).
+1. **Subject key:** on the first write for a data subject, generate a random 256-bit subject key. Wrap it under the purpose key (the Mode A key for the same `key_label` / `key_version`) with **AES-256 Key Wrap** (NIST SP 800-38F; RFC 3394) and store the wrapped key in a `data_subject_keys` table (`data_subject_id`, `key_label`, `key_version`, wrapped key, `legal_hold`, status, audit fields).
+2. **Encrypt & authenticate:** encrypt each value with the subject key using `AES-256-CTR` and a fresh random IV, then sign as in Section 5.2.
+3. **Read:** verify first, unwrap the subject key (cached under the key-cache lifetime, Section 4.2), and decrypt.
+4. **Purpose-key rotation:** re-wraps the subject keys under the new version; the bulk data does not need to be re-encrypted.
+* `data_subject_id` should be a surrogate identifier (e.g., a UUIDv7), not a natural identifier such as an email address, so that erasure records and audit events contain no personal data.
+* Subject keys are random and stored, never derived from the purpose key: a key that can be re-derived cannot be destroyed.
+
 **Recommended Defaults:**
 
 | Purpose | Default | Alternatives (configuration only) |
 | :--- | :--- | :--- |
-| Encryption key mode | Per-purpose symmetric key (`kem_mode = 'none'`) | KEM envelope with per-record data key (`pure_pqc` / `hybrid_pqc`) |
+| Encryption key mode | Per-purpose symmetric key (`kem_mode = 'none'`) | KEM envelope with per-record data key (`pure_pqc` / `hybrid_pqc`); per-data-subject key for erasable personal data (Mode C) |
 | Payload encryption | `AES-256-CTR` | `XCHACHA20` — supported, disabled in every preloaded profile (not endorsed by the NIST or BSI baselines; not usable where FIPS 140-validated modules are required) |
 | Key encapsulation (Mode B) | `ML-KEM-768` (Cat 3) | `ML-KEM-1024` (Cat 5); hybrid `X25519MLKEM768` |
 | Data-key derivation (Mode B) | `HKDF-SHA-256` (`KEM_DEK:v1`) | — |
@@ -409,6 +434,37 @@ When a log entry must retain a sensitive value (e.g., for audit or support), it 
 3. The signed input is built per Section 5.0 as `LOG_FIELD:v1`, `org_id`, `key_label`, `key_version`, `log_stream`, `field_name`, `log_event_id` (UUIDv7), `row_version` (zero-length), `kem_ciphertext`, `IV`, `ciphertext`. `log_event_id` plays the role of `record_pk`, so a value cannot be moved between log entries.
 4. If logs must be searchable by a sensitive value, a blind index is computed exactly as in Section 5.2 (with `log_stream` and `field_name` in place of `table` and `column`) and stored as a separate field of the entry.
 
+
+### 5.7 Right to Erasure & Immutable Stores
+Laws such as the EU GDPR and India's Digital Personal Data Protection Act 2023 give individuals a right to erasure. The blueprint addresses it with one storage rule and a choice of erasure granularity.
+
+**Immutable-store rule:** stores that cannot practically delete individual records—append-only audit logs, ledgers and tamper-evident stores (e.g., immudb), application logs, outbox and event streams, object versions, and backups—hold **only ciphertext, signatures over ciphertext, and key references**. They never hold plaintext personal data or signatures over plaintext. This extends the principle, set out in an earlier article on blockchain applications and GDPR (Section 8), of keeping personal data in mutable SQL/NoSQL stores while an immutable layer holds only signatures as its trust anchor.
+
+**Why signatures cover ciphertext:** a signature over plaintext held in an immutable store can be checked by anyone with the public key, so low-entropy personal data (dates of birth, phone numbers, national identifier formats) can be confirmed by guessing. Because `*_ds` signatures cover ciphertext (Section 5.2), they reveal nothing about the plaintext. After erasure they still prove that a record existed and was not altered, without revealing its content.
+
+**Erasure granularity:**
+
+| Scope | Mechanism | Effect |
+| :--- | :--- | :--- |
+| Key version | Move the version to `destroyed` (when `allow_key_destruction` is enabled, Section 4.2) | All data under that version—including immutable copies and backups—becomes unreadable |
+| Tenant | Destroy the tenant's `org_id`-scoped key versions | All of that tenant's data becomes unreadable |
+| Data subject | Delete the subject's wrapped key (Mode C, Section 5.1) | That individual's data becomes unreadable everywhere it was copied |
+
+**Data-subject erasure flow (Mode C):**
+1. **Legal hold check:** if `legal_hold` is set—for example, because record-retention obligations such as KYC or anti-money-laundering rules apply—the request is recorded and deferred until the hold is released, not refused.
+2. **Delete the wrapped subject key** from `data_subject_keys`, and evict it from key caches (bounded by the key-cache lifetime).
+3. **Clear the subject's blind-index values** in mutable stores. Blind indexes are keyed with a shared blind-index key, so they would otherwise remain matchable against guesses.
+4. **Record an erasure event** in the audit log, containing only the surrogate `data_subject_id`, scope, timestamp, and the authorizing request reference—no personal data.
+5. The remaining ciphertext, wherever it was copied, can no longer be decrypted.
+
+**Backups:**
+* `data_subject_keys` uses its **own, short backup retention**, aligned with the organization's erasure response time. Until those backups expire, an erased key exists only in backups and the data is *put beyond use*: not accessible to the application and awaiting overwrite.
+* **After any restore**, the erasure events recorded since the backup was taken are replayed before the application resumes, so a restore never brings an erased key back into use.
+
+**Other considerations:**
+* Avoid writing blind indexes of personal data into immutable stores such as logs; where unavoidable, log retention limits the exposure.
+* Whether a request must be honoured, deferred, or refused is a legal decision for the organization's data-protection function; the library provides the mechanism.
+
 ---
 
 ## 6. Storage Binding Patterns & Polyglot Rust Core
@@ -428,7 +484,7 @@ The wrapper library exposes a uniform, algorithm-agnostic interface contract (`I
 1. **Monolithic Single-Language Native Implementation:**
    * Teams standardized on a single language runtime can implement the interface contract directly in that language, delegating low-level primitives to vetted cryptographic libraries (e.g., OpenSSL 3.5+, which includes `ML-KEM`, `ML-DSA`, and `SLH-DSA` natively; libsodium; or `liboqs` / `oqsprovider` for algorithms not yet in OpenSSL), or to the language runtime's own PQC support where available.
 2. **Polyglot Shared Rust Core (`crypto-agility-core`) + FFI Bindings:**
-   * For multi-language organizations (**Node.js/TypeScript, .NET 9, Java, Python, PHP**), all cryptographic primitives, policy guardrails, `HEX`/`BASE64` codecs, `UUIDv7`/`UUIDv8` generators, CBOM JSON exporters, and lock-free key caches (`DashMap`/`ArcSwap` with Rayon worker offloading) live in a single memory-safe **Rust core**, exposed via native bindings (`napi-rs`, `.NET P/Invoke`, `JNI / Panama FFM`, `PyO3`, `PHP FFI`).
+   * For multi-language organizations (e.g., **Node.js/TypeScript, .NET, Java and other JVM languages, Python, Go, PHP, Ruby**), all cryptographic primitives, policy guardrails, `HEX`/`BASE64` codecs, `UUIDv7`/`UUIDv8` generators, CBOM JSON exporters, and lock-free key caches (`DashMap`/`ArcSwap` with Rayon worker offloading) live in a single memory-safe **Rust core**, exposed through a C-compatible ABI via native bindings (`napi-rs` for Node.js, P/Invoke for .NET, the Foreign Function & Memory API for Java 22+ or JNI for earlier JDKs, `PyO3` for Python, cgo for Go, PHP FFI, Ruby FFI).
 
 **Capability-Gated Algorithms:** which algorithms can be enabled depends on the language, the cryptographic libraries installed, and their versions. At startup the library detects the available providers and builds a capability list. If the metadata store references an algorithm that is not available, the library **refuses to start** rather than failing on the first request. Each deployment documents its providers so the matching configuration can be enabled.
 
@@ -447,6 +503,23 @@ Some deployments—for example, US federal systems and many regulated financial 
 * **Hybrid schemes:** permitted in FIPS mode when the ML-KEM or ML-DSA component runs inside the validated module (NIST IR 8547 §3.2).
 * **CBOM evidence:** the runtime CBOM records the module name, version, and CMVP certificate number in use, alongside each key version's algorithms.
 * As of December 2026, the OpenSSL FIPS Provider 3.5.9 (CMVP #5586) covers the full NIST profile used by this blueprint (ML-KEM, ML-DSA, SLH-DSA, AES-256-CTR, HMAC, HKDF, KMAC). Current certificates are listed in the [FIPS module reference](compatibility/fips-modules.md) and must be confirmed on the NIST CMVP site.
+
+
+### 6.4 Choosing a Deployment Architecture
+Both architectures implement the **same interface contracts** and must pass the **same conformance test vectors** (Appendix B), so they are interchangeable per deployment and per language. One organization can mix them—for example, native Go services alongside PHP applications that use the Rust core—sharing one metadata store, because every implementation produces byte-identical results.
+
+| Consideration | Shared Rust core via FFI bindings | Single-language native implementation |
+| :--- | :--- | :--- |
+| **Languages in use** | Best fit for several languages: one implementation serves Node.js, .NET, JVM languages, Python, Go, PHP, Ruby, and others | Practical when one language dominates |
+| **Native PQC availability** | Required where a runtime lacks native PQC (currently PHP and Ruby; SLH-DSA and composite signatures in Python and Go) | Possible where the runtime provides the needed algorithms (see the [compatibility matrix](compatibility/runtime-and-provider-matrix.md)) |
+| **Validated (FIPS) cryptography** | Available through `aws-lc-rs` (`fips`) or the OpenSSL FIPS provider | Depends on the runtime: e.g., the Go Cryptographic Module, OpenSSL-backed runtimes with the FIPS provider; for JVM languages the built-in JDK providers are not validated, so a validated provider is required |
+| **Consistency** | One implementation of canonical encoding, policy guardrails, and the denylist | One implementation per language, kept aligned by the conformance test vectors |
+| **Packaging** | Native libraries per platform (Linux x64/arm64, glibc/musl, Windows, macOS) in every build and container image | No native libraries beyond the runtime's own |
+| **Failure isolation** | A native fault can terminate the host process (rare, given Rust's memory safety) | Errors stay within the managed runtime |
+| **Performance** | Per-call FFI overhead is small relative to PQC operations; batching removes it for very many small operations; optimized native backends (AWS-LC, OpenSSL) may outperform managed implementations | No FFI overhead; performance depends on the runtime's implementation |
+
+* **Compliance depends on the cryptographic module, not the language:** a deployment is FIPS-compliant when its cryptographic operations run inside a validated module, whichever architecture calls it.
+* **Benchmark before deciding:** capacity and latency should be measured for the actual workload (as RBI Q-SAFE recommends benchmarking before switching), including FFI overhead, ML-DSA signing and verification, and per-field AES operations.
 
 ---
 
@@ -487,6 +560,10 @@ Rotation is **manually triggered** by an authorized administrator through the li
 * **Cyber Security Agency of Singapore (CSA):** *Advisory on Quantum-Safe Migration for Organisations* — https://www.csa.gov.sg/alerts-and-advisories/advisories/advisory-on-quantum-safe-migration-for-organisations/
 * **PQCA CBOMkit & CycloneDX v1.6+ CBOM Specification:** https://github.com/PQCA/cbomkit & https://cyclonedx.org/capabilities/cbom/
 * **RFC 9562 (May 2024):** *Universally Unique IDentifiers (UUIDs) — UUIDv7 and UUIDv8 Specifications*
+* **NIST SP 800-38F / RFC 3394:** *Recommendation for Block Cipher Modes of Operation: Methods for Key Wrapping* / *Advanced Encryption Standard (AES) Key Wrap Algorithm*
+* **PCI DSS v4.x:** *Payment Card Industry Data Security Standard*
+* **India Digital Personal Data Protection Act, 2023**
+* **Foundational GDPR Reference:** Raghuveer Dendukuri, *How SQL & NoSQL Databases Enable Blockchain Applications to Become GDPR Compliant* (LinkedIn, 22 October 2018) — https://www.linkedin.com/pulse/how-sql-nosql-databases-enable-blockchain-become-gdpr-dendukuri/ (republished at https://www.raghuveer.page/how-sql-nosql-databases-enable-blockchain-applications-to-become-gdpr-compliant/ and https://linuxsecurity.com/features/how-sql-nosql-databases-enable-blockchain-applications-to-become-gdpr-compliant)
 * **Foundational B2B Reference:** Raghuveer Dendukuri, *How Authenticated Encryption using Asymmetric Keypairs, Secures Transaction Workflow between a Payment Gateway and a Merchant?* — https://www.raghuveer.page/how-authenticated-encryption-using-asymmetric-keypairs-secures-transaction-workflow-between-a-payment-gateway-and-a-merchant/
 
 ---
