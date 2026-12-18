@@ -14,10 +14,11 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 
 ## Key Ideas
 
-- **Two-step authenticated encryption:** encrypt first (`AES-256-CTR` / `XCHACHA20`, optionally with an `ML-KEM` data key), then sign (`ML-DSA`, `SLH-DSA`, `Ed25519`) or MAC (`HMAC-SHA*`). Verification always happens before decryption.
+- **Two-step authenticated encryption:** encrypt first (`AES-256-CTR`, optionally with an `ML-KEM` data key derived through HKDF), then sign (`ML-DSA`, `SLH-DSA`, `Ed25519`) or MAC (`HMAC-SHA*`). Verification always happens before decryption.
 - **Three-way key isolation:** separate keys for encryption/KEM, signatures (`*_ds`), and blind indexes (`*_bi`).
 - **Agility without downgrade:** data carries only key references (`org_id`, `key_label`, `key_version`); algorithms are resolved from the metadata store, never from the payload.
-- **Pure PQC and hybrid modes**, selectable per key, to meet regional regulatory regimes (US, India, EU, UK, Singapore).
+- **Pure PQC and hybrid modes** for key establishment and signatures, selectable per key.
+- **Regulatory mandates, cryptographic baselines & transition guidance as data:** policy authorities and publications (NIST, RBI, EU, BSI, UK NCSC, Singapore CSA/MAS), dated algorithm rules and deadlines kept as history, preloaded policy profiles, and a policy evaluator that proposes transition actions.
 - **Live CBOM:** the metadata store doubles as a CycloneDX 1.6+ cryptographic bill of materials.
 - **Canonical byte encoding with test vectors**, so implementations in different languages produce identical signatures.
 - **Inline or sidecar storage**, a **native or polyglot Rust core**, and **replica-based key rotation** onto a separate target database, with a short, planned cutover.
@@ -29,7 +30,7 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 
 ## Status
 
-This is a working specification and a starting point. Planned for later revisions: byte layouts and test vectors for file and wire channels, an explicit threat model, interface contracts for the library, and a storage sizing guide.
+This is a working specification and a starting point. Planned next: interface contracts and reference MySQL schema files for all tables, followed by the first policy data pack. Later revisions: byte layouts and test vectors for file and wire channels, an explicit threat model, and a storage sizing guide.
 
 ## License
 
