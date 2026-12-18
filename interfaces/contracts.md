@@ -250,7 +250,14 @@ interface ISecretKeyStore {                        // adapters: aws_secrets_mana
   loadKey(ref: String, expectedFingerprint?: String) -> KeyHandle
   storeKey(material: KeyMaterialSpec) -> String    // provisioning only; returns ref
 }
-interface KeyHandle { algorithmId() -> String; fingerprint() -> String?; destroy() }
+interface KeyHandle {                             // opaque; material stays inside the owning provider
+  algorithmId() -> String                          // bound to one algorithm: an encryption key cannot MAC or sign
+  provider() -> String                             // only the owning provider can use the handle
+  fingerprint() -> String?                         // SHA-256 of the public key, for asymmetric keys
+  destroy()
+}
+// SECRET is the algorithmId of KEM shared secrets and HKDF input keying material.
+// Hybrid and composite private keys are one handle owned by the core, holding one handle per component.
 
 interface IDataSubjectKeyRepository {              // MySQL: security_subject_keys.data_subject_keys
   find(orgId?: Uuid, dataSubjectId: Uuid, keyLabel: String) -> WrappedSubjectKey?
@@ -266,19 +273,30 @@ interface IDataSubjectKeyRepository {              // MySQL: security_subject_ke
 interface ICryptoProvider {                        // one per backend: native runtime, Rust core, validated module
   descriptor() -> ProviderDescriptor
   supports(algorithmId: String) -> Boolean
-  encrypt(alg: String, key: KeyHandle, iv: Bytes, plaintext: Bytes) -> Bytes
-  decrypt(alg: String, key: KeyHandle, iv: Bytes, ciphertext: Bytes) -> Bytes
-  encapsulate(alg: String, publicKey: KeyHandle) -> (sharedSecret: KeyHandle, kemCiphertext: Bytes)
-  decapsulate(alg: String, privateKey: KeyHandle, kemCiphertext: Bytes) -> KeyHandle
-  sign(alg: String, key: KeyHandle, message: Bytes) -> Bytes                // ML-DSA ctx empty; composites per RFC 10073
-  verify(alg: String, key: KeyHandle, message: Bytes, signature: Bytes) -> Boolean
-  mac(alg: String, key: KeyHandle, message: Bytes) -> Bytes
-  hkdf(alg: String, ikm: KeyHandle, salt: Bytes, info: Bytes, length: UInt32) -> KeyHandle
-  wrapKey(alg: String, kek: KeyHandle, key: KeyHandle) -> Bytes             // AES-256-KW
-  unwrapKey(alg: String, kek: KeyHandle, wrapped: Bytes) -> KeyHandle
-  hash(alg: String) -> IncrementalHash
+  isValidated(algorithmId: String) -> Boolean      // inside the provider's validated module
+  supportsSignatureContext(algorithmId: String) -> Boolean   // non-empty ML-DSA context (needed by composites)
   randomBytes(length: UInt32) -> Bytes
+  generateKey(alg: String) -> (key: KeyHandle, publicKey: Bytes)            // publicKey empty for symmetric keys
+  importKey(alg: String, material: Bytes) -> KeyHandle                      // used by ISecretKeyStore.loadKey
+  exportKey(key: KeyHandle) -> Bytes               // provisioning and cross-provider composition only; validated modules may refuse
+  encrypt(alg: String, key: KeyHandle, iv: Bytes, plaintext: Bytes) -> Bytes
+  decrypt(alg: String, key: KeyHandle, iv: Bytes, ciphertext: Bytes) -> Bytes   // only after the signature or MAC verified
+  mac(alg: String, key: KeyHandle, message: Bytes) -> Bytes
+  macVerify(alg: String, key: KeyHandle, message: Bytes, tag: Bytes) -> Boolean  // constant time
+  hash(alg: String) -> IncrementalHash             // update(Bytes), finish() -> Bytes; streamed file chunks
+  digest(alg: String, message: Bytes) -> Bytes
+  hkdf(alg: String, ikm: List<KeyHandle>, salt: Bytes, info: Bytes, outputAlg: String, length: UInt32) -> KeyHandle
+                                                   // ikm parts concatenated in order (hybrid Z' = Z_MLKEM || Z_X25519)
+  wrapKey(alg: String, kek: KeyHandle, key: KeyHandle) -> Bytes             // AES-256-KW
+  unwrapKey(alg: String, kek: KeyHandle, wrapped: Bytes, keyAlg: String) -> KeyHandle
+  encapsulate(alg: String, publicKey: Bytes) -> (sharedSecret: KeyHandle, kemCiphertext: Bytes)
+  decapsulate(alg: String, privateKey: KeyHandle, kemCiphertext: Bytes) -> KeyHandle
+  sign(alg: String, key: KeyHandle, message: Bytes, context: Bytes) -> Bytes          // context empty except inside composites
+  verify(alg: String, publicKey: Bytes, message: Bytes, signature: Bytes, context: Bytes) -> Boolean
 }
+// Public keys are not secret and are passed as bytes. Hybrid KEMs and RFC 10073 composite
+// signatures are composed in the core from component algorithms, so components may come from
+// different providers (Blueprint Sections 6.2, 9.2).
 
 record ProviderDescriptor {
   backend: Backend                 // native | core
@@ -291,9 +309,11 @@ enum Backend { native | core }
 
 interface IProviderChain {
   // Built at startup from configuration (crypto_backend = native | core | auto) and the
-  // capability check. Fails startup if an enabled algorithm has no eligible provider, or if
-  // require_validated_module is set and a provider is not validated (Sections 6.1, 6.2, 6.4).
-  providerFor(algorithmId: String) -> ICryptoProvider
+  // capability check. Fails startup if an enabled algorithm has no eligible provider. When
+  // require_validated_module is set, an algorithm is eligible only on a provider that reports it
+  // as validated; for a hybrid or composite, this applies to the post-quantum component, while the
+  // classical component may run outside the validated module (Sections 6.1, 6.2, 6.4).
+  providerFor(algorithmId: String) -> ICryptoProvider   // hybrids and composites resolve to (pq, classical)
   inventory() -> List<ProviderDescriptor>        // persisted to crypto_provider_inventory
 }
 
