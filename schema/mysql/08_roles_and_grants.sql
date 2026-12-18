@@ -21,6 +21,7 @@ GRANT SELECT, INSERT ON `security_subject_keys`.`data_subject_keys` TO 'pqca_run
 GRANT SELECT ON `security_keys`.* TO 'pqca_provisioning';
 GRANT INSERT, UPDATE ON `security_keys`.`message_encryption_keys` TO 'pqca_provisioning';
 GRANT INSERT, UPDATE ON `security_keys`.`message_digital_signature_keys` TO 'pqca_provisioning';
+GRANT INSERT, UPDATE ON `security_keys`.`message_blind_index_keys` TO 'pqca_provisioning';
 GRANT INSERT, UPDATE ON `security_keys`.`counterparties` TO 'pqca_provisioning';
 GRANT INSERT, UPDATE ON `security_keys`.`field_crypto_policies` TO 'pqca_provisioning';
 GRANT INSERT, UPDATE ON `security_keys`.`wire_channel_policies` TO 'pqca_provisioning';

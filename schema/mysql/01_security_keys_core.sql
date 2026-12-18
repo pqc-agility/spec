@@ -1,7 +1,8 @@
 -- =============================================================================
 -- PQC Agility — Reference MySQL Schema (Blueprint v8.2)
 -- 01: Cryptographic metadata store core
---     algorithm registry, counterparties, key metadata tables, key lifecycle audit log
+--     algorithm registry, counterparties, three key metadata tables (encryption/KEM,
+--     signature/MAC, blind index), key lifecycle audit log
 -- Target: MySQL 8.4 LTS (minimum 8.0.16 for CHECK constraints)
 -- =============================================================================
 -- Conventions
@@ -86,7 +87,7 @@ CREATE TABLE `message_encryption_keys` (
   `mek_id`                      char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `org_id`                      char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL for shared application-scope keys',
   `key_label`                   varchar(200) NOT NULL,
-  `key_version`                 int UNSIGNED NOT NULL COMMENT 'Lock-step with message_digital_signature_keys for the same key_label (self keys)',
+  `key_version`                 int UNSIGNED NOT NULL COMMENT 'Lock-step with message_digital_signature_keys and message_blind_index_keys for the same key_label (self keys)',
   `metadata_schema_version`     smallint UNSIGNED NOT NULL DEFAULT 2,
   `key_owner`                   enum('self','counterparty') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'self',
   `counterparty_id`             char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
@@ -125,8 +126,7 @@ CREATE TABLE `message_encryption_keys` (
 ) ENGINE=InnoDB;
 
 -- -----------------------------------------------------------------------------
--- 4. Signature / MAC (*_ds) and blind-index (*_bi) key metadata (Section 8.2, 9.2)
---    Separate key material for *_ds and *_bi. Blind-index columns apply to self keys only.
+-- 4. Signature / MAC (*_ds) key metadata (Section 8.2, 9.2)
 -- -----------------------------------------------------------------------------
 CREATE TABLE `message_digital_signature_keys` (
   `mdsk_id`                     char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -144,9 +144,6 @@ CREATE TABLE `message_digital_signature_keys` (
   `verification_key_ref`        varchar(2048) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Public verification key; NULL for HMAC',
   `public_key_fingerprint`      char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `certificate_ref`             varchar(2048) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
-  `blind_index_algorithm`       varchar(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
-  `bi_output_encoding`          enum('BASE64','HEX') CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
-  `bi_key_ref`                  varchar(2048) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Separate blind-index key material',
   `algorithm_metadata_json`     json DEFAULT NULL,
   `valid_from_date_time`        datetime(6) NOT NULL,
   `valid_to_date_time`          datetime(6) DEFAULT NULL,
@@ -163,17 +160,49 @@ CREATE TABLE `message_digital_signature_keys` (
   KEY `idx_mdsk_counterparty` (`key_owner`, `counterparty_id`),
   KEY `idx_mdsk_valid` (`valid_from_date_time`, `valid_to_date_time`),
   CONSTRAINT `fk_mdsk_ds_alg` FOREIGN KEY (`ds_algorithm`) REFERENCES `crypto_algorithm_registry` (`algorithm_id`),
-  CONSTRAINT `fk_mdsk_bi_alg` FOREIGN KEY (`blind_index_algorithm`) REFERENCES `crypto_algorithm_registry` (`algorithm_id`),
   CONSTRAINT `fk_mdsk_counterparty` FOREIGN KEY (`counterparty_id`) REFERENCES `counterparties` (`counterparty_id`),
   CONSTRAINT `chk_mdsk_owner` CHECK ((`key_owner` = 'self' AND `counterparty_id` IS NULL) OR (`key_owner` = 'counterparty' AND `counterparty_id` IS NOT NULL)),
-  CONSTRAINT `chk_mdsk_counterparty_public_only` CHECK (`key_owner` = 'self' OR (`signing_key_ref` IS NULL AND `bi_key_ref` IS NULL AND `blind_index_algorithm` IS NULL AND `verification_key_ref` IS NOT NULL AND `public_key_fingerprint` IS NOT NULL)),
+  CONSTRAINT `chk_mdsk_counterparty_public_only` CHECK (`key_owner` = 'self' OR (`signing_key_ref` IS NULL AND `verification_key_ref` IS NOT NULL AND `public_key_fingerprint` IS NOT NULL)),
   CONSTRAINT `chk_mdsk_self_signing` CHECK (`key_owner` = 'counterparty' OR `signing_key_ref` IS NOT NULL),
-  CONSTRAINT `chk_mdsk_bi_complete` CHECK ((`blind_index_algorithm` IS NULL AND `bi_key_ref` IS NULL AND `bi_output_encoding` IS NULL) OR (`blind_index_algorithm` IS NOT NULL AND `bi_key_ref` IS NOT NULL AND `bi_output_encoding` IS NOT NULL)),
   CONSTRAINT `chk_mdsk_version` CHECK (`key_version` >= 1)
 ) ENGINE=InnoDB;
 
 -- -----------------------------------------------------------------------------
--- 5. Key lifecycle audit log — append-only, hash-chained (Section 8.2, threat model 3.3)
+-- 5. Blind-index (*_bi) key metadata (Section 8.2, 8.4, 9.3)
+--    Separate key material for searchable encryption. Self keys only: counterparties never
+--    receive blind-index keys. Rows exist only for key labels that protect searchable fields.
+--    key_version is lock-step with the other key tables for the same key_label.
+-- -----------------------------------------------------------------------------
+CREATE TABLE `message_blind_index_keys` (
+  `mbik_id`                     char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `org_id`                      char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `key_label`                   varchar(200) NOT NULL,
+  `key_version`                 int UNSIGNED NOT NULL,
+  `metadata_schema_version`     smallint UNSIGNED NOT NULL DEFAULT 2,
+  `blind_index_algorithm`       varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `bi_output_encoding`          enum('BASE64','HEX') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'BASE64',
+  `secret_store_provider`       varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `secret_store_hosting`        enum('self_hosted','third_party_managed','third_party_hosted_self_managed_keys') CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `bi_key_ref`                  varchar(2048) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Blind-index MAC key in the secrets store',
+  `algorithm_metadata_json`     json DEFAULT NULL,
+  `valid_from_date_time`        datetime(6) NOT NULL,
+  `valid_to_date_time`          datetime(6) DEFAULT NULL,
+  `created_datetime`            datetime(6) NOT NULL,
+  `created_datetime_epoch`      bigint NOT NULL,
+  `created_by_sm_memb_id`       char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `last_updated_datetime`       datetime(6) DEFAULT NULL,
+  `last_updated_datetime_epoch` bigint DEFAULT NULL,
+  `last_updated_by_sm_memb_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `is_active_status`            enum('active','verify_decrypt_only','compromised_revoked','disabled','destroyed') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'active',
+  PRIMARY KEY (`mbik_id`),
+  UNIQUE KEY `uk_mbik_org_label_version` (`org_id`, `key_label`, `key_version`),
+  KEY `idx_mbik_label_status` (`key_label`, `is_active_status`),
+  CONSTRAINT `fk_mbik_bi_alg` FOREIGN KEY (`blind_index_algorithm`) REFERENCES `crypto_algorithm_registry` (`algorithm_id`),
+  CONSTRAINT `chk_mbik_version` CHECK (`key_version` >= 1)
+) ENGINE=InnoDB COMMENT='The library also checks that blind_index_algorithm is a registry entry of type mac';
+
+-- -----------------------------------------------------------------------------
+-- 6. Key lifecycle audit log — append-only, hash-chained (Section 8.2, threat model 3.3)
 --    row_hash = SHA-256(prev_row_hash || canonical AUDIT_EVENT:v1 encoding of the event).
 --    The chain makes modification of past events detectable; anchoring the chain head
 --    externally (signed checkpoints or a tamper-evident store) is recommended.

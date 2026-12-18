@@ -128,7 +128,8 @@ Provisioning uses a **separate database credential** with write access (Blueprin
 
 ```text
 interface ICryptoAgilityProvisioning {
-  // Adds key_version = N+1 to BOTH key tables in one transaction (lock-step), and moves N to
+  // Adds key_version = N+1 to ALL key metadata tables for the label (encryption, signature, and
+  // blind index when the label protects searchable fields) in one transaction (lock-step), and moves N to
   // verify_decrypt_only. Algorithms must be registry entries enabled by the applicable profile.
   addKeyVersion(request: KeyVersionRequest, actor: ActorContext) -> KeyBinding
 
@@ -223,14 +224,15 @@ interface ICbomExporter {
 ### 4.1 Keys and Secrets
 
 ```text
-interface IKeyMetadataRepository {                 // MySQL: message_encryption_keys, message_digital_signature_keys
+interface IKeyMetadataRepository {                 // MySQL: message_encryption_keys, message_digital_signature_keys, message_blind_index_keys
   findEncryptionKey(binding: KeyBinding) -> EncryptionKeyMetadata?
   findSignatureKey(binding: KeyBinding) -> SignatureKeyMetadata?
+  findBlindIndexKey(binding: KeyBinding) -> BlindIndexKeyMetadata?
   findCounterpartyKeys(counterpartyId: Uuid, keyLabel: String, keyVersion: UInt32) -> CounterpartyKeys?
   currentVersion(keyLabel: String, orgId?: Uuid) -> UInt32                 // status active
   usableVersions(keyLabel: String, orgId?: Uuid) -> List<UInt32>           // active + verify_decrypt_only
   // provisioning-only (separate credential):
-  insertKeyVersionPair(enc: EncryptionKeyMetadata, sig: SignatureKeyMetadata)   // one transaction
+  insertKeyVersionSet(enc: EncryptionKeyMetadata, sig: SignatureKeyMetadata, bi?: BlindIndexKeyMetadata)   // one transaction
   updateStatus(binding: KeyBinding, status: KeyStatus)
 }
 
