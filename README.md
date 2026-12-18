@@ -1,0 +1,36 @@
+# Post-Quantum Cryptographic Agility — Reference Architecture & Library Blueprint
+
+A topology-, algorithm-, and vendor-agnostic blueprint for **application-managed, two-step authenticated encryption** (`Encrypt-then-Sign` / `Encrypt-then-MAC`). It extends HTTPS (TLS 1.3) and database Transparent Data Encryption (TDE) for the post-quantum era.
+
+HTTPS protects data on the wire and TDE protects it on disk, but neither stops database consoles, diagnostic queries, backups, or stored procedures from reading sensitive fields in plaintext. This blueprint describes a reusable wrapper library that encrypts and signs sensitive fields, files, and messages at the application layer. It is driven by a central Cryptographic Metadata Store, so algorithms (classical, hybrid, or pure post-quantum) can change through configuration and data migration rather than code changes.
+
+## Documents
+
+| Document | Status |
+| :--- | :--- |
+| [Blueprint v8.2](docs/pqc_cryptographic_agility_architecture_blueprint_v8_2.md) | **Current.** See "What Changed in v8.2" at the top of the document. |
+| [Blueprint v8.1](docs/pqc_cryptographic_agility_architecture_blueprint_v8_1.md) | Kept unchanged as the version referenced by the published article. |
+| [Architecture diagram](docs/assets/Topology-Agnostic-Post-Quantum-Cryptographic_Agility-Architecture.jpeg) | Overview of topologies, the wrapper library, three-way key isolation, and storage adapters. |
+
+## Key Ideas
+
+- **Two-step authenticated encryption:** encrypt first (`AES-256-CTR` / `XCHACHA20`, optionally with an `ML-KEM` data key), then sign (`ML-DSA`, `SLH-DSA`, `Ed25519`) or MAC (`HMAC-SHA*`). Verification always happens before decryption.
+- **Three-way key isolation:** separate keys for encryption/KEM, signatures (`*_ds`), and blind indexes (`*_bi`).
+- **Agility without downgrade:** data carries only key references (`org_id`, `key_label`, `key_version`); algorithms are resolved from the metadata store, never from the payload.
+- **Pure PQC and hybrid modes**, selectable per key, to meet regional regulatory regimes (US, India, EU, UK, Singapore).
+- **Live CBOM:** the metadata store doubles as a CycloneDX 1.6+ cryptographic bill of materials.
+- **Canonical byte encoding with test vectors**, so implementations in different languages produce identical signatures.
+- **Inline or sidecar storage**, a **native or polyglot Rust core**, and **replica-based key rotation** onto a separate target database, with a short, planned cutover.
+
+## Background Reading
+
+- Article (companion to this blueprint): [Extending HTTPS and TDE — Application-Managed Authenticated Encryption and Cryptographic Agility for the Post-Quantum Era](https://www.raghuveer.page/extending-https-and-tde-application-managed-authenticated-encryption-and-cryptographic-agility-for-the-post-quantum-era/)
+- Foundational pattern: [How Authenticated Encryption using Asymmetric Keypairs Secures Transaction Workflow between a Payment Gateway and a Merchant](https://www.raghuveer.page/how-authenticated-encryption-using-asymmetric-keypairs-secures-transaction-workflow-between-a-payment-gateway-and-a-merchant/)
+
+## Status
+
+This is a working specification and a starting point. Planned for later revisions: byte layouts and test vectors for file and wire channels, an explicit threat model, interface contracts for the library, and a storage sizing guide.
+
+## License
+
+See [LICENSE](LICENSE).

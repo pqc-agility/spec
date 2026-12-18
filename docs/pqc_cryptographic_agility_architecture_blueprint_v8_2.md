@@ -1,0 +1,550 @@
+# From Classical Authenticated Encryption to Post-Quantum Cryptographic Agility: A Reference Architecture & Polyglot Library Blueprint (v8.2)
+
+---
+
+### What Changed in v8.2
+v8.2 tightens the v8.1 blueprint after a design review. The architecture is unchanged; the changes make implementations interoperable and close gaps in the signed inputs, key lifecycle, and configuration defaults.
+
+| # | Change | Section |
+| :--- | :--- | :--- |
+| 1 | **Canonical byte encoding (normative):** all cryptographic operations work on raw bytes; `HEX`/`BASE64` applies only at the storage/transport boundary. Signed and MAC'd inputs use length-prefixed fields, with test vectors. | 5.0, Appendix B |
+| 2 | **`record_pk` bound into the DB-field `SigInput`**, preventing ciphertext/signature swaps between rows; optional `row_version` against stale-value rollback. | 5.2 |
+| 3 | **IV scope restricted to `per_message`**; `iv` and `auth_tag` columns removed from key metadata tables; IV length defined per algorithm (16 bytes for `AES-256-CTR`, 24 bytes for `XCHACHA20`). | 4.2, 5.3, Appendix A |
+| 4 | **Encryption step uses stream ciphers only:** `AES-256-CTR` (default) and `XCHACHA20` (24-byte nonce, replacing `ChaCha20`); single-step AEAD modes removed to match the two-step design. | 2, 4.2, 5.1 |
+| 5 | **Header algorithm identifiers are a cross-check only**; any mismatch with the metadata store is rejected. | 2, 5.3 |
+| 6 | **Per-chunk file MACs / Merkle leaves bind chunk index and a final-chunk flag** against reordering and truncation. | 5.3 |
+| 7 | **Key retention:** keys are retained in `disabled` by default; an optional, configuration-gated `destroyed` state is reachable only from `disabled`. | 4.2, 7, Appendix A |
+| 8 | **Raw key columns and `database_table` storage are dev/test only.** | 4.2, Appendix A |
+| 9 | **Encryption key modes:** a per-purpose symmetric key (database, logs, files…) is the default; a KEM envelope with a per-record data key is optional for cases where the writer must not read. "Forward secrecy" wording corrected. | 4.3, 5.1 |
+| 10 | **Signature rationale stated:** auditability — verifiers hold only public keys and cannot forge records. | 2 |
+| 11 | **Verification keys resolve only from the metadata store** via `key_label`/`key_version` inside `SigInput`. | 2, 5.2 |
+| 12 | **Blind-index field classification** and the value-distribution caveat. | 4.4 |
+| 13 | **Access model:** platform-admin key provisioning, read-only runtime access, optional short-lived credentials. | 4.2 |
+| 14 | **Pure PQC (recommended default) and hybrid modes** for public-key algorithms (signatures and KEM envelopes), selected per key by configuration to serve different regulatory regimes. | 5.1 |
+| 15 | **Rotation onto a separate target database with programmatic validation.** | 7 |
+| 16 | **Error handling:** uniform user-facing errors; detailed, secret-free logs with correlation IDs. | 5.5 |
+| 17 | **Regulatory references corrected:** TLS 1.3 deadline attributed to EO 14306; Singapore CSA/MAS dates updated; RBI Q-SAFE status clarified as committee recommendations; exact dates and URLs added. | 3.1, 8 |
+| 18 | **Lock-step key versions:** encryption, signature, and blind-index keys share one `key_version` per `key_label`; a new version is added to both metadata tables in one transaction. | 2, 4.2, 7 |
+| 19 | **Runtime vs. provisioning methods:** the library separates runtime operations from provisioning operations, which use a separate database credential; `compromised_revoked` semantics and key-cache lifetime defined. | 4.2 |
+| 20 | **Counterparty (partner) public keys** registered in both metadata tables (`key_owner`, `counterparty_id`, `public_key_fingerprint`); key material held in the secrets store. | 4.2, 5.4, Appendix A |
+| 21 | **File encryption format closed out:** header, encrypted chunks, footer with per-chunk hashes and one signature; independent of the storage backend's physical layout. | 5.3 |
+| 22 | **Wire channels enabled by configuration** per tenant or partner; envelopes apply to server-to-server traffic. | 3.2, 5.4 |
+| 23 | **Sensitive data in logs** follows the DB-field pattern with a `LOG_FIELD:v1` domain. | 5.6 |
+| 24 | **Capability-gated algorithms:** the library checks installed providers at startup and refuses to start if the metadata store references an unavailable algorithm; provider requirements matrix added. | 6.2 |
+| 25 | **Sidecar consistency** (same transaction or transactional outbox) and **non-UUID primary keys** for brownfield tables. | 5.0, 6.1 |
+| 26 | **Rotation renamed and clarified:** manually triggered, replica-based, with a controlled (short, planned) cutover window. | 7 |
+| 27 | **Zero Trust recommended as the target architecture**; `Cache-Control: no-store` for on-demand sensitive fields. | 3.2 |
+
+---
+
+## 1. Executive Summary & Evolution of the Pattern
+
+In distributed commerce and regulated data exchange—such as transaction workflows between a **Payment Gateway and a Merchant**—**two-step Authenticated Encryption (`Encrypt-then-Sign` / `Encrypt-then-MAC`)** using **strictly separated encryption and signature key pairs** has long served as the gold standard for confidentiality, integrity, and non-repudiation.
+
+Today, organizations face a structural shift: **NIST IR 8547 (October 2026)** (*Transition to Post-Quantum Cryptography Standards*), **Executive Order 14412**, **OMB Memorandum M-26-15**, **India's Reserve Bank of India (RBI) Q-SAFE / SETU framework (December 2026)**, and **European Union** mandates (**Coordinated PQC Roadmap**, **GDPR Art. 32**, **DORA**, **NIS2**, **Cyber Resilience Act**) establish concrete deadlines for cryptographic inventories (CBOM) and migrating away from quantum-vulnerable public-key algorithms (`RSA`, `ECDSA`, `EdDSA`, `DH`, `ECDH`) to protect sensitive data against both immediate breaches and **Harvest Now, Decrypt Later (HNDL)** attacks.
+
+In practice, development and operations teams frequently resist sweeping architectural overhauls—and rightly so when modernization is framed as an all-or-nothing rewrite. Enterprise architects evaluate modernization strategies across multiple dimensions—such as **Domain-Driven Design (DDD)**, **service-oriented or event-driven architectures**, **modularization**, **operational risk reduction**, and **measurable business outcomes**—rather than defaulting to a single architectural style. Organizations need a practical, incremental mechanism to eliminate PQC and data-exposure risks from their **enterprise risk register** *today*, without destabilizing existing core workflows or delaying multi-year modernization programs.
+
+This blueprint defines a **topology-agnostic (Monoliths, Modular Monoliths, Microservices & B2B Gateways), 100% algorithm-agnostic, vendor-agnostic, PQC-ready security architecture** and **reusable polyglot library design** built for seamless adoption from startups and non-profits to regulated global enterprises.
+
+---
+
+## 2. Core Architectural Principles
+
+1. **Topology Agnosticism (Monoliths, Modular Monoliths & Microservices):**
+   * Operates identically inside a single monolithic application, a modular monolith, a multi-tenant SaaS microservice (`org_id` scoped), or a B2B gateway exchange—allowing teams to mitigate PQC and data-exposure risks immediately while pacing broader modernization according to business priorities.
+2. **Complete Algorithm, Encoding & Mode Agnosticism:**
+   * Business logic never hardcodes ciphers, KEMs, signature schemes, hash functions, or encodings (`HEX` vs. `BASE64`). New algorithms (`ML-KEM-768/1024`, `ML-DSA-65/87`, `SLH-DSA`, `HQC-KEM`, `HMAC-SHA256/384/512`) are registered dynamically and driven by metadata. Which algorithms can be enabled depends on the cryptographic providers available to the chosen language and deployment; the library checks this at startup (Section 6.2).
+3. **Opinionated Policy Guardrails (Agility Without Downgrade):**
+   * Cryptographic agility must never allow insecure defaults or algorithm-downgrade attacks. Incoming payloads carry *only* key reference identifiers (`org_id`, `key_label`, `key_version`)—never trusted algorithm headers. The library resolves authoritative algorithm policies exclusively from the metadata store and enforces a hard denylist against broken or disallowed primitives (`none`, `MD5`, `SHA-1`, `DES`, `3DES`, `RC4`, `AES-ECB`, or static IV reuse on stream/counter ciphers).
+   * Algorithm identifiers that appear in file headers or wire envelopes are a **cross-check only**: the library compares them with the metadata store's policy for the referenced key and rejects any mismatch. They are never used to select an algorithm.
+   * Verification keys are resolved **only** from the metadata store using the `key_label` / `key_version` carried inside the signed input—never from a key, certificate, or algorithm supplied in the payload. An attacker who strips a signature and re-signs with their own key therefore fails verification.
+4. **Strict Cryptographic Separation of Duties & Protection Against Insider / Ops Exposure:**
+   * **Encryption / KEM Keys** are isolated from **Signature / Authentication Keys**.
+   * **Digital Signature Keys (`*_ds`)** and **Blind-Index Keys (`*_bi`)** use **separate, independent key material**, eliminating cross-protocol key reuse, so a compromise of one key does not expose the others. The three keys of a `key_label` share **one `key_version`** and are rotated together (Section 7).
+   * **Application-Layer Cryptography vs. Infrastructure TDE:** Database administrators (DBAs) and database operations teams routinely query production databases through SQL consoles, diagnostic tools, and backup pipelines. Encrypting sensitive fields at the application layer ensures DB operations personnel see only opaque ciphertext—while **authorized end-users view decrypted plaintext strictly through RBAC-controlled application UIs and APIs**.
+5. **Two-Step `Encrypt-then-Sign` / `Encrypt-then-MAC`:**
+   * Sensitive database fields, streaming files, B2B payloads, and real-time wire messages (`WebSockets`, `WebTransport`, `Webhooks`) are encrypted first, then authenticated. Signature/MAC verification *always* precedes decryption.
+   * **Why two steps rather than a single-step AEAD:** separate encryption and signature keys with independent lifecycles, and **auditability**. Asymmetric `*_ds` signatures let auditors and downstream verifiers hold only the public key, so they can verify records but cannot create or alter them. The encryption step therefore uses stream ciphers (`AES-256-CTR`, `XCHACHA20`) and authentication is always the separate `*_ds` step.
+6. **Reusable Wrapper Library (Monolithic Native & Polyglot Rust FFI):**
+   * Organizations can deploy the reusable wrapper library either as a **monolithic native implementation** in a single programming language (leveraging OS-installed C/C++ cryptographic libraries such as OpenSSL, libsodium, or `liboqs` where appropriate) or as a **polyglot library backed by a shared Rust cryptographic core and Rust FFI** consumed natively across **Node.js/TypeScript, .NET 9, Java, Python, and PHP** (Section 6.2).
+
+---
+
+## 3. Global Compliance, Budget-Tiered Zero Trust & CBOM Governance
+
+### 3.1 Regulatory & Standards Alignment (US NIST, India RBI, EU & Global)
+
+| Jurisdiction / Standard | CBOM & Cryptographic Inventory Deadlines | PQC Migration & Disallowance Deadlines | Architectural Enforcement |
+| :--- | :--- | :--- | :--- |
+| **United States — NIST IR 8547 (Oct 2026)**, **EO 14412 (June 2026)**, **OMB M-26-15 (June 2026)** | • **Oct 2026:** Initial agency PQC migration plans.<br>• **~Mar 2027 (270 days post-EO 14412):** Minimum CBOM elements published by CISA/NIST.<br>• **Through 2027:** Cryptographic inventory & CBOM population across systems. | • **Jan 2, 2030:** Agencies support TLS 1.3 or a successor (EO 14306, June 2025, amending EO 14144).<br>• **Dec 31, 2030:** PQC key establishment (`ML-KEM`) for High Value Assets / High Impact Systems.<br>• **Dec 31, 2031:** PQC digital signatures (`ML-DSA` / `SLH-DSA`) for High Value Assets.<br>• **After 2030 / 2035:** Classical RSA/ECC/EdDSA **deprecated after 2030** and **disallowed after 2035**. | Native `ML-KEM-768` (Cat 3 default), `ML-KEM-1024` (Cat 5), `ML-DSA-65/87`, `SLH-DSA`, `AES-256` (Cat 5), and `SHA-384/512`; lifecycle state `verify_decrypt_only` maps directly to NIST SP 800-131A *"Legacy use"*. |
+| **India — RBI Q-SAFE / SETU Framework (Dec 2026)** & **CERT-In BOM Guidelines** *(Q-SAFE is an expert committee report published Dec 9, 2026 for public comment; its timelines are recommendations, not yet binding RBI directions)* | • **July 9, 2025 (CERT-In v2.0):** Technical Guidelines on SBOM, QBOM & CBOM, AIBOM, HBOM formally define Cryptographic BOM (CBOM) minimum elements.<br>• **Dec 2027 (RBI Q-SAFE Milestone 1):** Foundational PQC governance, cryptographic inventory/CBOM baseline of critical banking systems, and vendor PQC disclosures (FY 2027–28). | • **Dec 2028:** High-priority banking and payment systems transition to PQC.<br>• **Dec 2029:** Full PQC transition proposed under the RBI Q-SAFE / SETU roadmap for RBI-regulated financial institutions. | Separation of TDE (KMS) vs. application keys (Vault/HSM); dual-control audit trails (`created_by`, `last_updated_by`); non-repudiable `*_ds` signatures; live CBOM export. |
+| **European Union — Coordinated PQC Roadmap (June 2025)**, **DORA**, **NIS2** & **CRA** | • **Dec 31, 2026 (Milestone 1):** Initial national transition plans, cryptographic dependency mapping, and standardized **CBOM** inventories. | • **Dec 11, 2027:** EU Cyber Resilience Act (CRA) main obligations take effect.<br>• **Dec 31, 2030:** PQC migration completed for high-risk use cases (critical infrastructure, DORA financial entities, HNDL-sensitive data).<br>• **Dec 31, 2035:** Medium-risk systems transition completed. | Per-message IV `AES-256-CTR` + `HMAC-SHA256/384/512` blind indexes; replica-based key rotation without locking production tables, with a short planned cutover. |
+| **UK (NCSC)**, **Singapore (MAS / CSA)** & **G7 Cyber Expert Group** | • **2028 (UK NCSC):** Complete cryptographic discovery & inventory.<br>• **Mar 2027 (Singapore CSA):** CII owners submit migration plans.<br>• **Jun 30, 2027 / Dec 31, 2027 (Singapore MAS, proposed):** Migration plans from CIIOs/D-SIBs and from all FIs respectively.<br>• **G7 CEG:** Coordinated financial-sector inventory & vendor readiness. | • **2028 (Singapore CSA):** New digital systems support quantum-safe cryptography.<br>• **Dec 31, 2029 (Singapore MAS, proposed):** Financial-sector CII systems migrated; remaining FI systems by Dec 31, 2034.<br>• **Dec 31, 2031 (Singapore CSA):** CII systems migrated; other organisations encouraged by 2035.<br>• **2031 / 2035 (UK NCSC):** High-priority migration by 2031; full PQC transition by 2035. | Topology- and vendor-agnostic key store adapters supporting multi-region compliance profiles. |
+
+### 3.2 Budget-Tiered Zero Trust, On-Demand API Exposure & Data in Transit
+**Zero Trust is the recommended target architecture.** Maturity varies across organizations based on infrastructure budget and operational complexity—many monoliths and lean startups do not operate Kubernetes with an mTLS service mesh—so the tiers below are paths toward Zero Trust that fit different budgets without weakening the overall security baseline:
+
+* **Tier 1 — End-to-End Transport Baseline (All Budgets & Multi-Cloud / On-Premises):**
+  * Enforce **TLS 1.3** across CDNs, edge proxies, load balancers (**AWS CloudFront/ALB/NLB/API Gateway, Azure Front Door/Application Gateway, Google Cloud Load Balancing, Cloudflare, Nginx/Envoy**), and database connections (`require_secure_transport=ON` in MySQL, `sslmode=verify-full` in PostgreSQL).
+  * Enable **hybrid PQC TLS 1.3 key exchange (`X25519MLKEM768`)** at edge terminators to mitigate HNDL network capture, and enforce TLS re-encryption between load balancers and backend application hosts rather than terminating to plaintext HTTP.
+* **Tier 2 — Service Mesh & Workload Identity (Kubernetes / High-Budget Zero Trust):**
+  * Where infrastructure budget supports service meshes (Istio, Linkerd, Consul) or SPIFFE/SPIRE, enforce **mutual TLS (mTLS)** across internal service-to-service hops.
+* **Application-Layer Decryption, RBAC & On-Demand UI Fetching (Avoiding Security Through Obscurity):**
+  * Even when end-to-end TLS 1.3 is enforced across every network hop, transport encryption only protects bytes *on the wire*. Decrypting sensitive fields strictly inside the application layer for **RBAC-authorized requests** and returning plaintext over HTTPS closes the gap between storage security and user delivery.
+  * **On-Demand Sensitive Field Pattern (SPAs & Ajax):** Rather than relying on UI masking ("security through obscurity") or eagerly returning high-sensitivity fields in bulk page-load payloads, applications should omit or redact sensitive attributes by default and expose a **dedicated, RBAC-gated API endpoint** (called on demand by an SPA or via Ajax in server-rendered apps) that decrypts and returns the specific field over HTTPS only when explicitly requested by an authorized user. Such responses set `Cache-Control: no-store` so decrypted values are not retained by browser or intermediary caches.
+  * **Optional Two-Way Wire Authenticated Encryption:** In addition to application-layer encryption at rest, regulated B2B gateways and high-assurance environments (where mTLS/service meshes are absent or insufficient) can layer **two-way payload-level `Encrypt-then-Sign`** directly on top of TLS 1.3—acting as a compensating Zero Trust control across unmeshed internal hops and intermediaries. Payload-level envelopes are **enabled by configuration** per channel and per tenant or partner (Section 5.4) and apply to **server-to-server** traffic. Where a browser is one end of the connection, TLS 1.3 is the protection: any key delivered to a browser is visible to its user.
+
+### 3.3 Current-State CBOM Discovery vs. Target-State Runtime CBOM
+Achieving full cryptographic visibility requires both **discovering legacy cryptography in existing codebases** and **maintaining a live runtime inventory when adopting this optional blueprint**:
+
+1. **Current-State Discovery (Scanning Existing Applications & Containers):**
+   * **PQCA CBOMkit** (originally developed by IBM and maintained under the Linux Foundation's Post-Quantum Cryptography Alliance): Performs AST analysis for **Java** (JCA/Bouncy Castle), **Python** (`pyca/cryptography`), **Go** (`crypto/*`), and **C#** (`System.Security.Cryptography`), while **CBOMkit-theia** scans Docker/OCI container images, certificates, and filesystems.
+   * **Complementary Polyglot Scanners:** For languages outside CBOMkit's AST coverage (**JavaScript/TypeScript, Rust, C/C++, PHP, Ruby**), teams combine **OWASP `cdxgen`** (SBOM + CBOM with strong Node.js/TS and keystore support), **Cryptarium** (Go + Tree-sitter multi-language scanner), **`qelens`** (Rust + Tree-sitter emitting `file:line` CycloneDX 1.6 evidence), **`qScan`**, **Mondoo `xgrep`** (separating production vs. test crypto), and **Cryptagion** (AST + live TLS probing), consolidating outputs via `cyclonedx merge`.
+   * **Cloud Posture Auditing:** Cloud-native posture services such as **AWS Config**, **Azure Policy**, and **GCP Security Command Center** audit KMS key rotation and TLS 1.3 PQC cipher policies.
+2. **Target-State Runtime CBOM (Optional Architectural Adoption):**
+   * When organizations choose to adopt this optional blueprint and migrate sensitive operations onto its **Cryptographic Metadata Store**, the created metadata tables themselves serve as a continuously accurate, real-time **CycloneDX 1.6+ CBOM**—eliminating static-analysis blind spots and dynamic configuration drift.
+
+---
+
+## 4. Cryptographic Metadata Store & Physical Data Model
+
+### 4.1 Application-Layer Primary Key Generation (`UUIDv7` & `UUIDv8` in `CHAR(36)`)
+Although modern databases such as **PostgreSQL 18+** offer native `uuidv7()`, generating `UUIDv7` or `UUIDv8` identifiers **inside the application / microservice layer** prior to executing `INSERT` queries provides decisive architectural and operational advantages:
+
+1. **Zero Database Roundtrips:** The application knows the primary key in memory before executing an `INSERT`, eliminating `RETURNING id` clauses or secondary `SELECT` queries.
+2. **Simplified Parent-Child & Bulk Inserts:** When persisting an aggregate (e.g., an `Order` and 50 child items), the application generates the parent UUID in memory, assigns it as the foreign key across all child rows, and executes a single bulk insert within one transaction.
+3. **Native Outbox & Event-Driven Support:** Services construct domain/integration events, write both the entity and Outbox record to the database, and publish to message brokers using the exact same ID without waiting for database round-trips.
+4. **Built-In Idempotency & Safe Retries:** On network timeout, the caller already holds the generated UUID and can safely retry the `INSERT` (`ON CONFLICT DO NOTHING` / `INSERT IGNORE`) without creating duplicate records.
+5. **Offloaded CPU & Horizontal Scalability:** Cryptographically secure random number generation (CSPRNG) and sub-millisecond monotonic counters run on stateless, horizontally scalable application nodes rather than consuming primary database CPU.
+6. **Database Agnosticism & Portability:** Keeps schemas portable across MySQL 8.x, MariaDB, and PostgreSQL versions without relying on vendor-specific functions or slow user-defined functions (UDFs).
+7. **True Event Creation Timestamps:** The embedded timestamp reflects when the business event actually occurred in the application rather than when a queued database transaction committed.
+
+* **Operational Guardrails:** Enforce strict **NTP synchronization** across application nodes against clock skew; use RFC 9562-compliant per-process **monotonic counters** to prevent intra-millisecond collisions; and optionally configure a database `DEFAULT` fallback for manual/ETL SQL scripts.
+* **Storage Format (`CHAR(36)`):** Stored as human-readable `CHAR(36)` across all databases to prioritize developer readability, log triage, and operational debugging while preserving sequential B-tree insert locality.
+* **`UUIDv7` vs. `UUIDv8` Selection:**
+  * **`UUIDv7`:** Standard 48-bit millisecond timestamp + randomness for general entities.
+  * **`UUIDv8`:** Custom 122-bit layout tailored per application data model for ultra-high-throughput multi-tenant systems, combining:
+    1. **Microsecond / sub-millisecond timestamp** (high-frequency ordering)
+    2. **Tenant ID (`org_id`) & Application/Service ID** (enabling shard routing and tenant-key resolution directly from the PK)
+    3. **Node/Worker ID + Monotonic Sequence Counter** (guaranteeing zero collisions within the same microsecond across distributed workers)
+
+### 4.2 Cryptographic Metadata Store Design (Two-Table Isolation)
+Encryption/KEM keys and signature/blind-index keys are maintained in two separate metadata tables—supporting both **shared application-scope keys (`org_id IS NULL`)** and **tenant-dedicated keys (`org_id = <tenant_uuid>`, generated via `UUIDv7`/`UUIDv8` or the adopting application's chosen identifier convention)**, plus `metadata_schema_version` and `algorithm_metadata_json` for backward-compatible future schema evolution:
+
+* **Application-Layer Uniqueness Guardrail (`org_id IS NULL`):** Because SQL engines such as MySQL treat `NULL` values as distinct inside composite `UNIQUE` indexes (`(org_id, key_label, key_version)`), the key provisioning workflow explicitly validates in the application layer that no duplicate `(key_label, key_version)` already exists where `org_id IS NULL` prior to inserting a new shared application-scope key version.
+
+1. **Encryption & KEM Metadata Table (`encryption_key_metadata` / `message_encryption_keys`):**
+   * Stores `key_label`, `key_version`, `org_id`, `metadata_schema_version`, `key_storage_location_options` (`database_table`, `database_server`, `application_server`, `self_hosted_key_vault`, `third_party_hosted_managed_key_vault`, `third_party_hosted_key_vault_with_self_managed_keys`), `encryption_algorithm` (`AES-256-CTR`, `XCHACHA20`), `kem_mode` (`none`, `pure_pqc`, `hybrid_pqc`), `kem_algorithm` (`ML-KEM-768`, `ML-KEM-1024`, `X25519MLKEM768`, `HQC-KEM`), `output_encoding` (`BASE64` | `HEX`), `iv_usage_definition_scope` (`per_message` only), Vault/KMS references (`*_kms_provided_ref`), `algorithm_metadata_json`, audit fields, and lifecycle `is_active_status` (`active`, `verify_decrypt_only`, `compromised_revoked`, `disabled`, `destroyed`).
+   * **IVs and nonces belong to each ciphertext, never to a key.** A fresh random IV is generated per encryption and stored with that ciphertext (Section 4.3). The IV length is set by the algorithm: **16 bytes for `AES-256-CTR`** and a **24-byte nonce for `XCHACHA20`** (draft-irtf-cfrg-xchacha). Reusing an IV under the same key in a counter or stream mode exposes the XOR of the plaintexts, so no shared-IV scope is offered.
+2. **Signature & Blind-Index Metadata Table (`signature_auth_key_metadata` / `message_digital_signature_keys`):**
+   * **Ciphertext Signature / MAC Config (`*_ds`):** `ds_algorithm` (`ED25519`, `RSA-4096`, `ML-DSA-65`, `ML-DSA-87`, `SLH-DSA`, `HYBRID-ED25519-MLDSA65`, `HMAC-SHA256/384/512`), `pqc_mode`, `ds_output_encoding` (`BASE64` | `HEX`), and dedicated asymmetric/symmetric key references (`private_key_rel_kms_provided_ref`, `public_key_kms_provided_ref`, `ds_hmac_secret_key_kms_ref`).
+   * **Dedicated Blind-Index Config (`*_bi` — Separate Key Material):** `blind_index_algorithm` (`HMAC-SHA256`, `HMAC-SHA384`, `HMAC-SHA512`, `KMAC256`), `bi_output_encoding` (`BASE64` | `HEX`), and dedicated `bi_hmac_secret_key` / `bi_hmac_secret_key_kms_ref`.
+
+* **Key Material Storage:** In production, key material lives in an external secrets store—**AWS Secrets Manager** or **HashiCorp Vault** for application keys, and **AWS KMS** or **HashiCorp Vault** for TDE keys—and the metadata tables hold only references (`*_kms_provided_ref`, `*_kms_ref`). Further providers plug in through the `ISecretKeyStore` adapter. The raw key columns (`symmetric_encryption_decryption_key`, `private_key`, `ds_hmac_secret_key`, `bi_hmac_secret_key`) and `key_storage_location_options = 'database_table'` are **dev/test only**; the library refuses to start in a production profile if either is in use.
+* **Key Lifecycle & Retention:** By policy, keys are never deleted; retired keys move to `disabled` and are retained so that data under older versions remains recoverable. Organizations that require cryptographic erasure can enable an optional `destroyed` state through configuration (`allow_key_destruction`, default `false`). When enabled, destruction is permitted **only from `disabled`**, so an `active` or `verify_decrypt_only` key can never be removed by accident. *(Trade-off: while disabled keys are retained, backups made under those versions remain decryptable.)*
+* **`compromised_revoked` Semantics:** the key is no longer used for encryption or signing, effective immediately. Signatures made with a compromised signing key are no longer trusted, and the affected records are re-signed under a new version. An emergency rotation (Section 7) is started for the affected `key_label`.
+* **Key Cache Lifetime:** resolved keys and metadata are cached in memory with a configured maximum lifetime (TTL), so a lifecycle change—especially `compromised_revoked`—takes effect on every application node within a known, bounded time.
+* **Counterparty (Partner) Keys:** for B2B and wire channels, partners' public keys are registered in the **same two metadata tables** with `key_owner = 'counterparty'` and a `counterparty_id`: the partner's KEM public key (to encrypt to them) in `message_encryption_keys`, and their signature public key (to verify them) in `message_digital_signature_keys`. They receive the same versioning, lifecycle states, and CBOM coverage as the organization's own keys (`key_owner = 'self'`).
+  * Counterparty rows hold **only public-key references, never private keys**. The imported public keys themselves are stored in AWS Secrets Manager, HashiCorp Vault, or another `ISecretKeyStore` provider.
+  * Public keys are not secret, but their **integrity** is critical: a substituted partner verification key lets an attacker impersonate the partner, and a substituted encryption key lets them read outbound data. Each row therefore records a `public_key_fingerprint` (SHA-256), and the library rejects a key fetched from the secrets store whose fingerprint does not match.
+  * Exchanging, importing, and deploying partner keys is the integrating organization's responsibility.
+* **Access Model — Runtime vs. Provisioning Methods:** The library does not manage users or roles. Instead, it exposes two separate sets of methods, and integrators call each set only after their own access checks:
+  * **Runtime methods** (encrypt, sign, verify, decrypt, compute blind index) need **read-only** access to the metadata store and fetch key material only for workflows the requesting user is authorized to perform.
+  * **Provisioning methods** (add a key version, change lifecycle state, trigger a rotation, destroy a key when enabled) are intended for platform administrator roles (e.g., super admin / site admin). *Adding a key version* inserts the new `key_version` into **both** `message_encryption_keys` and `message_digital_signature_keys` **in one transaction**.
+  * **Separate credential:** provisioning methods use a separate database credential with write access. The runtime credential is `SELECT`-only, so a provisioning call made from a normal request path fails.
+  * Under the **database-per-service** pattern, each service reads its own metadata store; no separate key-metadata service is required.
+  * **Optional hardening:** replace static database passwords with short-lived credentials (HashiCorp Vault database secrets engine, AWS RDS IAM authentication) and use mTLS or workload identity between services where available.
+
+*(See Appendix A for the complete, production-ready SQL DDL.)*
+
+### 4.3 Application Data Table Column Pattern & Sizing Reference
+Only **sensitive fields** receive cryptographic columns; non-sensitive fields remain standard plaintext types:
+
+| Column Role | Naming Pattern | Data Type & Collation | B-Tree Indexed? | Sizing, Encoding & PQC Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **Ciphertext** | `<field>` | `TEXT CHARACTER SET ascii COLLATE ascii_bin` | No | Stores `encode(IV \|\| ciphertext)` with a per-purpose key (`kem_mode = 'none'`, default), or `encode(kem_ciphertext \|\| IV \|\| ciphertext)` with a KEM envelope (Section 5.1). Component lengths are fixed by the key version's configured algorithms, so readers split the value without length prefixes. `ascii_bin` preserves exact Base64/Hex bytes. |
+| **Ciphertext Signature** | `<field>_ds` | `TEXT CHARACTER SET ascii COLLATE ascii_bin` | **No** | Accommodates `HMAC-SHA256/384/512`, `Ed25519` (88 chars), `ML-DSA-65` (~4,412 chars Base64 / ~6,618 chars Hex), and `ML-DSA-87` (~6,172 chars Base64) without hitting MySQL (3,072B) or Postgres (2,704B) index limits. |
+| **Blind Index** | `<field>_bi` | `VARCHAR(100)` or `VARCHAR(150)` with `ascii_bin` | **Yes** | • **`HMAC-SHA256`:** 44 chars (`BASE64`) / 64 chars (`HEX`) -> `VARCHAR(100)`<br>• **`HMAC-SHA384`:** 64 chars (`BASE64`) / 96 chars (`HEX`) -> `VARCHAR(100)`<br>• **`HMAC-SHA512`:** 88 chars (`BASE64`) -> `VARCHAR(100)`; **128 chars (`HEX`) -> `VARCHAR(150)`** |
+| **Key Binding** | `org_id`, `key_label`, `key_version` | `CHAR(36)` / `VARCHAR(200)` / `INT` | Yes (composite) | Resolves the exact encryption, signature, and blind-index key versions for the row. |
+
+### 4.4 Field Classification & Blind-Index Usage
+Blind indexes exist only to support **searchable encryption**: the application computes a blind index from user input and uses it in an equality query. They are created **only** on encrypted fields that must be searchable, never on plaintext fields. Each field is classified before implementation:
+
+| Field Classification | Protection | Blind Index (`*_bi`) |
+| :--- | :--- | :--- |
+| Not sensitive | Plaintext | None |
+| Sensitive, not searched | Encrypt + sign | None |
+| Sensitive, searched by exact match | Encrypt + sign | Indexed `*_bi` column |
+| Sensitive, searched, few possible values (e.g., gender, status flags) | Encrypt + sign | Prefer no standalone `*_bi`: narrow the query by other criteria and filter after decryption, or use a **compound** blind index over this field plus a field the query always includes. A standalone index is acceptable only when the leak below is a recorded, accepted risk. |
+
+* **Value-Distribution Caveat:** A blind index reveals which rows share a value and how often each value occurs, to anyone with database read access, **regardless of key strength**. For a field with few possible values, counting is enough to map index values back to plaintext.
+* **Normalization:** Each searchable field declares one normalization rule (e.g., for email: Unicode NFC, trim, lowercase) in `algorithm_metadata_json`. Every language binding applies it identically before computing `*_bi`.
+
+---
+
+## 5. Cryptographic Workflows Across Channels
+
+### 5.0 Canonical Byte Encoding (Normative)
+Every language binding must produce byte-identical signed and MAC'd inputs, or cross-language verification fails. The following rules are normative:
+
+1. **Raw bytes inside, encoding at the edge:** Encryption, signing, MAC, and blind-index computation take and return **raw bytes**. `output_encoding`, `ds_output_encoding`, and `bi_output_encoding` (`HEX` | `BASE64`) are applied only when a value is stored or transmitted, and are decoded before verification. Changing an encoding during rotation therefore never invalidates a signature or blind index.
+2. **Length-prefixed fields:** Each field is serialized as `LEN(x) = uint32_big_endian(byte_length(x)) || x`. A signed input is the concatenation of `LEN()` fields in the order defined for its domain. Plain concatenation is not permitted, because it is ambiguous (`"ab" || "cde"` and `"abc" || "de"` produce the same bytes).
+3. **Field types:**
+   * Strings (`key_label`, table and column names, normalized plaintext): UTF-8 bytes.
+   * UUIDs (`org_id`, `record_pk`, idempotency and webhook IDs): the **lowercase 36-character** RFC 9562 string, matching the `CHAR(36)` storage format. As RFC 9562 requires, parsers accept UUIDs in upper or lower case. The library converts every UUID to lowercase **once, at the input boundary** (API request, webhook header, file header, import), before it is stored, compared, or signed. This rule is fixed rather than configurable: if one deployment signed uppercase and another lowercase, their signatures would not verify against each other. Lowercasing on input also matters for queries, because `ascii_bin` columns compare case-sensitively.
+   * Non-UUID primary keys (brownfield tables, typically bound through the sidecar pattern, Section 6.1): integer keys as their **decimal string** (no leading zeros or sign for positive values); **composite keys** as one field per key column, in the table's declared key-column order.
+   * Integers (`key_version`, `row_version`, sequence numbers): 4-byte big-endian unsigned (`uint32`). 64-bit values such as `timestamp_epoch_ms` use 8-byte big-endian.
+   * Absent optional fields (e.g., `org_id IS NULL`, no `kem_ciphertext`, no `row_version`): a zero-length field (`00000000`). They are never omitted.
+4. **Domain tags:** The first field is always a versioned domain tag—`DB_FIELD:v1`, `BLIND_INDEX:v1`, `FILE:v1`, `FILE_CHUNK:v1`, `WIRE:v1`, `LOG_FIELD:v1`. A new layout gets a new version (`v2`); verifiers select the layout from the tag.
+
+Field order for each domain is defined in Sections 5.2–5.4 and 5.6. Test vectors are in **Appendix B**.
+
+### 5.1 Encryption Key Modes: Per-Purpose Key (Default) & KEM Envelope (Optional)
+The encryption step supports two key modes, selected per key in `message_encryption_keys`. In both modes, key lifecycle is managed only for the purpose key identified by `key_label` / `key_version`; nothing is tracked per record.
+
+**Mode A — Per-Purpose Symmetric Key (`kem_mode = 'none'`, default):**
+1. **One key per purpose and version:** each purpose (e.g., database fields, logs, file storage) has its own `key_label`. The current `key_version`'s 256-bit key is held in AWS Secrets Manager or HashiCorp Vault and resolved through the metadata store.
+2. **Encrypt:** encrypt each value with `AES-256-CTR` (default) or `XCHACHA20` using that key and a **fresh random IV per value** (16 bytes for `AES-256-CTR`; 24-byte nonce for `XCHACHA20`). Both sizes are large enough for random generation at any practical data volume under one key version. (The original 12-byte `ChaCha20` nonce is not offered, because random 12-byte nonces become risky after roughly 2^32 encryptions under one key.)
+3. **Authenticate & verify:** sign or MAC per Sections 5.2–5.4 and verify before decrypting.
+* **Quantum safety:** `AES-256` remains strong against quantum attacks (Grover's algorithm reduces it to about 128-bit security), so "Harvest Now, Decrypt Later" does not threaten data encrypted under a symmetric key. The quantum-vulnerable parts of the design are the public-key algorithms—signatures and, when enabled, key encapsulation—which is where pure PQC and hybrid modes apply.
+
+**Mode B — KEM Envelope with a Per-Record Data Key (`kem_mode = 'pure_pqc'` or `'hybrid_pqc'`, optional):**
+Use this mode when **the writer must not be able to read** the data: B2B and wire channels (Section 5.4), ingestion services that hold only a public key, or files produced for another party. The purpose key is an ML-KEM key pair (`ML-KEM-768` / `ML-KEM-1024`, FIPS 203; or hybrid `X25519MLKEM768`, SP 800-56C / SP 800-227):
+1. **Encapsulate:** using `public_key`, encapsulate a fresh 32-byte shared secret (`DEK`) and `kem_ciphertext` (1,088 bytes for `ML-KEM-768`; 1,568 bytes for `ML-KEM-1024`) for each record, file, or message. The `DEK` is never stored; only `kem_ciphertext` is kept with the data (Section 4.3).
+2. **Encrypt:** encrypt the payload with `AES-256-CTR` (or `XCHACHA20`) using the `DEK` and a fresh random IV.
+3. **Authenticate (`Encrypt-then-Sign`):** sign the canonical input (Section 5.0) for the channel, which includes `kem_ciphertext`, `IV`, ciphertext, and context, using `ds_algorithm`.
+4. **Verify & Decapsulate:** verify `*_ds` first; if valid, decapsulate `kem_ciphertext` with `private_key` to recover the `DEK` and decrypt.
+* *Note:* per-record data keys isolate records from one another, but they do not provide forward secrecy—anyone who obtains the purpose key's private key can decapsulate every record encrypted under it. Exposure is bounded by rotating the key pair and, where configured, destroying retired keys (Section 7).
+* *Cost:* each record carries its `kem_ciphertext` (about 1.1 KB for `ML-KEM-768`) and each read performs one decapsulation, so Mode A remains the default when the same application writes and reads.
+
+**Recommended Defaults:**
+
+| Purpose | Default | Alternatives (configuration only) |
+| :--- | :--- | :--- |
+| Encryption key mode | Per-purpose symmetric key (`kem_mode = 'none'`) | KEM envelope with per-record data key (`pure_pqc` / `hybrid_pqc`) |
+| Payload encryption | `AES-256-CTR` | `XCHACHA20` |
+| Key encapsulation (Mode B) | `ML-KEM-768` (Cat 3) | `ML-KEM-1024` (Cat 5); hybrid `X25519MLKEM768` |
+| Signatures (`*_ds`) | `ML-DSA-65` | `ML-DSA-87`, `SLH-DSA`; hybrid `HYBRID-ED25519-MLDSA65` (both components must verify) |
+| Blind index (`*_bi`) | `HMAC-SHA512` | `HMAC-SHA256/384`, `KMAC256` |
+
+* **Pure PQC and hybrid:** wherever public-key algorithms are used (signatures, and key encapsulation in Mode B), two modes are supported, selected per key: **pure PQC** (`pqc_mode` / `kem_mode = 'pure_pqc'`, the recommended default and long-term end state) and **hybrid** (`'hybrid_pqc'`, adding a classical component as an extra safeguard during the transition). Supporting both modes lets a single library serve every regulatory regime: because the mode is chosen per key (and therefore per tenant via `org_id`), one deployment can apply pure PQC for some regions and hybrid for others. For example, some national agencies (e.g., Germany's BSI and France's ANSSI) recommend hybrid key establishment during the transition.
+* **TLS** at the edge continues to use hybrid `X25519MLKEM768` (Section 3.2), because that is what browsers and CDNs negotiate today.
+* Moving between any of these is a configuration change followed by the rotation and migration flow in Section 7. No code changes are required.
+
+### 5.2 Database Field Protection (`Encrypt-then-Sign` / `Encrypt-then-MAC`)
+1. **Encrypt:** Generate a fresh random IV (`iv_usage_definition_scope = 'per_message'`) and encrypt sensitive plaintext using `encryption_algorithm`.
+2. **Sign (`*_ds`):** Build `SigInput` per Section 5.0 with fields in this order:
+   `DB_FIELD:v1`, `org_id`, `key_label`, `key_version`, `table`, `column`, `record_pk`, `row_version`, `kem_ciphertext`, `IV`, `ciphertext`
+   Sign `SigInput` using `ds_algorithm` with its dedicated `*_ds` key, then encode the ciphertext (with its IV) and signature per `output_encoding` / `ds_output_encoding` for storage.
+   * **`record_pk`** binds the value to its row, so a ciphertext and signature copied to another row fail verification. Because primary keys are generated in the application (Section 4.1), `record_pk` is known before the `INSERT`.
+   * **`row_version`** (optional; zero-length when unused) is a per-row counter incremented on every update. It prevents an older valid value of the same field from being restored into the row.
+3. **Blind Index (`*_bi`, for searchable fields — Section 4.4):** Build `BIInput` per Section 5.0 with fields in this order:
+   `BLIND_INDEX:v1`, `org_id`, `key_label`, `key_version`, `table`, `column`, `normalize(plaintext)`
+   `record_pk` is deliberately excluded so that equal values produce equal indexes. Compute the deterministic MAC using `blind_index_algorithm` (`HMAC-SHA256`, `HMAC-SHA384`, `HMAC-SHA512`, `KMAC256`) with its **separate** `bi_hmac_secret_key`.
+4. **Verify-First Read Flow:** Always verify `<field>_ds` against `SigInput` **before** decrypting `<field>`. The verification key is resolved from the metadata store using the row's `key_label` / `key_version` (Section 2, Principle 3).
+
+### 5.3 Constant-Memory Streaming File Protection (`Encrypt-then-Sign` / `Encrypt-then-MAC`)
+For documents, media, and large binary objects stored on object storage (**AWS S3, Azure Blob, Google Cloud Storage, MinIO**) or SAN/NAS, files are never buffered wholly into memory during upload, download, or verification.
+
+**Storage independence:** the format below is a **logical** layout inside a single object. Object stores may split an object across backend nodes and multipart parts, but they always return it as one ordered byte stream, so the format does not depend on physical placement. The format's chunks are its own framing; they need not align with storage parts or multipart upload boundaries (aligning them is an optional performance choice).
+
+**File format (`FILE:v1`):**
+1. **Header (`FileCryptoHeader`):** a format marker followed by fields encoded per Section 5.0: `file_id` (UUIDv7), `org_id`, `key_label`, `key_version`, algorithm identifiers (a **cross-check only**—the reader compares them with the metadata store's policy and rejects the file on any mismatch), `chunk_size` (e.g., 64 KB–1 MB), the random base IV (16 bytes for `AES-256-CTR`; 24-byte nonce for `XCHACHA20`), and `kem_ciphertext` (Mode B only, otherwise zero-length).
+2. **Body:** the encrypted chunks `E_0 … E_n`. Chunk `i` is encrypted at its own counter offset (`AES-256-CTR`: base IV plus the chunk's 16-byte block offset; `XCHACHA20`: the fixed nonce with the 32-bit block counter at `byte_offset / 64`, per draft-irtf-cfrg-xchacha). Because each chunk's counter range is fixed by its index, chunks can be encrypted or decrypted **in parallel** (e.g., multipart upload workers, ranged downloads) without counter overlap. A `XCHACHA20` file must not exceed 256 GiB. An empty file is a single, empty final chunk.
+3. **Footer (`FileCryptoFooter`):**
+   * `chunk_count` and one hash per chunk: `h_i = SHA-512(FILE_CHUNK:v1, file_id, chunk_index (uint64), is_final_chunk (1 byte), E_i)`, encoded per Section 5.0.
+   * One signature or MAC (`file_ds`) over the canonical input `FILE:v1`, `file_id`, `SHA-512(header bytes)`, `chunk_count` (`uint64`), `total_plaintext_length` (`uint64`), `SHA-512(h_0 || … || h_n)`, using `ds_algorithm`. Because the signed input is short, `ML-DSA`, `Ed25519`, and `HMAC` all sign it directly—no pre-hash signature variant is needed.
+   * The footer ends with a fixed 8-byte footer length, so a reader can locate it with one ranged read after learning the object size. `file_ds` may also be stored in a companion DB column.
+   * `SHA-512` is fixed for `FILE:v1`; changing the hash defines `FILE:v2`.
+
+**Verification (always before releasing plaintext):**
+* **Whole-file:** stream the object through a fixed buffer (`O(1)` memory), recompute every `h_i` and the header hash, verify `file_ds` at the end, and only then release the decrypted stream.
+* **Progressive (playback, large downloads, ranged reads):** read the footer first, verify `file_ds` and the chunk-hash list, then verify each chunk's `h_i` before releasing any of its plaintext. A ranged read verifies only the chunks it covers. `chunk_index` blocks reordering; `is_final_chunk` and `chunk_count` block truncation.
+* **Storage-native checks:** object stores' checksums (`SHA-256` / `CRC32C`) detect accidental corruption but not deliberate tampering, so `file_ds` remains the authority. Verification can also run in storage-adjacent compute (**AWS S3 Object Lambda**, **Azure Functions**, **Cloud Run**) so tampered objects are rejected before reaching clients.
+
+**Operational notes:**
+* Files are immutable: an edit produces a new object with a new `file_id`.
+* **Rotation** writes a re-encrypted copy under `key_version = N+1`, verifies it, then switches the application's pointer. With object versioning enabled, older object versions remain encrypted under older keys and are retained or purged according to the same policy as backups (Section 4.2).
+* Storage-level encryption (SSE-KMS and equivalents) is an additional layer, like TDE for databases, and does not replace this format.
+* Key references may be copied into object metadata or tags for discovery, but are never trusted; the header inside the object is authoritative.
+
+### 5.4 B2B Gateways, WebSockets, WebTransport & Webhooks (`WireCryptoEnvelope`)
+Extending the classic Payment Gateway <-> Merchant two-step `Encrypt-then-Sign` model to modern real-time and event-driven APIs atop RBAC-secured HTTPS / TLS 1.3:
+
+| Channel | Transport Layer & Representative Stacks | Application-Layer `WireCryptoEnvelope` | Replay, Ordering & Context Binding |
+| :--- | :--- | :--- | :--- |
+| **B2B / Payment APIs** | HTTPS (TLS 1.3) + mTLS | Asymmetric KEM (`ML-KEM-768/1024`) + `AES-256-CTR` encrypted with recipient's public key, signed (`*_ds`) with sender's `ML-DSA-65` private key. | Binds `sender_org_id`, `receiver_org_id`, `idempotency_key` (`UUIDv7/v8`), and `timestamp_epoch_ms` into `SigInput`. |
+| **WebSockets** (`wss://`) | TLS 1.3 + RBAC on HTTP `Upgrade` *(e.g., Socket.IO in Node.js, SignalR in .NET)* | Wraps sensitive frames with `org_id`, `key_label`, `key_version`, `IV`, `ciphertext`, and `*_ds`. | Binds `session_id` + monotonic `frame_seq` + `timestamp_epoch_ms` into `SigInput` to block frame replay or cross-session injection. |
+| **WebTransport** (`https://` HTTP/3 QUIC) | QUIC / TLS 1.3 multi-stream & datagrams *(e.g., Envoy proxy, Rust `wtransport` / `quinn` gateways)* | Signs & encrypts per-stream message or unreliable datagram using the same `WireCryptoEnvelope`. | Binds `session_id` + `stream_id` + `datagram_seq` + `timestamp_epoch_ms` into `SigInput` (essential for out-of-order QUIC datagrams). |
+| **Webhooks** (Inbound & Outbound HTTP POST) | TLS 1.3 + mTLS (where supported) | Encrypts sensitive payload fields (or full body) and signs canonical payload (`X-Signature-DS`, `X-Key-Label`, `X-Key-Version`, `X-Org-Id`). | Binds `X-Webhook-Id` (`UUIDv7`/`UUIDv8`) + `X-Timestamp` into `SigInput`; rejects timestamps outside a strict window (e.g., +/- 5 min) and deduplicates `webhook_id`. |
+
+All channels build `SigInput` per Section 5.0, starting with the `WIRE:v1` domain tag, followed by `channel` (`b2b` | `ws` | `wt` | `webhook`), `sender_org_id`, `receiver_org_id`, `key_label`, `key_version`, the channel's replay and context fields listed above (in the order shown), `kem_ciphertext`, `IV`, and `ciphertext`. Binding both sender and receiver prevents a message intended for one party from being replayed to another. A full per-channel byte layout and test vectors will follow in a later revision.
+
+* **Configuration-based enablement:** HTTPS with TLS 1.3 is always the baseline. Payload-level envelopes for B2B APIs, webhooks, WebSockets, and WebTransport are **enabled by configuration** per channel and per tenant or partner: whether the envelope is required, which `key_label` to use, and the replay window. The configuration source is an adapter, so it may be a metadata table or a configuration file.
+* **Peers:** envelopes apply to **server-to-server** traffic (gateways, backend services, partners). With a browser at one end, TLS 1.3 is the protection (Section 3.2).
+* **Partner keys:** outbound messages are encrypted to the partner's registered KEM public key and inbound messages are verified with the partner's registered signature public key, both resolved from the metadata store as counterparty keys (Section 4.2)—never from the message itself.
+* **Replay state:** webhook IDs and idempotency keys must be remembered for the replay window to reject duplicates; this needs a store (e.g., a database table with expiry, or a cache) provided through an adapter.
+
+### 5.5 Error Handling & Logging
+* **Uniform user-facing errors:** Signature failure, MAC failure, decryption failure, unknown key version, and policy rejection all return the same generic error to the caller. This prevents callers from learning anything from which check failed.
+* **Detailed internal logs:** The specific cause, `key_label`, `key_version`, channel, and record reference are logged to the logging platform under a **correlation ID** that is also returned with the generic error, so support teams can trace an incident.
+* **No secrets in logs:** Logs never contain plaintext, key material, DEKs, or full ciphertext/signature values.
+
+### 5.6 Sensitive Data in Logs
+When a log entry must retain a sensitive value (e.g., for audit or support), it follows the same pattern as database fields:
+1. The application encrypts and signs the sensitive value **before** passing it to the logger, so no plaintext of that value ever reaches the logging pipeline. The rest of the entry stays plaintext.
+2. The entry stores the ciphertext, its signature, and the key binding (`org_id`, `key_label`, `key_version`) alongside the plaintext fields, using a logging-purpose `key_label`.
+3. The signed input is built per Section 5.0 as `LOG_FIELD:v1`, `org_id`, `key_label`, `key_version`, `log_stream`, `field_name`, `log_event_id` (UUIDv7), `row_version` (zero-length), `kem_ciphertext`, `IV`, `ciphertext`. `log_event_id` plays the role of `record_pk`, so a value cannot be moved between log entries.
+4. If logs must be searchable by a sensitive value, a blind index is computed exactly as in Section 5.2 (with `log_stream` and `field_name` in place of `table` and `column`) and stored as a separate field of the entry.
+
+---
+
+## 6. Storage Binding Patterns & Polyglot Rust Core
+
+### 6.1 Inline vs. Sidecar Storage Adapters (`IStorageBindingAdapter`)
+Both **greenfield** and **brownfield** applications select between two storage patterns based on enterprise governance, DBA policies, and modernization timelines:
+
+* **Pattern A — Inline Column Binding (`InlineColumnBindingAdapter`):** `<field>`, `<field>_ds`, `<field>_bi`, `key_label`, and `key_version` reside directly on the primary domain table for single-query atomic reads/writes.
+* **Pattern B — Sidecar Envelope Binding (`SidecarEnvelopeBindingAdapter`):** Primary tables remain structurally unchanged (or store only compact ciphertext), while `<field>_ds`, `<field>_bi`, `key_label`, and `key_version` reside in a standardized `crypto_envelopes` table keyed by `(service, table, record_pk, column)`. Ideal for **legacy monoliths** with rigid schemas or **enterprises** standardizing on a uniform security envelope across all applications.
+  * **Consistency (recommended):** when the sidecar table is in the same database as the business table, write the business row and its envelope rows **in one transaction**. When the sidecar is in a different database or service, use the **transactional outbox** pattern. Outbox events carry ciphertext, never plaintext. Schema and transaction design remain the integrator's choice.
+  * **Fail closed:** a missing or mismatched envelope fails verification, so inconsistency surfaces as an error, never as incorrect data.
+  * **Brownfield primary keys:** tables with auto-increment integer or composite primary keys are typically bound through the sidecar. `crypto_envelopes.record_pk` is a `VARCHAR` holding the canonical string form defined in Section 5.0.
+
+### 6.2 Reusable Library Deployment Architectures (Single-Language Native & Polyglot Rust FFI)
+The wrapper library exposes a uniform, algorithm-agnostic interface contract (`ICryptoAgilityEngine`, `ISecretKeyStore`, `IKeyMetadataRepository`, `IStorageBindingAdapter`) and supports two deployment architectures:
+
+1. **Monolithic Single-Language Native Implementation:**
+   * Teams standardized on a single language runtime can implement the interface contract directly in that language, delegating low-level primitives to vetted cryptographic libraries (e.g., OpenSSL 3.5+, which includes `ML-KEM`, `ML-DSA`, and `SLH-DSA` natively; libsodium; or `liboqs` / `oqsprovider` for algorithms not yet in OpenSSL), or to the language runtime's own PQC support where available.
+2. **Polyglot Shared Rust Core (`crypto-agility-core`) + FFI Bindings:**
+   * For multi-language organizations (**Node.js/TypeScript, .NET 9, Java, Python, PHP**), all cryptographic primitives, policy guardrails, `HEX`/`BASE64` codecs, `UUIDv7`/`UUIDv8` generators, CBOM JSON exporters, and lock-free key caches (`DashMap`/`ArcSwap` with Rayon worker offloading) live in a single memory-safe **Rust core**, exposed via native bindings (`napi-rs`, `.NET P/Invoke`, `JNI / Panama FFM`, `PyO3`, `PHP FFI`).
+
+**Capability-Gated Algorithms:** which algorithms can be enabled depends on the language, the cryptographic libraries installed, and their versions. At startup the library detects the available providers and builds a capability list. If the metadata store references an algorithm that is not available, the library **refuses to start** rather than failing on the first request. Each deployment documents its providers so the matching configuration can be enabled.
+
+Indicative provider requirements (verify against the versions actually deployed; the startup capability check is authoritative):
+
+| Algorithm | OpenSSL 3.5+ | libsodium | liboqs / oqsprovider | Rust core | Language runtimes (examples) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `AES-256-CTR` | Yes | No | — | Yes | Java, .NET, Go, Node.js |
+| `XCHACHA20` | **No** | Yes | — | Yes | Via libsodium bindings |
+| `ML-KEM-768/1024` | Yes | No | Yes | Yes | Java 24+ (JEP 496), .NET 10, Go 1.24+ |
+| Hybrid `X25519MLKEM768` | Yes | No | Composed | Composed | Composed from X25519 + ML-KEM |
+| `ML-DSA-65/87` | Yes | No | Yes | Yes | Java 24+ (JEP 497), .NET 10 |
+| `SLH-DSA` | Yes | No | Yes | Yes | .NET 10 |
+| `HQC-KEM` | No | No | Yes | Via liboqs | — |
+| `Ed25519` | Yes | Yes | — | Yes | Java 15+, .NET (via OpenSSL), Go, Node.js |
+| `HMAC-SHA256/384/512` | Yes | SHA-256/512 | — | Yes | All |
+| `KMAC256` | Yes | No | — | Yes | Varies |
+| Hybrid `HYBRID-ED25519-MLDSA65` | Composed by the library from its components | | | | |
+
+---
+
+## 7. Replica-Based Key Rotation with Controlled Cutover
+Rotation is **manually triggered** by an authorized administrator through the library's provisioning methods (Section 4.2). Several components work together—metadata, re-encryption workers, CDC, validation, and cutover—so the goal is **no table locks and no feature freeze**, with at most a **short, planned cutover window**, rather than a claim of zero downtime.
+
+1. **Provision `vN+1`:** add `key_version = N+1` to both metadata tables in one transaction (`is_active_status = 'active'`), optionally changing algorithms (e.g., a new `AES-256-CTR` key, `ED25519` -> `ML-DSA-65`, `HMAC-SHA256` -> `HMAC-SHA512`, or Mode A -> Mode B) or encodings (`HEX` <-> `BASE64`). Set `vN` to `verify_decrypt_only`.
+2. **Live Dual-Version Operation:** New inserts use `vN+1`; reads verify and decrypt according to each row's stored `key_version`; blind-index queries match across all `active` and `verify_decrypt_only` versions (`WHERE <field>_bi IN (:bi_vN, :bi_vN1)`).
+3. **Replica-to-Target Re-Encryption:** Rotation never rewrites the live source in place. Background workers read batches **asynchronously** from a production read replica (`WHERE key_label = ? AND key_version < N+1`), verify & decrypt with `vN`, re-encrypt, re-sign, and recompute `*_bi` with `vN+1`, and write to a **separate target database with the same schema**. Writes that arrive at the source during migration are carried to the target through change data capture (CDC) before cutover.
+4. **Programmatic Validation Before Cutover:**
+   * Row counts per table match between source and target.
+   * Every target row's `*_ds` verifies under `vN+1`.
+   * For every row, a hash of the decrypted plaintext from the source equals the hash from the target. The comparison runs inside the validation worker, and plaintext is never logged or persisted.
+   * Blind-index queries return the same result sets on both sides.
+   * Reviewers additionally perform overall and random spot checks.
+5. **Cutover & Retirement:** Once validation passes and CDC has caught up, an administrator triggers the cutover—typically within a short, planned window in which writes are paused while the final CDC changes are applied—and traffic moves to the target. `vN` is then marked `disabled`. Keys are retained in `disabled` by policy. Only if `allow_key_destruction` is enabled may a `disabled` key later move to `destroyed` (Section 4.2).
+
+---
+
+## 8. Standards & Reference Bibliography
+* **NIST IR 8547 (October 2026):** *Transition to Post-Quantum Cryptography Standards* — https://doi.org/10.6028/NIST.IR.8547
+* **NIST FIPS 203, 204, 205 (August 2024):** *ML-KEM, ML-DSA, and SLH-DSA Standards* — https://csrc.nist.gov/projects/post-quantum-cryptography
+* **NIST SP 800-131A & SP 800-227:** *Cryptographic Algorithm Transitions & Recommendations for Key-Encapsulation Mechanisms*
+* **US Executive Order 14412 (June 22, 2026):** *Securing the Nation Against Advanced Cryptographic Attacks* — https://www.federalregister.gov/documents/2026/06/25/2026-12909/securing-the-nation-against-advanced-cryptographic-attacks
+* **OMB Memorandum M-26-15 (June 24, 2026):** *Execution of the Migration to Post-Quantum Cryptography*
+* **US Executive Order 14306 (June 6, 2025):** *Sustaining Select Efforts to Strengthen the Nation's Cybersecurity* (TLS 1.3 by Jan 2, 2030) — https://www.federalregister.gov/documents/2025/06/11/2025-10804/sustaining-select-efforts-to-strengthen-the-nations-cybersecurity-and-amending-executive-order-13694
+* **Reserve Bank of India (RBI) Q-SAFE Expert Committee Report / SETU Framework (December 9, 2026):** *Quantum-Safe Transition Roadmap for the Indian Financial Sector* — https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64154
+* **CERT-In (July 9, 2025):** *Technical Guidelines on SBOM, QBOM & CBOM, AIBOM, HBOM (Version 2.0)*
+* **European Commission / NIS Cooperation Group (June 23, 2025):** *Coordinated Implementation Roadmap for the Transition to Post-Quantum Cryptography* — https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography & **EU Digital Operational Resilience Act (DORA)**
+* **Cyber Security Agency of Singapore (CSA):** *Advisory on Quantum-Safe Migration for Organisations* — https://www.csa.gov.sg/alerts-and-advisories/advisories/advisory-on-quantum-safe-migration-for-organisations/
+* **PQCA CBOMkit & CycloneDX v1.6+ CBOM Specification:** https://github.com/PQCA/cbomkit & https://cyclonedx.org/capabilities/cbom/
+* **RFC 9562 (May 2024):** *Universally Unique IDentifiers (UUIDs) — UUIDv7 and UUIDv8 Specifications*
+* **Foundational B2B Reference:** Raghuveer Dendukuri, *How Authenticated Encryption using Asymmetric Keypairs, Secures Transaction Workflow between a Payment Gateway and a Merchant?* — https://www.raghuveer.page/how-authenticated-encryption-using-asymmetric-keypairs-secures-transaction-workflow-between-a-payment-gateway-and-a-merchant/
+
+---
+
+## Appendix A: Reference SQL DDL for the Cryptographic Metadata Store
+```sql
+CREATE DATABASE IF NOT EXISTS `security_keys`
+  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
+
+USE `security_keys`;
+
+-- Note: For shared application-scope keys where org_id IS NULL, the key-provisioning layer
+-- enforces uniqueness on (key_label, key_version) explicitly in application logic, avoiding
+-- vendor-specific sentinel UUID values in the database.
+--
+-- v8.2: Raw key-material columns (symmetric_encryption_decryption_key, private_key,
+-- ds_hmac_secret_key, bi_hmac_secret_key) and key_storage_location_options = 'database_table'
+-- are DEV/TEST ONLY. In production, key material lives in AWS Secrets Manager or HashiCorp
+-- Vault and only the *_kms_provided_ref / *_kms_ref columns are populated; the library
+-- refuses to start in a production profile otherwise.
+--
+-- Access: provisioning (INSERT/UPDATE) is restricted to platform administrator roles;
+-- application runtime accounts are granted SELECT only.
+
+-- 1. Encryption & Key Encapsulation Metadata
+CREATE TABLE `message_encryption_keys` (
+  `mek_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `org_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL for shared app-scope keys; populated (e.g., UUIDv7/UUIDv8) for tenant-dedicated keys',
+  `key_label` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `key_version` int NOT NULL COMMENT 'Starts at 1; increments on key rotation; shared (lock-step) with message_digital_signature_keys for the same key_label',
+  `metadata_schema_version` smallint UNSIGNED NOT NULL DEFAULT 1 COMMENT 'Enables backward-compatible workflow branching when new metadata options are introduced',
+  `key_owner` enum('self','counterparty') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'self' COMMENT 'counterparty = a partner public key (encrypt-to); never a private key',
+  `counterparty_id` varchar(100) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Partner identifier when key_owner = counterparty',
+  `public_key_fingerprint` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Hex SHA-256 of the public key; checked on every fetch from the secrets store',
+  `key_storage_location_options` enum('database_table','database_server','application_server','self_hosted_key_vault','third_party_hosted_managed_key_vault','third_party_hosted_key_vault_with_self_managed_keys') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `encryption_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL COMMENT 'Stream ciphers for the encryption step: AES-256-CTR (default), XCHACHA20',
+  `algorithm_type` enum('symmetric','asymmetric','kem_envelope') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `kem_mode` enum('none','pure_pqc','hybrid_pqc') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'none' COMMENT 'none = direct cipher; pure_pqc = ML-KEM-768/1024; hybrid_pqc = X25519MLKEM768',
+  `kem_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL COMMENT 'e.g., ML-KEM-768, ML-KEM-1024, X25519MLKEM768, X448MLKEM1024, HQC-KEM',
+  `output_encoding` enum('BASE64','HEX') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'BASE64',
+  `symmetric_encryption_decryption_key` text CHARACTER SET ascii COLLATE ascii_bin,
+  `symmetric_encr_decr_key_rel_kms_provided_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
+  `iv_usage_definition_scope` enum('per_message') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT 'per_message' COMMENT 'v8.2: per_message only; IVs are stored with each ciphertext, never on the key row',
+  `certificate` text CHARACTER SET ascii COLLATE ascii_bin,
+  `certificate_rel_kms_provided_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
+  `public_key` text CHARACTER SET ascii COLLATE ascii_bin,
+  `public_key_kms_provided_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
+  `private_key` text CHARACTER SET ascii COLLATE ascii_bin,
+  `private_key_kms_provided_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
+  `key_strength` mediumint UNSIGNED NOT NULL,
+  `algorithm_metadata_json` json DEFAULT NULL,
+  `valid_from_date_time` datetime(6) NOT NULL,
+  `valid_to_date_time` datetime(6) DEFAULT NULL,
+  `created_datetime` datetime(6) NOT NULL,
+  `created_datetime_epoch` bigint NOT NULL,
+  `created_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `last_updated_datetime` datetime(6) DEFAULT NULL,
+  `last_updated_datetime_epoch` bigint DEFAULT NULL,
+  `last_updated_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `is_active_status` enum('active','verify_decrypt_only','compromised_revoked','disabled','destroyed') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT 'active' COMMENT 'destroyed is reachable only from disabled, and only when allow_key_destruction is enabled',
+  PRIMARY KEY (`mek_id`),
+  UNIQUE KEY `uk_mek_org_label_version` (`org_id`, `key_label`, `key_version`),
+  KEY `idx_mek_status` (`is_active_status`),
+  KEY `idx_mek_counterparty` (`key_owner`, `counterparty_id`),
+  KEY `idx_mek_valid_from` (`valid_from_date_time`),
+  KEY `idx_mek_valid_to` (`valid_to_date_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+-- 2. Digital Signature (*_ds) & Dedicated Blind-Index (*_bi) Metadata
+CREATE TABLE `message_digital_signature_keys` (
+  `mdsk_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `org_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL for shared app-scope keys; populated (e.g., UUIDv7/UUIDv8) for tenant-dedicated keys',
+  `key_label` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `key_version` int NOT NULL,
+  `metadata_schema_version` smallint UNSIGNED NOT NULL DEFAULT 1,
+  `key_owner` enum('self','counterparty') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'self' COMMENT 'counterparty = a partner verification key; never a private key; blind-index columns unused',
+  `counterparty_id` varchar(100) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Partner identifier when key_owner = counterparty',
+  `public_key_fingerprint` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Hex SHA-256 of the public key; checked on every fetch from the secrets store',
+  `key_storage_location_options` enum('database_table','database_server','application_server','self_hosted_key_vault','third_party_hosted_managed_key_vault','third_party_hosted_key_vault_with_self_managed_keys') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `ds_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL COMMENT 'e.g., ED25519, RSA-4096, ML-DSA-65, ML-DSA-87, SLH-DSA-SHA2-128s, HYBRID-ED25519-MLDSA65, HMAC-SHA256/384/512',
+  `algorithm_type` enum('symmetric','asymmetric') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `pqc_mode` enum('none','pure_pqc','hybrid_pqc') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'none',
+  `classical_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `pqc_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `ds_output_encoding` enum('BASE64','HEX') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'BASE64',
+  `ds_hmac_secret_key` text CHARACTER SET ascii COLLATE ascii_bin,
+  `ds_hmac_secret_key_kms_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
+  `private_key` text CHARACTER SET ascii COLLATE ascii_bin,
+  `private_key_rel_kms_provided_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
+  `public_key` text CHARACTER SET ascii COLLATE ascii_bin,
+  `public_key_kms_provided_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
+  `key_strength` mediumint UNSIGNED NOT NULL,
+  `blind_index_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT 'HMAC-SHA512',
+  `bi_output_encoding` enum('BASE64','HEX') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'BASE64',
+  `bi_hmac_secret_key` text CHARACTER SET ascii COLLATE ascii_bin,
+  `bi_hmac_secret_key_kms_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
+  `bi_key_strength` mediumint UNSIGNED NOT NULL DEFAULT 512,
+  `algorithm_metadata_json` json DEFAULT NULL,
+  `valid_from_date_time` datetime(6) NOT NULL,
+  `valid_to_date_time` datetime(6) DEFAULT NULL,
+  `created_datetime` datetime(6) NOT NULL,
+  `created_datetime_epoch` bigint NOT NULL,
+  `created_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `last_updated_datetime` datetime(6) DEFAULT NULL,
+  `last_updated_datetime_epoch` bigint DEFAULT NULL,
+  `last_updated_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `is_active_status` enum('active','verify_decrypt_only','compromised_revoked','disabled','destroyed') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT 'active' COMMENT 'destroyed is reachable only from disabled, and only when allow_key_destruction is enabled',
+  PRIMARY KEY (`mdsk_id`),
+  UNIQUE KEY `uk_mdsk_org_label_version` (`org_id`, `key_label`, `key_version`),
+  KEY `idx_mdsk_status` (`is_active_status`),
+  KEY `idx_mdsk_counterparty` (`key_owner`, `counterparty_id`),
+  KEY `idx_mdsk_valid_from` (`valid_from_date_time`),
+  KEY `idx_mdsk_valid_to` (`valid_to_date_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+---
+
+## Appendix B: Canonical Encoding Test Vectors
+
+These vectors check that a language binding builds `SigInput` / `BIInput` exactly as Section 5.0 defines. Every binding must reproduce the hex values below byte for byte. The keys and ciphertext are test values only and must never be used in production. `HMAC-SHA512` is used so that results are deterministic; ML-DSA signatures are randomized and are checked by verification rather than by comparing bytes.
+
+### B.1 Common Inputs
+
+| Input | Value |
+| :--- | :--- |
+| `org_id` | `0190f1a2-7b3c-7d4e-8f50-123456789abc` |
+| `key_label` | `customer-pii` |
+| `key_version` | `3` |
+| `table` / `column` | `customers` / `email` |
+| `record_pk` | `0190f1a2-7c00-7a11-9b22-0123456789ab` |
+| `row_version` | absent (zero-length) |
+| `kem_ciphertext` | absent (zero-length) |
+| `IV` (16 bytes) | `000102030405060708090a0b0c0d0e0f` |
+| `ciphertext` (17 bytes, opaque test bytes) | `3f9a6c21d40b8e57a1c2f30e9d4b7a65e2` |
+| `*_ds` HMAC key (64 bytes) | bytes `0x20` through `0x5f` |
+| `*_bi` HMAC key (64 bytes) | bytes `0x60` through `0x9f` |
+| Blind-index raw input | `"  Alice@Example.COM "` → normalized (NFC, trim, lowercase) to `alice@example.com` |
+
+### B.2 `DB_FIELD:v1` Signature Input (190 bytes)
+
+```text
+0000000b44425f4649454c443a7631
+0000002430313930663161322d376233632d376434652d386635302d313233343536373839616263
+0000000c637573746f6d65722d706969
+0000000400000003
+00000009637573746f6d657273
+00000005656d61696c
+0000002430313930663161322d376330302d376131312d396232322d303132333435363738396162
+00000000
+00000000
+00000010000102030405060708090a0b0c0d0e0f
+000000113f9a6c21d40b8e57a1c2f30e9d4b7a65e2
+```
+
+One field per line: domain tag, `org_id`, `key_label`, `key_version`, `table`, `column`, `record_pk`, `row_version` (absent), `kem_ciphertext` (absent), `IV`, `ciphertext`. The input is these lines joined with no separators.
+
+`HMAC-SHA512(ds_key, SigInput)` (hex):
+```text
+5ad3857e548eb13aad6dda37c9f53477be3278f9475f98cb87b0691af13190722addf24f8f633b6fbc97488a2e6b01b09c3e328ef1068b6e46ac75d7bbe69b84
+```
+
+### B.3 `BLIND_INDEX:v1` Input (125 bytes)
+
+```text
+0000000e424c494e445f494e4445583a7631
+0000002430313930663161322d376233632d376434652d386635302d313233343536373839616263
+0000000c637573746f6d65722d706969
+0000000400000003
+00000009637573746f6d657273
+00000005656d61696c
+00000011616c696365406578616d706c652e636f6d
+```
+
+`HMAC-SHA512(bi_key, BIInput)`:
+* `HEX` (128 chars): `9819c84dfd95a744bf006c6dc8d5c1db6cad998d56ff69219392493f838512640ac07629541af8064d3f76d45085f04dfaa65b451805cc5252612edd29d5e899`
+* `BASE64` (88 chars): `mBnITf2Vp0S/AGxtyNXB22ytmY1W/2khk5JJP4OFEmQKwHYpVBr4Bk0/dtRQhfBN+qZbRRgFzFJSYS7dKdXomQ==`
+
+Both encodings represent the same raw bytes (Section 5.0, rule 1).
+
+*Vectors for `FILE:v1`, `FILE_CHUNK:v1`, and `WIRE:v1` will follow in a later revision.*
