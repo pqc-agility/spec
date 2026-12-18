@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcagility.dev/schemas/wire-envelope-v1.schema.json",
+  "title": "WIRE:v1 WireCryptoEnvelope",
+  "description": "JSON representation of a WIRE:v1 envelope (Blueprint v8.2, Section 9.5). The JSON text is not signed; receivers rebuild the canonical signed input from the decoded fields.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v", "channel", "sender_org_id", "receiver_org_id",
+    "signer_key_label", "signer_key_version", "recipient_key_label", "recipient_key_version",
+    "timestamp_epoch_ms", "iv", "ciphertext", "signature"
+  ],
+  "properties": {
+    "v": { "const": "WIRE:v1" },
+    "channel": { "enum": ["b2b", "ws", "wt", "webhook"] },
+    "sender_org_id": { "$ref": "#/$defs/uuid" },
+    "receiver_org_id": { "$ref": "#/$defs/uuid" },
+    "signer_key_label": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "signer_key_version": { "$ref": "#/$defs/uint32" },
+    "recipient_key_label": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "recipient_key_version": { "$ref": "#/$defs/uint32" },
+    "message_id": { "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }] },
+    "endpoint": { "oneOf": [{ "type": "string", "pattern": "^[A-Z]+ /\\S*$" }, { "type": "null" }] },
+    "session_id": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 255 }, { "type": "null" }] },
+    "stream_id": { "oneOf": [{ "$ref": "#/$defs/uint64" }, { "type": "null" }] },
+    "sequence": { "oneOf": [{ "$ref": "#/$defs/uint64" }, { "type": "null" }] },
+    "timestamp_epoch_ms": { "$ref": "#/$defs/uint64" },
+    "kem_ciphertext": { "oneOf": [{ "$ref": "#/$defs/base64" }, { "type": "null" }] },
+    "iv": { "$ref": "#/$defs/base64" },
+    "ciphertext": { "$ref": "#/$defs/base64" },
+    "signature": { "$ref": "#/$defs/base64" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "channel": { "enum": ["b2b", "webhook"] } } },
+      "then": { "required": ["message_id", "endpoint"], "properties": { "message_id": { "$ref": "#/$defs/uuid" }, "endpoint": { "type": "string" } } }
+    },
+    {
+      "if": { "properties": { "channel": { "enum": ["ws", "wt"] } } },
+      "then": { "required": ["session_id", "sequence"], "properties": { "session_id": { "type": "string" }, "sequence": { "$ref": "#/$defs/uint64" } } }
+    },
+    {
+      "if": { "properties": { "channel": { "const": "wt" } } },
+      "then": { "required": ["stream_id"], "properties": { "stream_id": { "$ref": "#/$defs/uint64" } } }
+    }
+  ],
+  "$defs": {
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "uint32": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "uint64": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,19})$", "description": "Decimal string; JSON numbers lose precision above 2^53" },
+    "base64": { "type": "string", "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$" }
+  }
+}

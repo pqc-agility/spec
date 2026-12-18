@@ -1,0 +1,374 @@
+# Interface Contracts (v1)
+
+**Companion to:** [Blueprint v8.2](../docs/pqc_cryptographic_agility_architecture_blueprint_v8_2.md). Notation and type mappings: [README](README.md).
+
+The library is organized as **ports and adapters**. Application code calls the **runtime** and **provisioning** services (Sections 1–3). Those services depend only on **ports** (Section 4), which adapters implement for a concrete secrets store, database, or cryptographic provider. The reference MySQL adapter schema is in [`schema/mysql/`](../schema/mysql/).
+
+```text
+ Application code
+   │  runtime operations                provisioning operations
+   ▼                                    ▼
+ ICryptoAgilityEngine  ICryptoAgilityProvisioning  IErasureService  IPolicyEvaluator
+   │
+   ▼  ports
+ IKeyMetadataRepository · ISecretKeyStore · ICryptoProvider (provider chain) · IAlgorithmRegistry
+ IPolicyRepository · IFieldPolicyRepository · IWireChannelPolicyRepository · IReplayGuardStore
+ IStorageBindingAdapter · IDataSubjectKeyRepository · IAuditLog · IRotationJobRepository · IClock
+```
+
+---
+
+## 1. Runtime Operations
+
+The runtime service uses the read-only database credential (Blueprint Section 8.2). Every `protect*` operation encrypts, then signs or MACs; every `open*`/`verify*` operation verifies before decrypting.
+
+### 1.1 Common Records
+
+```text
+record KeyBinding {
+  orgId?: Uuid                 // null = application-scope key
+  keyLabel: String
+  keyVersion: UInt32
+}
+
+record FieldContext {
+  serviceName: String
+  tableName: String
+  columnName: String
+  recordPk: RecordPk           // binds the value to its row (Section 9.3)
+  rowVersion?: UInt32
+  dataSubjectId?: Uuid         // required when the field policy has key_scope = data_subject (Mode C)
+}
+
+record RecordPk {              // canonical forms, Section 9.1
+  parts: List<String>          // UUID lowercase; integer as decimal string; composite = one part per key column, declared order
+}
+
+record ProtectedValue {
+  binding: KeyBinding
+  storedCiphertext: Bytes      // [kem_ciphertext ||] IV || ciphertext — raw; adapters encode
+  signature: Bytes             // *_ds
+  blindIndex?: Bytes           // *_bi, searchable fields only
+  rowVersion?: UInt32
+}
+```
+
+### 1.2 `ICryptoAgilityEngine`
+
+```text
+interface ICryptoAgilityEngine {
+  // Database fields (Section 9.3). Key, algorithms, and key scope come from the field policy
+  // and the metadata store; callers never pass algorithms.
+  protectField(ctx: FieldContext, plaintext: Bytes, orgId?: Uuid) -> ProtectedValue
+  openField(ctx: FieldContext, value: ProtectedValue) -> Bytes
+
+  // Blind indexes for equality search (Sections 8.4, 9.3). Returns one value per key version
+  // in state active or verify_decrypt_only, for queries such as  _bi IN (...).
+  blindIndexesForQuery(serviceName: String, tableName: String, columnName: String,
+                       plaintext: Bytes, orgId?: Uuid) -> List<Bytes>
+
+  // Files (Section 9.4). Constant memory; returns the file_ds and identifiers.
+  protectFile(input: Stream, output: Stream, keyLabel: String, orgId?: Uuid) -> FileProtectionResult
+  openFile(input: Stream, output: Stream, mode: FileVerificationMode) -> FileOpenResult
+  openFileRange(objectReader: RangeReader, plaintextOffset: UInt64, length: UInt64, output: Stream) -> FileOpenResult
+
+  // Log fields (Section 9.7)
+  protectLogField(logStream: String, fieldName: String, logEventId: Uuid, plaintext: Bytes,
+                  keyLabel: String, orgId?: Uuid) -> ProtectedValue
+  openLogField(logStream: String, fieldName: String, logEventId: Uuid, value: ProtectedValue) -> Bytes
+
+  // Wire envelopes (Section 9.5)
+  sealWire(request: WireSealRequest) -> WireEnvelope
+  openWire(envelope: WireEnvelope, transport: WireTransportContext) -> WireOpenResult
+}
+
+enum FileVerificationMode { whole_file | progressive }
+
+record FileProtectionResult { fileId: Uuid, binding: KeyBinding, fileSignature: Bytes, chunkCount: UInt64, plaintextLength: UInt64 }
+record FileOpenResult { fileId: Uuid, binding: KeyBinding, plaintextLength: UInt64 }
+
+interface RangeReader {                       // object-storage ranged reads
+  size() -> UInt64
+  read(offset: UInt64, length: UInt64) -> Bytes
+}
+
+record WireSealRequest {
+  channel: WireChannel
+  receiverOrgId: Uuid
+  counterpartyId?: Uuid        // selects the counterparty encryption key (Mode B)
+  endpoint?: String            // "METHOD /path?query" for b2b and webhook
+  messageId?: Uuid             // idempotency key / webhook id
+  sessionId?: String
+  streamId?: UInt64
+  sequence?: UInt64
+  payload: Bytes
+}
+enum WireChannel { b2b | ws | wt | webhook }
+
+record WireEnvelope { json: String }          // WIRE:v1 JSON, schemas/wire-envelope-v1.schema.json
+
+record WireTransportContext {
+  channel: WireChannel
+  endpoint?: String            // as received, for b2b and webhook
+  receivedAt: Instant
+}
+record WireOpenResult { senderOrgId: Uuid, messageId?: Uuid, sequence?: UInt64, payload: Bytes }
+```
+
+**Required behaviour**
+* `openField`, `openLogField`, `openFile*`, and `openWire` verify before any decryption and never return partial plaintext on failure.
+* `openWire` follows the receiver verification order of Section 9.5 and records `messageId` / `sequence` only after successful verification.
+* All failures surface as the uniform `CryptoError` (Section 6).
+
+---
+
+## 2. Provisioning Operations
+
+Provisioning uses a **separate database credential** with write access (Blueprint Section 8.2; roles in `schema/mysql/08_roles_and_grants.sql`). Callers enforce their own role checks before invoking these operations; every operation appends to the audit log.
+
+```text
+interface ICryptoAgilityProvisioning {
+  // Adds key_version = N+1 to BOTH key tables in one transaction (lock-step), and moves N to
+  // verify_decrypt_only. Algorithms must be registry entries enabled by the applicable profile.
+  addKeyVersion(request: KeyVersionRequest, actor: ActorContext) -> KeyBinding
+
+  changeKeyStatus(binding: KeyBinding, newStatus: KeyStatus, reason: String, actor: ActorContext)
+  // Allowed transitions: active -> verify_decrypt_only -> disabled;
+  // any -> compromised_revoked; disabled -> destroyed (only if allow_key_destruction).
+
+  importCounterpartyKeys(request: CounterpartyKeyImport, actor: ActorContext) -> List<KeyBinding>
+  registerCounterparty(request: CounterpartyRequest, actor: ActorContext) -> Uuid
+
+  upsertFieldPolicy(policy: FieldPolicy, actor: ActorContext)
+  upsertWireChannelPolicy(policy: WireChannelPolicy, actor: ActorContext)
+
+  // Rotation (Section 11): manual trigger, controlled cutover
+  planRotation(request: RotationRequest, actor: ActorContext) -> Uuid           // rotation_job_id
+  approveRotation(rotationJobId: Uuid, actor: ActorContext)
+  runRotation(rotationJobId: Uuid, actor: ActorContext)                          // replica -> target, then validation
+  cutOver(rotationJobId: Uuid, actor: ActorContext)                             // after validation passes
+}
+
+enum KeyStatus { active | verify_decrypt_only | compromised_revoked | disabled | destroyed }
+
+record ActorContext { actorId: Uuid, requestRef?: String, correlationId: Uuid }
+
+record KeyVersionRequest {
+  orgId?: Uuid
+  keyLabel: String
+  encryptionAlgorithm: String            // registry algorithm_id
+  kemAlgorithm?: String                  // Mode B
+  dsAlgorithm: String
+  blindIndexAlgorithm?: String
+  outputEncoding: Encoding               // BASE64 | HEX, likewise dsOutputEncoding, biOutputEncoding
+  secretStoreProvider: String            // ISecretKeyStore adapter id
+  validFrom: Instant
+}
+enum Encoding { BASE64 | HEX }
+```
+
+### 2.1 `IErasureService` (Blueprint Section 9.8)
+
+```text
+interface IErasureService {
+  setLegalHold(orgId?: Uuid, dataSubjectId: Uuid, reason: String, actor: ActorContext)
+  releaseLegalHold(orgId?: Uuid, dataSubjectId: Uuid, actor: ActorContext)
+  // Deletes the wrapped subject keys, evicts caches, clears the subject's blind indexes via
+  // IStorageBindingAdapter, and appends an erasure event. Deferred while a legal hold applies.
+  eraseDataSubject(orgId?: Uuid, dataSubjectId: Uuid, requestRef: String, actor: ActorContext) -> ErasureOutcome
+  // Re-applies erasure events recorded after a backup was taken; run after any restore.
+  replayErasureEvents(since: Instant, actor: ActorContext) -> UInt64
+}
+enum ErasureOutcome { executed | deferred_legal_hold }
+```
+
+---
+
+## 3. Policy Operations (Blueprint Section 7)
+
+```text
+interface IPolicyEvaluator {
+  // Compares every active key version with its profile's effective policy and milestones,
+  // and records findings as transition actions. Never changes keys.
+  evaluate(asOf: Instant) -> List<TransitionAction>
+  effectivePolicy(subject: PolicySubject, asOf: Instant) -> EffectivePolicy
+}
+
+record PolicySubject { orgId?: Uuid, counterpartyId?: Uuid }
+record EffectivePolicy {
+  profileIds: List<Uuid>
+  enabledAlgorithms: List<String>
+  requireValidatedModule: Boolean
+  earliestMilestones: List<MilestoneDue>        // strictest-wins combination, Section 7.4
+}
+
+interface IPolicyAdministration {
+  importDataPack(pack: Bytes, expectedSha256: String, actor: ActorContext) -> Uuid
+  setAlgorithmEnabled(profileId: Uuid, algorithmId: String, enabled: Boolean, reason: String, actor: ActorContext)
+  assignProfile(profileId: Uuid, subject: PolicySubject, effectiveFrom: Instant, actor: ActorContext)
+  updateTransitionAction(actionId: Uuid, state: ActionState, reason: String, actor: ActorContext)
+}
+enum ActionState { proposed | approved | in_progress | done | dismissed }
+
+interface ICbomExporter {
+  // CycloneDX 1.6+ CBOM from the metadata store, the registry, and provider inventory.
+  exportCycloneDx(asOf: Instant) -> String
+}
+```
+
+---
+
+## 4. Ports (Adapters)
+
+### 4.1 Keys and Secrets
+
+```text
+interface IKeyMetadataRepository {                 // MySQL: message_encryption_keys, message_digital_signature_keys
+  findEncryptionKey(binding: KeyBinding) -> EncryptionKeyMetadata?
+  findSignatureKey(binding: KeyBinding) -> SignatureKeyMetadata?
+  findCounterpartyKeys(counterpartyId: Uuid, keyLabel: String, keyVersion: UInt32) -> CounterpartyKeys?
+  currentVersion(keyLabel: String, orgId?: Uuid) -> UInt32                 // status active
+  usableVersions(keyLabel: String, orgId?: Uuid) -> List<UInt32>           // active + verify_decrypt_only
+  // provisioning-only (separate credential):
+  insertKeyVersionPair(enc: EncryptionKeyMetadata, sig: SignatureKeyMetadata)   // one transaction
+  updateStatus(binding: KeyBinding, status: KeyStatus)
+}
+
+interface ISecretKeyStore {                        // adapters: aws_secrets_manager, hashicorp_vault, ..., dev_database_table
+  providerId() -> String
+  // Returns an opaque handle; key bytes stay inside the provider/core where possible.
+  loadKey(ref: String, expectedFingerprint?: String) -> KeyHandle
+  storeKey(material: KeyMaterialSpec) -> String    // provisioning only; returns ref
+}
+interface KeyHandle { algorithmId() -> String; fingerprint() -> String?; destroy() }
+
+interface IDataSubjectKeyRepository {              // MySQL: security_subject_keys.data_subject_keys
+  find(orgId?: Uuid, dataSubjectId: Uuid, keyLabel: String) -> WrappedSubjectKey?
+  insert(key: WrappedSubjectKey)
+  rewrap(orgId?: Uuid, dataSubjectId: Uuid, keyLabel: String, newWrappingVersion: UInt32, wrappedKey: Bytes)
+  delete(orgId?: Uuid, dataSubjectId: Uuid, keyLabel?: String) -> UInt64
+}
+```
+
+### 4.2 Cryptographic Providers (Provider Chain)
+
+```text
+interface ICryptoProvider {                        // one per backend: native runtime, Rust core, validated module
+  descriptor() -> ProviderDescriptor
+  supports(algorithmId: String) -> Boolean
+  encrypt(alg: String, key: KeyHandle, iv: Bytes, plaintext: Bytes) -> Bytes
+  decrypt(alg: String, key: KeyHandle, iv: Bytes, ciphertext: Bytes) -> Bytes
+  encapsulate(alg: String, publicKey: KeyHandle) -> (sharedSecret: KeyHandle, kemCiphertext: Bytes)
+  decapsulate(alg: String, privateKey: KeyHandle, kemCiphertext: Bytes) -> KeyHandle
+  sign(alg: String, key: KeyHandle, message: Bytes) -> Bytes                // ML-DSA ctx empty; composites per RFC 10073
+  verify(alg: String, key: KeyHandle, message: Bytes, signature: Bytes) -> Boolean
+  mac(alg: String, key: KeyHandle, message: Bytes) -> Bytes
+  hkdf(alg: String, ikm: KeyHandle, salt: Bytes, info: Bytes, length: UInt32) -> KeyHandle
+  wrapKey(alg: String, kek: KeyHandle, key: KeyHandle) -> Bytes             // AES-256-KW
+  unwrapKey(alg: String, kek: KeyHandle, wrapped: Bytes) -> KeyHandle
+  hash(alg: String) -> IncrementalHash
+  randomBytes(length: UInt32) -> Bytes
+}
+
+record ProviderDescriptor {
+  backend: Backend                 // native | core
+  providerName: String             // e.g., "OpenSSL FIPS Provider", "aws-lc-rs", "JDK"
+  providerVersion: String
+  validatedModule: Boolean
+  cmvpCertificate?: String
+}
+enum Backend { native | core }
+
+interface IProviderChain {
+  // Built at startup from configuration (crypto_backend = native | core | auto) and the
+  // capability check. Fails startup if an enabled algorithm has no eligible provider, or if
+  // require_validated_module is set and a provider is not validated (Sections 6.1, 6.2, 6.4).
+  providerFor(algorithmId: String) -> ICryptoProvider
+  inventory() -> List<ProviderDescriptor>        // persisted to crypto_provider_inventory
+}
+
+interface IAlgorithmRegistry {                     // MySQL: crypto_algorithm_registry
+  get(algorithmId: String) -> AlgorithmEntry?
+  all() -> List<AlgorithmEntry>
+}
+```
+
+### 4.3 Storage, Policy, Replay, Audit
+
+```text
+interface IStorageBindingAdapter {                 // inline columns or crypto_envelopes sidecar (Section 10)
+  write(ctx: FieldContext, value: ProtectedValue)  // same transaction as the business row when co-located
+  read(ctx: FieldContext) -> ProtectedValue?
+  findByBlindIndex(serviceName: String, tableName: String, columnName: String, blindIndexes: List<Bytes>) -> List<RecordPk>
+  clearBlindIndexesForSubject(dataSubjectId: Uuid) -> UInt64
+}
+
+interface IFieldPolicyRepository { find(serviceName: String, tableName: String, columnName: String) -> FieldPolicy? }
+interface IWireChannelPolicyRepository { find(orgId?: Uuid, counterpartyId?: Uuid, channel: WireChannel) -> WireChannelPolicy? }
+
+interface IPolicyRepository {                      // MySQL: policy_* tables and v_current_* views
+  currentRules(publicationIds: List<Uuid>, asOf: Instant) -> List<AlgorithmRule>
+  currentMilestones(publicationIds: List<Uuid>, asOf: Instant) -> List<Milestone>
+  profilesFor(subject: PolicySubject, asOf: Instant) -> List<PolicyProfile>
+  appendRule(rule: AlgorithmRule)                  // never updates; supersedes via supersedesRuleId
+  appendMilestone(milestone: Milestone)
+  insertTransitionAction(action: TransitionAction)
+}
+
+interface IReplayGuardStore {                      // MySQL: wire_replay_guard / wire_sequence_state, or a cache
+  seen(senderOrgId: Uuid, channel: WireChannel, messageId: Uuid) -> Boolean
+  record(senderOrgId: Uuid, channel: WireChannel, messageId: Uuid, expiresAt: Instant)
+  lastSequence(senderOrgId: Uuid, channel: WireChannel, sessionId: String, streamId: UInt64) -> UInt64?
+  advanceSequence(senderOrgId: Uuid, channel: WireChannel, sessionId: String, streamId: UInt64, sequence: UInt64) -> Boolean  // false if not greater
+}
+
+interface IAuditLog {                              // MySQL: key_lifecycle_audit_log (append-only, hash-chained)
+  append(event: AuditEvent) -> AuditReceipt        // computes prev_row_hash / row_hash
+  verifyChain(fromSeq?: UInt64) -> ChainVerification
+}
+
+interface IRotationJobRepository {
+  insert(job: RotationJob); updateState(rotationJobId: Uuid, state: RotationState)
+  recordValidation(result: ValidationResult)
+}
+
+interface IClock { now() -> Instant }              // injectable for tests and replay windows
+```
+
+### 4.4 Audit Hash Chain
+`row_hash = SHA-256(prev_row_hash || AUDIT_EVENT:v1 input)`, where `prev_row_hash` is the previous row's 32-byte hash (32 zero bytes for the first row) and the input is the canonical encoding (Blueprint Section 9.1) of: `AUDIT_EVENT:v1`, `audit_event_id`, `event_type`, `org_id`, `key_label`, `key_version` (`uint32`, zero-length if absent), `target_table`, `target_id`, `old_value`, `new_value`, `request_ref`, `details_json` (UTF-8 exactly as stored), `actor_sm_memb_id`, `event_datetime_epoch` (`uint64`). Hashes are stored as lowercase hex. The chain detects modification of past events; anchoring the latest `row_hash` outside the database (signed checkpoints or a tamper-evident store) is recommended.
+
+---
+
+## 5. Configuration
+
+| Setting | Values | Default | Reference |
+| :--- | :--- | :--- | :--- |
+| `crypto_backend` | `native`, `core`, `auto` | `auto` | Section 6.4 |
+| `provider_order` | ordered provider names | platform default | Section 6.4 |
+| `profile` | `production`, `development` | `production` | Section 8.2 (refuses `dev_database_table` in production) |
+| `allow_key_destruction` | `true`, `false` | `false` | Section 8.2 |
+| `key_cache_ttl_seconds` | integer | 300 | Section 8.2 |
+| `replay_window_seconds` | integer | 300 (per wire policy) | Section 9.5 |
+
+---
+
+## 6. Error Model
+
+```text
+record CryptoError {
+  publicCode: "CRYPTO_OPERATION_FAILED"     // the only code callers see
+  correlationId: Uuid                       // also written to logs
+}
+
+enum InternalReason {                       // logged, never returned to callers
+  signature_invalid | mac_invalid | decryption_failed | unknown_key_version | key_status_not_usable
+  | algorithm_not_enabled | algorithm_mismatch | policy_rejected | replay_detected | stale_timestamp
+  | sequence_not_increasing | envelope_malformed | provider_unavailable | secret_store_unavailable
+  | fingerprint_mismatch | legal_hold_active
+}
+```
+
+* Every failure returns the same `CryptoError` to the caller; the specific `InternalReason`, key binding, channel, and record reference are logged under `correlationId` (Blueprint Section 9.6).
+* Logs never contain plaintext, key material, data keys, or full ciphertext and signature values.
+* Startup failures (capability check, validated-module requirement, `dev_database_table` in production) stop the process rather than degrading silently.

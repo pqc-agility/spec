@@ -10,6 +10,8 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 | :--- | :--- |
 | [Blueprint v8.2](docs/pqc_cryptographic_agility_architecture_blueprint_v8_2.md) | **Current.** See "What Changed in v8.2" at the top of the document. |
 | [Blueprint v8.1](docs/pqc_cryptographic_agility_architecture_blueprint_v8_1.md) | Kept unchanged as the version referenced by the published article. |
+| [Interface contracts](interfaces/contracts.md) | Language-neutral contracts for runtime, provisioning, erasure, policy, and adapter ports; [JSON Schema for the wire envelope](interfaces/schemas/wire-envelope-v1.schema.json). |
+| [Reference MySQL schema](schema/mysql/README.md) | MySQL 8.4 reference adapter with behavioural smoke tests, and the re-validation of the v8.1 key tables. |
 | [Runtime & provider compatibility matrix](docs/compatibility/runtime-and-provider-matrix.md) | Dated reference data: PQC support across Java, .NET, Node.js, Python, Go, Rust, PHP, Ruby, Swift, C/C++, and cryptographic libraries. |
 | [FIPS 140-3 validated modules](docs/compatibility/fips-modules.md) | Dated reference data: validated modules that include post-quantum algorithms. |
 | [Architecture diagram](docs/assets/Topology-Agnostic-Post-Quantum-Cryptographic_Agility-Architecture.jpeg) | Overview of topologies, the wrapper library, three-way key isolation, and storage adapters. |
@@ -35,7 +37,7 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 
 This is a working specification and a starting point. The blueprint is organized in three parts: architecture & rationale (including the threat model), the normative specification (including byte-level formats for database fields, files, logs, and wire messages, with conformance test vectors), and reference material.
 
-Planned next: language-neutral interface contracts and reference MySQL schema files for all tables, followed by the first policy data pack. Later: a storage sizing and performance guide.
+Planned next: the first policy data pack (authorities, publications, rules, milestones, default profiles), machine-readable conformance vectors, then the Rust core. Later: a storage sizing and performance guide.
 
 ## License
 

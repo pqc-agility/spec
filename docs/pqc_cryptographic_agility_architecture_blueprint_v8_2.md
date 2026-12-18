@@ -50,6 +50,9 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 41 | **Language scoping:** native and Rust core backends per language, selectable by configuration through a provider chain. | 6.4 |
 | 42 | **Wire envelope (`WIRE:v1`) normative:** field order and types for every channel, JSON envelope representation, transport mapping, and receiver verification order; WebTransport datagrams excluded from v1. | 9.5, Appendix B |
 | 43 | **File format byte layout normative:** object layout, `FILE_HEADER:v1` and `FILE_FOOTER:v1`; test vectors for files and log fields. | 9.1, 9.4, Appendix B |
+| 44 | **Key metadata tables re-validated for PQC agility:** algorithm columns become registry foreign keys; derived and RSA/ECC-era columns removed (`algorithm_type`, `kem_mode`, `pqc_mode`, `key_strength`, `iv_usage_definition_scope`); no secret material in production tables; secrets-store references renamed; database-level `CHECK` constraints for counterparty keys and Modes A/B. | 8.2, Appendix A |
+| 45 | **Reference MySQL schema and interface contracts published** as companion files (`schema/mysql/`, `interfaces/`), validated on MySQL 8.4 with behavioural tests; Appendix A now summarizes them. | 7.3, 8.2, Appendix A |
+| 46 | **Append-only history uses `supersedes_*_id` on the new row**, so existing rows are never updated; hash-chained key lifecycle audit log (`AUDIT_EVENT:v1`). | 7.3, 9.1 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -309,22 +312,24 @@ Each publication is classified by **category** and **legal force**:
 
 ### 7.3 Logical Data Model
 
-All tables below are append-only for policy facts: a change is recorded as a new row that supersedes the previous one (`superseded_by_id`), together with the date the change became known (`recorded_at`). Rows are never overwritten, so the full history of every rule and deadline is preserved.
+All tables below are append-only for policy facts: a change is recorded as a new row whose `supersedes_*_id` points at the row it replaces, together with the date the change became known (`recorded_at`). Existing rows are never updated or deleted—the reference schema enforces this with triggers—so the full history of every rule and deadline is preserved. The current view of each fact is the set of rows that no other row supersedes.
 
 | Entity | Key attributes |
 | :--- | :--- |
 | `crypto_algorithm_registry` | `algorithm_id` (e.g., `AES-256-CTR`, `ML-KEM-768`, `ML-DSA-65`, `X25519MLKEM768`, `HMAC-SHA512`, `HKDF-SHA-256`); `algorithm_type` (`cipher`, `kem`, `signature`, `mac`, `kdf`, `hash`); `pqc_mode` (`symmetric`, `classical`, `pure_pqc`, `hybrid`); hybrid components with their **fixed order** and combining KDF; fixed sizes (public key, ciphertext, signature, IV); NIST security category; required provider capability |
 | `policy_authorities` | name, jurisdiction, `authority_type` (`statutory_regulator`, `standards_body`, `national_cybersecurity_agency`, `government_executive`, `supranational_body`) |
 | `policy_publications` | authority, title, `publication_type`, `publication_category`, `legal_force`, applicability scope, lifecycle status (`draft`, `consultation`, `final`, `superseded`, `withdrawn`), version, publication date, effective date, URL, `supersedes_publication_id` |
-| `publication_algorithm_rules` | publication, algorithm, status (`approved`, `approved_hybrid_only`, `acceptable`, `legacy_use`, `deprecated`, `disallowed`), `effective_from`, scope, source reference (section or page), `recorded_at`, `superseded_by_id` |
-| `publication_milestones` | publication, milestone type (CBOM inventory, migration plan, key establishment migrated, signatures migrated, deprecation, disallowance), scope (e.g., all systems, high-value assets, critical information infrastructure, regulated financial entities), **`due_date` as a full date**, source reference, `recorded_at`, `superseded_by_id` |
+| `publication_algorithm_rules` | publication, algorithm, status (`approved`, `approved_hybrid_only`, `acceptable`, `legacy_use`, `deprecated`, `disallowed`), `effective_from`, scope, source reference (section or page), `recorded_at`, `supersedes_rule_id` |
+| `publication_milestones` | publication, milestone type (CBOM inventory, migration plan, key establishment migrated, signatures migrated, deprecation, disallowance), scope (e.g., all systems, high-value assets, critical information infrastructure, regulated financial entities), **`due_date` as a full date**, source reference, `recorded_at`, `supersedes_milestone_id` |
 | `publication_requirements` | non-algorithm requirements such as CBOM format, reporting cadence, inventory scope, and vendor disclosures |
-| `crypto_policy_profiles` | name (e.g., `NIST_FIPS`, `RBI`, `EU_BSI_HYBRID`), `planning_lead_time` (e.g., 18 months), data-pack version |
+| `crypto_policy_profiles` | name (e.g., `NIST_FIPS`, `RBI`, `EU_BSI_HYBRID`), `planning_lead_time` (e.g., 18 months), `require_validated_module`, data-pack version |
 | `crypto_policy_profile_publications` | which publications a profile follows |
+| `crypto_policy_profile_algorithm_settings` | which registry algorithms a profile enables (layer 3 of the algorithm model) |
+| `crypto_policy_data_packs` | imported data packs: name, version, publication date, content hash |
 | `crypto_policy_profile_assignments` | which profile applies to each tenant (`org_id`) or counterparty |
 | `crypto_transition_actions` | finding, affected `key_label` / `key_version`, required change, internal due date, severity, state (`proposed`, `approved`, `in_progress`, `done`, `dismissed`), audit fields |
 
-The `encryption_algorithm`, `kem_algorithm`, `ds_algorithm`, and `blind_index_algorithm` values in the key metadata tables (Section 8.2) are `algorithm_id` values from the registry. Reference MySQL DDL for these tables will be published as separate schema files accompanying this specification (forthcoming).
+The `encryption_algorithm`, `kem_algorithm`, `ds_algorithm`, and `blind_index_algorithm` values in the key metadata tables (Section 8.2) are `algorithm_id` values from the registry. The reference MySQL DDL for these tables is published in [`schema/mysql/`](../schema/mysql/) and the corresponding repository interfaces in [`interfaces/contracts.md`](../interfaces/contracts.md) (Appendix A).
 
 ### 7.4 Combining Publications into a Profile
 
@@ -386,14 +391,15 @@ Encryption/KEM keys and signature/blind-index keys are maintained in two separat
 * **Application-Layer Uniqueness Guardrail (`org_id IS NULL`):** Because SQL engines such as MySQL treat `NULL` values as distinct inside composite `UNIQUE` indexes (`(org_id, key_label, key_version)`), the key provisioning workflow explicitly validates in the application layer that no duplicate `(key_label, key_version)` already exists where `org_id IS NULL` prior to inserting a new shared application-scope key version.
 
 1. **Encryption & KEM Metadata Table (`encryption_key_metadata` / `message_encryption_keys`):**
-   * Stores `key_label`, `key_version`, `org_id`, `metadata_schema_version`, `key_storage_location_options` (`database_table`, `database_server`, `application_server`, `self_hosted_key_vault`, `third_party_hosted_managed_key_vault`, `third_party_hosted_key_vault_with_self_managed_keys`), `encryption_algorithm` (`AES-256-CTR`; `XCHACHA20` where enabled), `kem_mode` (`none`, `pure_pqc`, `hybrid_pqc`), `kem_algorithm` (`ML-KEM-768`, `ML-KEM-1024`, `X25519MLKEM768`, `HQC-KEM`), `output_encoding` (`BASE64` | `HEX`), `iv_usage_definition_scope` (`per_message` only), Vault/KMS references (`*_kms_provided_ref`), `algorithm_metadata_json`, audit fields, and lifecycle `is_active_status` (`active`, `verify_decrypt_only`, `compromised_revoked`, `disabled`, `destroyed`).
+   * Stores `key_label`, `key_version`, `org_id`, `metadata_schema_version`, `key_owner` / `counterparty_id`, `encryption_algorithm` (`AES-256-CTR`; `XCHACHA20` where enabled), `kem_algorithm` (`ML-KEM-768`, `ML-KEM-1024`, `X25519MLKEM768`; unset for Mode A), `output_encoding` (`BASE64` | `HEX`), the secrets-store adapter (`secret_store_provider`) and hosting model (`secret_store_hosting`: self-hosted, third-party managed, or third-party hosted with self-managed keys), references `secret_key_ref` (Mode A symmetric key or Mode B decapsulation key), `public_key_ref`, `certificate_ref`, `public_key_fingerprint`, `algorithm_metadata_json`, audit fields, and lifecycle `is_active_status` (`active`, `verify_decrypt_only`, `compromised_revoked`, `disabled`, `destroyed`).
+   * `kem_mode` and `pqc_mode` are **derived** from the registry entry of `kem_algorithm` and `ds_algorithm` (`none` when `kem_algorithm` is unset); they are not stored, so they can never contradict the algorithm. RSA/ECC-era bit-strength columns are not used: the registry records each algorithm's NIST security category and exact sizes.
    * **IVs and nonces belong to each ciphertext, never to a key.** A fresh random IV is generated per encryption and stored with that ciphertext (Section 8.3). The IV length is set by the algorithm: **16 bytes for `AES-256-CTR`** and a **24-byte nonce for `XCHACHA20`** (draft-irtf-cfrg-xchacha). Reusing an IV under the same key in a counter or stream mode exposes the XOR of the plaintexts, so no shared-IV scope is offered.
    * All algorithm columns hold `algorithm_id` values from the algorithm registry (Section 7.3); a value outside the registry is rejected.
 2. **Signature & Blind-Index Metadata Table (`signature_auth_key_metadata` / `message_digital_signature_keys`):**
-   * **Ciphertext Signature / MAC Config (`*_ds`):** `ds_algorithm` (`ED25519`, `RSA-4096`, `ML-DSA-65`, `ML-DSA-87`, `SLH-DSA`, composite `MLDSA65-Ed25519-SHA512` / `MLDSA87-ECDSA-P384-SHA512` / `MLDSA87-Ed448-SHAKE256` (RFC 10073), `HMAC-SHA256/384/512`), `pqc_mode`, `ds_output_encoding` (`BASE64` | `HEX`), and dedicated asymmetric/symmetric key references (`private_key_rel_kms_provided_ref`, `public_key_kms_provided_ref`, `ds_hmac_secret_key_kms_ref`).
-   * **Dedicated Blind-Index Config (`*_bi` — Separate Key Material):** `blind_index_algorithm` (`HMAC-SHA256`, `HMAC-SHA384`, `HMAC-SHA512`, `KMAC256`), `bi_output_encoding` (`BASE64` | `HEX`), and dedicated `bi_hmac_secret_key` / `bi_hmac_secret_key_kms_ref`.
+   * **Ciphertext Signature / MAC Config (`*_ds`):** `ds_algorithm` (`ML-DSA-65`, `ML-DSA-87`, `SLH-DSA-SHA2-128s/192s/256s`, composite `MLDSA65-Ed25519-SHA512` / `MLDSA87-ECDSA-P384-SHA512` / `MLDSA87-Ed448-SHAKE256` (RFC 10073), `HMAC-SHA256/384/512`; classical `Ed25519` and verify-only `RSA-4096` for data created before migration), `ds_output_encoding` (`BASE64` | `HEX`), and references `signing_key_ref` (private key or HMAC secret), `verification_key_ref`, `certificate_ref`, `public_key_fingerprint`.
+   * **Dedicated Blind-Index Config (`*_bi` — Separate Key Material):** `blind_index_algorithm` (`HMAC-SHA256`, `HMAC-SHA384`, `HMAC-SHA512`, `KMAC256`), `bi_output_encoding` (`BASE64` | `HEX`), and a dedicated `bi_key_ref`—all set together or all unset, and never on counterparty keys.
 
-* **Key Material Storage:** In production, key material lives in an external secrets store—**AWS Secrets Manager** or **HashiCorp Vault** for application keys, and **AWS KMS** or **HashiCorp Vault** for TDE keys—and the metadata tables hold only references (`*_kms_provided_ref`, `*_kms_ref`). Further providers plug in through the `ISecretKeyStore` adapter. The raw key columns (`symmetric_encryption_decryption_key`, `private_key`, `ds_hmac_secret_key`, `bi_hmac_secret_key`) and `key_storage_location_options = 'database_table'` are **dev/test only**; the library refuses to start in a production profile if either is in use.
+* **Key Material Storage:** In production, key material lives in an external secrets store—**AWS Secrets Manager** or **HashiCorp Vault** for application keys, and **AWS KMS** or **HashiCorp Vault** for TDE keys—and the metadata tables hold only references (`*_ref` columns) and public-key fingerprints. **Production tables contain no secret key material.** Further providers plug in through the `ISecretKeyStore` adapter. For development and test only, a `dev_database_table` adapter stores key material in a separate `security_keys_dev` database; the library refuses to start in a production profile if any key row uses it.
 * **Key Lifecycle & Retention:** By policy, keys are never deleted; retired keys move to `disabled` and are retained so that data under older versions remains recoverable. Organizations that require cryptographic erasure can enable an optional `destroyed` state through configuration (`allow_key_destruction`, default `false`). When enabled, destruction is permitted **only from `disabled`**, so an `active` or `verify_decrypt_only` key can never be removed by accident. *(Trade-off: while disabled keys are retained, backups made under those versions remain decryptable.)*
 * **`compromised_revoked` Semantics:** the key is no longer used for encryption or signing, effective immediately. Signatures made with a compromised signing key are no longer trusted, and the affected records are re-signed under a new version. An emergency rotation (Section 11) is started for the affected `key_label`.
 * **Key Cache Lifetime:** resolved keys and metadata are cached in memory with a configured maximum lifetime (TTL), so a lifecycle change—especially `compromised_revoked`—takes effect on every application node within a known, bounded time.
@@ -408,7 +414,7 @@ Encryption/KEM keys and signature/blind-index keys are maintained in two separat
   * Under the **database-per-service** pattern, each service reads its own metadata store; no separate key-metadata service is required.
   * **Optional hardening:** replace static database passwords with short-lived credentials (HashiCorp Vault database secrets engine, AWS RDS IAM authentication) and use mTLS or workload identity between services where available.
 
-*(See Appendix A for the complete, production-ready SQL DDL.)*
+*(See Appendix A and the reference schema in [`schema/mysql/`](../schema/mysql/).)*
 
 ### 8.3 Application Data Table Column Pattern & Sizing Reference
 
@@ -450,7 +456,7 @@ Every language binding must produce byte-identical signed and MAC'd inputs, or c
    * Non-UUID primary keys (brownfield tables, typically bound through the sidecar pattern, Section 10): integer keys as their **decimal string** (no leading zeros or sign for positive values); **composite keys** as one field per key column, in the table's declared key-column order.
    * Integers (`key_version`, `row_version`, sequence numbers): 4-byte big-endian unsigned (`uint32`). 64-bit values such as `timestamp_epoch_ms` use 8-byte big-endian.
    * Absent optional fields (e.g., `org_id IS NULL`, no `kem_ciphertext`, no `row_version`): a zero-length field (`00000000`). They are never omitted.
-4. **Domain tags:** The first field is always a versioned domain tag—`DB_FIELD:v1`, `BLIND_INDEX:v1`, `FILE:v1`, `FILE_HEADER:v1`, `FILE_FOOTER:v1`, `FILE_CHUNK:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`. A new layout gets a new version (`v2`); verifiers select the layout from the tag.
+4. **Domain tags:** The first field is always a versioned domain tag—`DB_FIELD:v1`, `BLIND_INDEX:v1`, `FILE:v1`, `FILE_HEADER:v1`, `FILE_FOOTER:v1`, `FILE_CHUNK:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`, `AUDIT_EVENT:v1`. A new layout gets a new version (`v2`); verifiers select the layout from the tag.
 
 Field order for each domain is defined in Sections 9.3–9.5 and 9.7. Test vectors are in **Appendix B**.
 
@@ -680,7 +686,7 @@ Both **greenfield** and **brownfield** applications select between two storage p
 * **Pattern B — Sidecar Envelope Binding (`SidecarEnvelopeBindingAdapter`):** Primary tables remain structurally unchanged (or store only compact ciphertext), while `<field>_ds`, `<field>_bi`, `key_label`, and `key_version` reside in a standardized `crypto_envelopes` table keyed by `(service, table, record_pk, column)`. Ideal for **legacy monoliths** with rigid schemas or **enterprises** standardizing on a uniform security envelope across all applications.
   * **Consistency (recommended):** when the sidecar table is in the same database as the business table, write the business row and its envelope rows **in one transaction**. When the sidecar is in a different database or service, use the **transactional outbox** pattern. Outbox events carry ciphertext, never plaintext. Schema and transaction design remain the integrator's choice.
   * **Fail closed:** a missing or mismatched envelope fails verification, so inconsistency surfaces as an error, never as incorrect data.
-  * **Brownfield primary keys:** tables with auto-increment integer or composite primary keys are typically bound through the sidecar. `crypto_envelopes.record_pk` is a `VARCHAR` holding the canonical string form defined in Section 9.1.
+  * **Brownfield primary keys:** tables with auto-increment integer or composite primary keys are typically bound through the sidecar. `crypto_envelopes.record_pk` is a `VARCHAR` holding the canonical string form defined in Section 9.1; a composite key is stored as a JSON array of its parts' canonical strings, in declared key-column order.
 
 ## 11. Replica-Based Key Rotation with Controlled Cutover
 
@@ -733,117 +739,23 @@ Rotation is **manually triggered** by an authorized administrator through the li
 
 ---
 
-## Appendix A: Reference SQL DDL for the Cryptographic Metadata Store
+## Appendix A: Reference Schema & Interface Contracts
 
-```sql
-CREATE DATABASE IF NOT EXISTS `security_keys`
-  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
+The reference database schema and the language-neutral interface contracts are maintained as companion files so that they can be executed and tested directly:
 
-USE `security_keys`;
+| Companion | Contents |
+| :--- | :--- |
+| [`schema/mysql/`](../schema/mysql/) | Reference MySQL 8.4 adapter: key metadata, algorithm registry, policy model, operations, erasure, development-only secret store, application templates, roles and grants, and behavioural smoke tests. Includes the column-by-column re-validation of the v8.1 key tables. |
+| [`interfaces/contracts.md`](../interfaces/contracts.md) | Runtime, provisioning, erasure, and policy services; ports for secrets stores, key metadata, cryptographic providers (provider chain), storage binding, replay protection, and the audit log; configuration; error model; audit hash chain (`AUDIT_EVENT:v1`). |
+| [`interfaces/schemas/wire-envelope-v1.schema.json`](../interfaces/schemas/wire-envelope-v1.schema.json) | JSON Schema for the `WIRE:v1` envelope (Section 9.5). |
 
--- Note: For shared application-scope keys where org_id IS NULL, the key-provisioning layer
--- enforces uniqueness on (key_label, key_version) explicitly in application logic, avoiding
--- vendor-specific sentinel UUID values in the database.
---
--- v8.2: Raw key-material columns (symmetric_encryption_decryption_key, private_key,
--- ds_hmac_secret_key, bi_hmac_secret_key) and key_storage_location_options = 'database_table'
--- are DEV/TEST ONLY. In production, key material lives in AWS Secrets Manager or HashiCorp
--- Vault and only the *_kms_provided_ref / *_kms_ref columns are populated; the library
--- refuses to start in a production profile otherwise.
---
--- Access: provisioning (INSERT/UPDATE) is restricted to platform administrator roles;
--- application runtime accounts are granted SELECT only.
+**Databases in the reference layout:**
+* `security_keys` — key metadata, algorithm registry, counterparties, policy model, operational configuration, audit log, erasure events.
+* `security_subject_keys` — Mode C per-data-subject keys, with its own short backup retention (Section 9.8).
+* Each service's own database — sidecar envelopes and wire replay state, written in the same transaction as business rows (Section 10).
+* `security_keys_dev` — development and test only.
 
--- 1. Encryption & Key Encapsulation Metadata
-CREATE TABLE `message_encryption_keys` (
-  `mek_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `org_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL for shared app-scope keys; populated (e.g., UUIDv7/UUIDv8) for tenant-dedicated keys',
-  `key_label` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
-  `key_version` int NOT NULL COMMENT 'Starts at 1; increments on key rotation; shared (lock-step) with message_digital_signature_keys for the same key_label',
-  `metadata_schema_version` smallint UNSIGNED NOT NULL DEFAULT 1 COMMENT 'Enables backward-compatible workflow branching when new metadata options are introduced',
-  `key_owner` enum('self','counterparty') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'self' COMMENT 'counterparty = a partner public key (encrypt-to); never a private key',
-  `counterparty_id` varchar(100) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Partner identifier when key_owner = counterparty',
-  `public_key_fingerprint` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Hex SHA-256 of the public key; checked on every fetch from the secrets store',
-  `key_storage_location_options` enum('database_table','database_server','application_server','self_hosted_key_vault','third_party_hosted_managed_key_vault','third_party_hosted_key_vault_with_self_managed_keys') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
-  `encryption_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL COMMENT 'Stream ciphers for the encryption step: AES-256-CTR (default), XCHACHA20',
-  `algorithm_type` enum('symmetric','asymmetric','kem_envelope') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
-  `kem_mode` enum('none','pure_pqc','hybrid_pqc') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'none' COMMENT 'none = direct cipher; pure_pqc = ML-KEM-768/1024; hybrid_pqc = X25519MLKEM768',
-  `kem_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL COMMENT 'e.g., ML-KEM-768, ML-KEM-1024, X25519MLKEM768, X448MLKEM1024, HQC-KEM',
-  `output_encoding` enum('BASE64','HEX') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'BASE64',
-  `symmetric_encryption_decryption_key` text CHARACTER SET ascii COLLATE ascii_bin,
-  `symmetric_encr_decr_key_rel_kms_provided_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
-  `iv_usage_definition_scope` enum('per_message') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT 'per_message' COMMENT 'v8.2: per_message only; IVs are stored with each ciphertext, never on the key row',
-  `certificate` text CHARACTER SET ascii COLLATE ascii_bin,
-  `certificate_rel_kms_provided_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
-  `public_key` text CHARACTER SET ascii COLLATE ascii_bin,
-  `public_key_kms_provided_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
-  `private_key` text CHARACTER SET ascii COLLATE ascii_bin,
-  `private_key_kms_provided_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
-  `key_strength` mediumint UNSIGNED NOT NULL,
-  `algorithm_metadata_json` json DEFAULT NULL,
-  `valid_from_date_time` datetime(6) NOT NULL,
-  `valid_to_date_time` datetime(6) DEFAULT NULL,
-  `created_datetime` datetime(6) NOT NULL,
-  `created_datetime_epoch` bigint NOT NULL,
-  `created_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `last_updated_datetime` datetime(6) DEFAULT NULL,
-  `last_updated_datetime_epoch` bigint DEFAULT NULL,
-  `last_updated_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
-  `is_active_status` enum('active','verify_decrypt_only','compromised_revoked','disabled','destroyed') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT 'active' COMMENT 'destroyed is reachable only from disabled, and only when allow_key_destruction is enabled',
-  PRIMARY KEY (`mek_id`),
-  UNIQUE KEY `uk_mek_org_label_version` (`org_id`, `key_label`, `key_version`),
-  KEY `idx_mek_status` (`is_active_status`),
-  KEY `idx_mek_counterparty` (`key_owner`, `counterparty_id`),
-  KEY `idx_mek_valid_from` (`valid_from_date_time`),
-  KEY `idx_mek_valid_to` (`valid_to_date_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
-
--- 2. Digital Signature (*_ds) & Dedicated Blind-Index (*_bi) Metadata
-CREATE TABLE `message_digital_signature_keys` (
-  `mdsk_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `org_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL for shared app-scope keys; populated (e.g., UUIDv7/UUIDv8) for tenant-dedicated keys',
-  `key_label` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
-  `key_version` int NOT NULL,
-  `metadata_schema_version` smallint UNSIGNED NOT NULL DEFAULT 1,
-  `key_owner` enum('self','counterparty') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'self' COMMENT 'counterparty = a partner verification key; never a private key; blind-index columns unused',
-  `counterparty_id` varchar(100) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Partner identifier when key_owner = counterparty',
-  `public_key_fingerprint` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Hex SHA-256 of the public key; checked on every fetch from the secrets store',
-  `key_storage_location_options` enum('database_table','database_server','application_server','self_hosted_key_vault','third_party_hosted_managed_key_vault','third_party_hosted_key_vault_with_self_managed_keys') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
-  `ds_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL COMMENT 'e.g., ED25519, RSA-4096, ML-DSA-65, ML-DSA-87, SLH-DSA-SHA2-128s, MLDSA65-Ed25519-SHA512, HMAC-SHA256/384/512',
-  `algorithm_type` enum('symmetric','asymmetric') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
-  `pqc_mode` enum('none','pure_pqc','hybrid_pqc') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'none',
-  `classical_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
-  `pqc_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
-  `ds_output_encoding` enum('BASE64','HEX') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'BASE64',
-  `ds_hmac_secret_key` text CHARACTER SET ascii COLLATE ascii_bin,
-  `ds_hmac_secret_key_kms_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
-  `private_key` text CHARACTER SET ascii COLLATE ascii_bin,
-  `private_key_rel_kms_provided_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
-  `public_key` text CHARACTER SET ascii COLLATE ascii_bin,
-  `public_key_kms_provided_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
-  `key_strength` mediumint UNSIGNED NOT NULL,
-  `blind_index_algorithm` varchar(75) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT 'HMAC-SHA512',
-  `bi_output_encoding` enum('BASE64','HEX') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'BASE64',
-  `bi_hmac_secret_key` text CHARACTER SET ascii COLLATE ascii_bin,
-  `bi_hmac_secret_key_kms_ref` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci,
-  `bi_key_strength` mediumint UNSIGNED NOT NULL DEFAULT 512,
-  `algorithm_metadata_json` json DEFAULT NULL,
-  `valid_from_date_time` datetime(6) NOT NULL,
-  `valid_to_date_time` datetime(6) DEFAULT NULL,
-  `created_datetime` datetime(6) NOT NULL,
-  `created_datetime_epoch` bigint NOT NULL,
-  `created_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `last_updated_datetime` datetime(6) DEFAULT NULL,
-  `last_updated_datetime_epoch` bigint DEFAULT NULL,
-  `last_updated_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
-  `is_active_status` enum('active','verify_decrypt_only','compromised_revoked','disabled','destroyed') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT 'active' COMMENT 'destroyed is reachable only from disabled, and only when allow_key_destruction is enabled',
-  PRIMARY KEY (`mdsk_id`),
-  UNIQUE KEY `uk_mdsk_org_label_version` (`org_id`, `key_label`, `key_version`),
-  KEY `idx_mdsk_status` (`is_active_status`),
-  KEY `idx_mdsk_counterparty` (`key_owner`, `counterparty_id`),
-  KEY `idx_mdsk_valid_from` (`valid_from_date_time`),
-  KEY `idx_mdsk_valid_to` (`valid_to_date_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+The previous inline DDL (v8.1 and early v8.2) is superseded by these files.
 
 ---
 
