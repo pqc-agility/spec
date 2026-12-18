@@ -63,6 +63,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 54 | **Machine-readable conformance vectors and CI:** canonical, identifier, wire-envelope, and policy-resolution suites in `conformance/`, verified by an independent implementation that also cross-checks Appendix B; a CI workflow runs the vectors and the full MySQL suite on every change. | 7.4, Appendix B |
 | 55 | **Policy pack 2026.12.2:** `EU_BSI_HYBRID` also follows NIST IR 8547, so its hybrid, composite, and symmetric algorithms are permitted by a followed publication; pack validation checks that every enabled algorithm is permitted. | 7.4 |
 | 56 | **Opaque key handles and composed hybrids in the provider contract:** providers hold secret and private keys as handles bound to one algorithm and one provider, offer incremental hashing for streamed files, and take an explicit ML-DSA context; hybrid KEMs and composite signatures are composed by the library, with the validated-module requirement applying to the post-quantum component; the ML-DSA context rule now distinguishes the empty application context from the `Label` that RFC 10073 places inside composites. | 6.2, 9.2; interface contracts 4.2 |
+| 57 | **Portable stored-key formats and KMAC256 parameters:** one stored private-key format per algorithm (FIPS 203 expanded ML-KEM keys with the hash check, ML-DSA seeds, FIPS 205 SLH-DSA keys, RFC 8032 seeds, P-384 scalars, and composite and hybrid concatenations), so keys move between cryptographic providers without re-keying; `KMAC256` blind indexes use a 512-bit output and an empty customization string. | 9.2, 9.3 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -501,6 +502,21 @@ Use this mode when **the writer must not be able to read** the data: B2B and wir
 3. **Encrypt:** encrypt the payload with `AES-256-CTR` using the `DEK` and a fresh random IV.
 4. **Authenticate (`Encrypt-then-Sign`):** sign the canonical input (Section 9.1) for the channel, which includes `kem_ciphertext`, `IV`, ciphertext, and context, using `ds_algorithm`.
 5. **Verify, Decapsulate & Derive:** verify `*_ds` first; if valid, decapsulate `kem_ciphertext` with `private_key`, derive the `DEK` the same way, and decrypt. For a hybrid KEM, failure of either component rejects the whole operation.
+
+**Stored Private-Key Formats:** private keys are stored in the secrets store in one fixed format per algorithm, so that every cryptographic provider (native or Rust core) can load a key written by any other and a deployment can change `crypto_backend` without re-keying:
+
+| Algorithm | Stored private key | Public key |
+| :--- | :--- | :--- |
+| `ML-KEM-768` / `ML-KEM-1024` | FIPS 203 decapsulation key, 2,400 / 3,168 bytes; the embedded hash `H(ek)` is checked on load (FIPS 203 §7.3) | 1,184 / 1,568 bytes |
+| `X25519` (hybrid component) | 32-byte scalar (RFC 7748) | 32 bytes |
+| `X25519MLKEM768` | ML-KEM-768 decapsulation key followed by the X25519 scalar | ML-KEM-768 public key followed by the X25519 public key |
+| `ML-DSA-65` / `ML-DSA-87` | 32-byte seed `ξ` (FIPS 204) | 1,952 / 2,592 bytes |
+| `SLH-DSA-SHA2-128s/192s/256s` | FIPS 205 encoding `SK.seed ‖ SK.prf ‖ PK.seed ‖ PK.root` (64 / 96 / 128 bytes) | 32 / 48 / 64 bytes |
+| `Ed25519` / `Ed448` | RFC 8032 seed, 32 / 57 bytes | 32 / 57 bytes |
+| `ECDSA-P384` (composite component) | 48-byte big-endian scalar | 97-byte uncompressed SEC1 point |
+| Composites (RFC 10073) | ML-DSA seed followed by the classical private key | ML-DSA public key followed by the classical public key |
+
+The 64-byte ML-KEM seed (`d ‖ z`) is the more compact form and is preferred by newer IETF specifications, but not every validated module can import it yet (for example, `aws-lc-rs` 1.20 cannot), so the expanded FIPS 203 key is the portable format for `metadata_schema_version` 1. A later schema version may switch to seeds once all supported providers accept them.
 * *Note:* per-record data keys isolate records from one another, but they do not provide forward secrecy—anyone who obtains the purpose key's private key can decapsulate every record encrypted under it. Exposure is bounded by rotating the key pair and, where configured, destroying retired keys (Section 11).
 * *Cost:* each record carries its `kem_ciphertext` (about 1.1 KB for `ML-KEM-768`) and each read performs one decapsulation, so Mode A remains the default when the same application writes and reads.
 
@@ -517,7 +533,7 @@ Use this mode when **the writer must not be able to read** the data: B2B and wir
 * **Composite (hybrid) signatures follow RFC 10073 unchanged** (*Composite ML-DSA for use in X.509 Public Key Infrastructure*, November 2026). For a canonical signed input `M`, each component signs `M' = Prefix || Label || len(ctx) || ctx || PH(M)`, where `Prefix` is the ASCII string `CompositeAlgorithmSignatures2025`, `Label` is fixed per combination (e.g., `COMPSIG-MLDSA65-Ed25519-SHA512`), `ctx` is empty, and `PH` is the combination's pre-hash (e.g., SHA-512). The ML-DSA component signs `M'` with `Label` as its own context value, per the RFC.
   * **Encoding:** the ML-DSA signature followed by the classical signature; ML-DSA's fixed signature length makes the split unambiguous.
   * **Verification:** the composite signature is valid **only if both components verify**, matching NIST IR 8547 §3.2.2.
-  * **Keys:** both component keys are freshly generated for the composite and never reused in standalone or other composite keys. They are stored together as one structured secret in the secrets store, in the component order defined by the registry (for `MLDSA65-Ed25519-SHA512`: the 32-byte ML-DSA seed followed by the 32-byte Ed25519 seed). In memory, the library holds the composite private key as one opaque key handle containing a handle per component.
+  * **Keys:** both component keys are freshly generated for the composite and never reused in standalone or other composite keys. They are stored together as one structured secret in the secrets store, in the component order defined by the registry (the 32-byte ML-DSA seed followed by the classical private key: a 32-byte Ed25519 seed, a 48-byte P-384 scalar, or a 57-byte Ed448 seed; see *Stored Private-Key Formats*). The classical signature is the pure Ed25519 or Ed448 signature, or a DER-encoded ECDSA P-384 signature with SHA-384. In memory, the library holds the composite private key as one opaque key handle containing a handle per component.
   * **Assembly:** the composite is assembled by the library from its component algorithms rather than requested from a single cryptographic provider, so the ML-DSA component can run inside a validated module while the classical component runs elsewhere (Section 6.2).
   * **Security properties:** existentially unforgeable if either component is; weakly non-separable (removing one component leaves detectable traces). The composite is **not strongly unforgeable**.
 * **Signature bytes are never identifiers:** signatures are not used as keys for de-duplication, caching, or lookups; record, message, and webhook identifiers serve those purposes. This makes the lack of strong unforgeability irrelevant to the design.
@@ -557,6 +573,7 @@ Use this mode for fields classified as personal data when an individual's data m
 3. **Blind Index (`*_bi`, for searchable fields — Section 8.4):** Build `BIInput` per Section 9.1 with fields in this order:
    `BLIND_INDEX:v1`, `org_id`, `key_label`, `key_version`, `table`, `column`, `normalize(plaintext)`
    `record_pk` is deliberately excluded so that equal values produce equal indexes. Compute the deterministic MAC using `blind_index_algorithm` (`HMAC-SHA256`, `HMAC-SHA384`, `HMAC-SHA512`, `KMAC256`) with its **separate** `bi_hmac_secret_key`.
+   `KMAC256` (SP 800-185) is used with a 32-byte key, a 512-bit output (`L = 512`), and an **empty customization string `S`**: as with the ML-DSA context, domain separation is carried inside the canonical input (`BLIND_INDEX:v1`, Section 9.1).
 4. **Verify-First Read Flow:** Always verify `<field>_ds` against `SigInput` **before** decrypting `<field>`. The verification key is resolved from the metadata store using the row's `key_label` / `key_version` (Section 2, Principle 3).
 
 ### 9.4 Constant-Memory Streaming File Protection (`Encrypt-then-Sign` / `Encrypt-then-MAC`)
