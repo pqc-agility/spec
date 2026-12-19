@@ -150,6 +150,7 @@ CREATE TABLE `counterparties_history` (
   `audit_event_id`         char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'key_lifecycle_audit_log event for this change',
   `counterparty_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `org_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `partner_org_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `display_name` varchar(300) NOT NULL,
   `external_ref` varchar(200) DEFAULT NULL,
   `status` enum('active','suspended','offboarded') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'active',

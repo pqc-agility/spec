@@ -51,6 +51,7 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
+| 2026-12-19 | (this change) | Engine wire envelopes: channel policies (direction, labels, replay window), counterparties resolved by `partner_org_id` (new column, change row 63, validated on MySQL 8.4), partner public keys, replay store with atomic sequence advance, endpoint binding on receipt; internal traffic with shared keys |
 | 2026-12-19 | `6520699` | Runtime engine and key resolver: field policies, current and stored key versions, `nfc_trim_lower`-style normalization (rules defined in Blueprint 8.4, change row 62), key cache with TTL and invalidation, private-key fingerprint checks, write-only (Mode B) deployments; in-memory reference adapter with development provisioning |
 | 2026-12-19 | `81c65e0` | Sans-I/O core, files: constant-memory sealing, progressive and ranged opening (file signature verified before any decapsulation; each chunk's hash before its plaintext), whole-file stream verification; fixed composite signing and hybrid decapsulation to use the providers that hold each private-key component |
 | 2026-12-19 | `08c78f5` | Sans-I/O core, wire envelopes: strict `WIRE:v1` parsing (all 10 conformance cases), seal/open on `b2b`, `webhook`, `ws`, `wt` (with stream framing) in the Section 9.5 receiver order; replay state passed in and recorded by the caller only after success; Appendix B.5 envelope verifies |
@@ -61,7 +62,7 @@
 
 ## Next (in order)
 
-1. **Complete the engine:** wire channel policies and counterparty keys (`sealWire`/`openWire` with `IReplayGuardStore`), data-subject keys (Mode C, with erasure), compound blind indexes, and engine-level files (streams and ranged readers); then the MySQL store crate and the asynchronous port variants.
+1. **Complete the engine:** data-subject keys (Mode C, with erasure), compound blind indexes, and engine-level files (streams and ranged readers); caching of wire keys; then the MySQL store crate and the asynchronous port variants.
 2. **Track upstream safe APIs** in the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`. Status on 2026-12-19: ML-KEM bindings and high-level API (rust-openssl #2405, #2636, #2648, #2649) open since 2025–2026; `EVP_MAC` wrappers (#2512) open since October 2025; nothing yet for message signing with a context string or SLH-DSA. Policy: `ffi.rs` stays the implementation until a *released* `openssl` version provides an equivalent API; switch one function at a time, only after the full suite (KATs, ACVP, RFC 10073, FIPS mode, Valgrind) passes against that release. Supporting those PRs (review, tests, or a new PR) is optional and posted only with the maintainer's approval of this project.
 
 ## Planned (backlog)

@@ -72,6 +72,7 @@ CREATE TABLE `crypto_algorithm_registry` (
 CREATE TABLE `counterparties` (
   `counterparty_id`             char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `org_id`                      char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Tenant that holds this relationship; NULL = application scope',
+  `partner_org_id`              char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Organization identifier the partner uses as sender/receiver in WIRE:v1 envelopes',
   `display_name`                varchar(300) NOT NULL,
   `external_ref`                varchar(200) DEFAULT NULL,
   `status`                      enum('active','suspended','offboarded') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'active',
@@ -84,6 +85,8 @@ CREATE TABLE `counterparties` (
   `last_updated_by_sm_memb_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   PRIMARY KEY (`counterparty_id`),
   KEY `idx_cp_org` (`org_id`, `status`),
+  UNIQUE KEY `uk_cp_partner` (`org_id`, `partner_org_id`),
+  CONSTRAINT `chk_cp_partner` CHECK (REGEXP_LIKE(`partner_org_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c')),
   CONSTRAINT `chk_cp_ids` CHECK (REGEXP_LIKE(`counterparty_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c')
     AND (`org_id` IS NULL OR REGEXP_LIKE(`org_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

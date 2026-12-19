@@ -110,6 +110,7 @@ record WireOpenContext {                           // what the receiver knows; p
   nowEpochMs: UInt64; windowMs: UInt64             // replay_window_seconds
   lastSequence?: UInt64                            // ws, wt: last accepted for the session (and stream)
   messageIdSeen: Boolean                           // b2b, webhook: already in the replay store
+  endpoint?: String                                // b2b, webhook: the endpoint the request arrived on; must equal the signed endpoint
 }
 record WireOpened { senderOrgId: Uuid; messageId?: Uuid; sequence?: UInt64; payload: Bytes }
 ```
@@ -335,6 +336,7 @@ interface IKeyMetadataRepository {                 // MySQL: message_encryption_
   findBlindIndexKey(binding: KeyBinding) -> BlindIndexKeyMetadata?
   history(binding: KeyBinding) -> List<KeyMetadataSnapshot>              // from *_history tables, oldest first
   findCounterpartyKeys(counterpartyId: Uuid, keyLabel: String, keyVersion: UInt32) -> CounterpartyKeys?
+  findCounterpartyByPartnerOrg(orgId?: Uuid, partnerOrgId: Uuid) -> Counterparty?   // sender_org_id / receiver_org_id in WIRE:v1
   currentVersion(keyLabel: String, orgId?: Uuid) -> UInt32                 // status active
   usableVersions(keyLabel: String, orgId?: Uuid) -> List<UInt32>           // active + verify_decrypt_only
   // provisioning-only (separate credential):
@@ -433,6 +435,9 @@ interface IStorageBindingAdapter {                 // inline columns or crypto_e
 
 interface IFieldPolicyRepository { find(serviceName: String, tableName: String, columnName: String) -> FieldPolicy? }
 interface IWireChannelPolicyRepository { find(orgId?: Uuid, counterpartyId?: Uuid, channel: WireChannel) -> WireChannelPolicy? }
+// Policy labels: outbound, signer_key_label is the own signing (or shared MAC) key and recipient_key_label the key that
+// protects the payload (the partner's KEM key, or a shared symmetric key); inbound, recipient_key_label is the own key
+// that the envelope must name, and the partner's signing key is any registered, usable version of the envelope's label.
 
 interface IPolicyRepository {                      // MySQL: policy_* tables and v_current_* views
   currentRules(publicationIds: List<Uuid>, asOf: Instant) -> List<AlgorithmRule>
