@@ -518,7 +518,9 @@ interface IReplayGuardStore {                      // MySQL: wire_replay_guard /
   record(senderOrgId: Uuid, channel: WireChannel, messageId: Uuid, expiresAt: Instant) -> Boolean
   lastSequence(senderOrgId: Uuid, channel: WireChannel, sessionId: String, streamId: UInt64) -> UInt64?
   advanceSequence(senderOrgId: Uuid, channel: WireChannel, sessionId: String, streamId: UInt64, sequence: UInt64) -> Boolean  // false if not greater
-                                                   // atomic per (sender, channel, session, stream); MySQL: SELECT ... FOR UPDATE
+                                                   // atomic per (sender, channel, session, stream); MySQL: one conditional
+                                                   // UPDATE ... WHERE last_sequence < ?, or INSERT for a new stream (a locking
+                                                   // read of a missing row followed by INSERT deadlocks under concurrency)
 }
 
 interface IAuditLog {                              // MySQL: key_lifecycle_audit_log + audit_chain_head
