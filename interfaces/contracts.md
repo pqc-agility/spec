@@ -70,10 +70,16 @@ interface FileStreamVerifier { update(ciphertext: Bytes, isFinal: Boolean); fini
 // binding (lock-step), and a stored value opens only with keys of its own binding.
 
 interface IKeyResolver {                           // cached; synchronous and asynchronous forms
-  resolveForWrite(ctx: FieldContext, orgId?: Uuid) -> ResolvedFieldKeys          // current active version
-  resolveForRead(ctx: FieldContext, binding: KeyBinding) -> ResolvedFieldKeys     // version named by the stored value
-  invalidate(binding: KeyBinding)                                                   // on rotation, revocation, or erasure
+  resolve(binding: KeyBinding) -> ResolvedFieldKeys  // metadata + secrets store; keys imported into the providers the chain
+                                                   // selects; each private key checked against its registered public key;
+                                                   // cached for key_cache_ttl_seconds
+  invalidate(binding: KeyBinding)                  // on rotation, status change, revocation, or erasure
+  clear()
 }
+// The engine chooses the binding: to write, the label's current active version
+// (IKeyMetadataRepository.currentVersion); to read, the binding the stored value carries, which must
+// belong to the field policy's key_label. A deployment that may only write (Mode B) has no
+// reference to the decapsulation key in its metadata.
 
 record EncryptionKey {                           // message_encryption_keys + secrets store
   binding: KeyBinding                              // org_id, key_label, key_version

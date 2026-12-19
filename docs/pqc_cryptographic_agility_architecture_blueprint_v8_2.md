@@ -68,6 +68,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 59 | **RFC 10073 test vectors adopted:** the published vectors for the three registry composites and for ML-DSA-65/87 are part of the conformance suite (`conformance/vectors/external/rfc10073/`); the ECDSA P-384 component private key is stored as the RFC 10073 DER `ECPrivateKey` instead of a raw scalar. | 9.2; conformance |
 | 60 | **Sans-I/O execution model:** a synchronous cryptographic core with no I/O (the FFI surface), a cached key resolver, and persistence adapters in synchronous and asynchronous forms; the library never owns or nests an async runtime; business data is persisted by the host. PHP gains native `ML-KEM-768` through `sodium_compat` 2.6. | 6.4; contracts (Execution Model) |
 | 61 | **NIST ACVP vectors adopted:** trimmed ACVP vectors for ML-KEM, ML-DSA, and SLH-DSA at the registry's parameter sets join the conformance suite (`conformance/vectors/external/acvp/`). | Conformance |
+| 62 | **Blind-index normalization rules defined:** `exact`, `nfc`, `nfc_trim`, `nfc_trim_lower` (NFC, trim, locale-independent Unicode lowercase); unknown rules are rejected. | 8.4 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -476,6 +477,14 @@ Blind indexes exist only to support **searchable encryption**: the application c
 * **Value-Distribution Caveat:** A blind index reveals which rows share a value and how often each value occurs, to anyone with database read access, **regardless of key strength**. For a field with few possible values, counting is enough to map index values back to plaintext.
 * **Erasable personal data:** fields holding personal data that must be erasable for an individual are additionally classified with `key_scope = 'data_subject'` and use Mode C (Sections 9.2 and 9.8).
 * **Normalization:** Each searchable field declares one normalization rule (e.g., for email: Unicode NFC, trim, lowercase) in `algorithm_metadata_json`. Every language binding applies it identically before computing `*_bi`.
+  | `normalization_rule` | Applied to the UTF-8 value before `*_bi` is computed |
+  | :--- | :--- |
+  | `exact` | No change |
+  | `nfc` | Unicode Normalization Form C |
+  | `nfc_trim` | NFC, then leading and trailing Unicode whitespace removed |
+  | `nfc_trim_lower` | NFC, trim, then Unicode default lowercase (full case mapping, locale-independent) |
+
+  An unknown rule is rejected; adding a rule is a specification change, because every implementation must produce identical blind indexes.
 
 ## 9. Cryptographic Workflows Across Channels
 
