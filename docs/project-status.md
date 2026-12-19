@@ -7,8 +7,8 @@
 
 | Repository | Role | State |
 | :--- | :--- | :--- |
-| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `465273e` |
-| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `f736ed4`; pins `spec` as a submodule |
+| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `972a26f` |
+| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `0c1e778`; pins `spec` as a submodule |
 
 **Working conventions**
 * Specification text is neutral (no first- or second-person narration).
@@ -34,7 +34,7 @@
 | 2026-12-18 | `ab4d584` | Provider contract: opaque key handles, incremental hashing, composed hybrids; ML-DSA context rule clarified |
 | 2026-12-18 | `44463ef` | Portable stored-key formats; KMAC256 parameters |
 | 2026-12-19 | `465273e` | Classical algorithms only as hybrid components; registry lifecycle; pack 2026.12.3 with setting revisions |
-| 2026-12-19 | — | Engineering standards and this status document |
+| 2026-12-19 | `972a26f` | Engineering standards and this status document |
 
 ### Rust core (`core-rust`)
 | Date | Commit | Item |
@@ -46,6 +46,7 @@
 | 2026-12-18 | `7c7987a` | RustCrypto backend (adds SLH-DSA, KMAC256, Ed448, ECDSA P-384, XChaCha20); all three RFC 10073 composites; cross-provider tests; MSRV 1.89 |
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
+| 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
 
 ## Next (in order)
 
