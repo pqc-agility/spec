@@ -64,6 +64,21 @@
 * **Seed-based ML-KEM storage** (64-byte `d ‖ z`) once every supported provider can import seeds (`aws-lc-rs` 1.20 cannot; OpenSSL 3.5 can); a new `metadata_schema_version`.
 * **Remove deprecated algorithms** per the registry lifecycle when the followed publications' milestones pass (NIST IR 8547: deprecated after 2030, disallowed after 2035).
 
+### Storage adapters (database ports)
+* **Two storage roles, decided per deployment model** (to be written into the contracts):
+  1. *Metadata, policy, and audit store* (`security_keys`, `security_subject_keys`): accessed through the repository ports by the library itself—native implementations or the Rust core—with the library's own least-privilege credentials.
+  2. *Protected business data* (inline columns or sidecar): written by the host application in its own transaction, because inline storage must commit atomically with the business row. Through FFI, the Rust core returns protected values and the host persists them with its own connection, driver, or ORM.
+* **Rust store crates**, one per database, MySQL first; explicit SQL with bound parameters (for example, `sqlx`) rather than an ORM for the security-critical tables (locking, append-only grants). Open decision: synchronous driver or a blocking facade over an async one, because an async runtime inside an FFI library complicates every binding.
+* **Adapter conformance suite** (language-neutral behavioural scenarios: lock-step key-version insert, history snapshot per version, audit-chain head lock, uniqueness on business keys, append-only grants, pack import idempotency) that every SQL and NoSQL adapter must pass, in any language.
+* **Further adapters after the MySQL schema is final:** PostgreSQL, SQL Server, MariaDB, then MongoDB (the [porting guide](../schema/mysql/README.md#collation-and-porting-guide) already covers types, collations, transactions on replica sets, conditional updates in place of `SELECT … FOR UPDATE`, and UUID byte order).
+* **Native and Rust-core capability validation:** each implementation publishes a capability manifest and validates its dependencies at startup (library and module versions, FIPS module and certificate) before enabling an algorithm; results go to the provider inventory (CBOM).
+
+### Identifier generation (spec updates to review)
+* State in Blueprint 8.1 that generation and storage representation are separate: the generator (`IIdGenerator`, application level) is database-independent; each adapter chooses the representation (`CHAR(36)`, native `uuid`, `BINARY(16)`, BSON `Binary` subtype 4), while signed inputs always use the canonical lowercase 36-character string.
+* Document that UUIDv7 and UUIDv8 reveal creation time (and the UUIDv8 layout may reveal tenant and node); identifiers exposed outside the trust boundary (URLs, partner-facing `data_subject_id`) should be opaque.
+* Document distributed-database guidance: time-ordered keys concentrate inserts on one range in range-sharded systems (CockroachDB, Spanner, TiDB, YugabyteDB, MongoDB sharded on `_id`); use hash-sharded keys or random identifiers there, while single-primary B-tree databases benefit from UUIDv7.
+* Consider adding `uuidv4` to `id_generator` for those two cases; confirm that no correctness property depends on identifier order (ordering uses `record_version`, timestamps, and the audit hash chain).
+
 ### Engineering standards gaps
 * `cargo audit` / `cargo deny` in CI; SBOM per release.
 * Fuzzing of parsers and decoders (wire envelope, file format, stored-key import).
@@ -103,6 +118,8 @@
 | Rust MSRV 1.89 | Current patch releases of RustCrypto crates | `core-rust` README |
 | No panics in Rust library code | Production robustness; panics must not cross into host applications | Engineering standards 3.1 |
 | `unsafe` only in the OpenSSL provider and C ABI crates, confined and reviewed | Needed for FFI; everything else forbids it | Engineering standards 3.2 |
+| Prepared statements (bound parameters) mandatory; typed filters in document stores; ORMs only with the same guarantees | Injection resistance across SQL and NoSQL adapters | Engineering standards S13 |
+| Native implementations and the Rust core are parallel; each algorithm is enabled only where its implementation and dependencies are validated | Maximum reach without weakening any deployment | Blueprint 6.4; capability check |
 
 ## Open Questions
 * None blocking. The next step (RFC 10073 vectors) may require a spec change to the ECDSA P-384 stored-key encoding.
