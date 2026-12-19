@@ -5,7 +5,7 @@
   "pack": {
     "name": "pqca-core",
     "version": "2026.12.3",
-    "path": "policy-packs/core/2026.12.2/pack.json"
+    "path": "policy-packs/core/2026.12.3/pack.json"
   },
   "rules": {
     "rule_over_time": "For each followed publication, the non-superseded rule with the latest effective_from on or before the date.",

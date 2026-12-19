@@ -170,6 +170,7 @@ check('wire: valid envelope signature equals wire-001 MAC', sig.hex() == byid[va
 # ----------------------------------------------------------------------------- policy resolution
 pol = json.load(open(os.path.join(VEC, 'policy-resolution-v1.json'), encoding='utf-8'))
 pack = json.load(open(os.path.join(ROOT, pol['pack']['path']), encoding='utf-8'))
+check('policy vectors name the pack they were generated from', pack['pack_version'] == pol['pack']['version'] and pol['pack']['path'].endswith(pack['pack_version'] + '/pack.json'))
 order = ['approved', 'acceptable', 'approved_hybrid_only', 'legacy_use', 'deprecated', 'disallowed']
 def key_of(r):
     return '|'.join([r['publication'], r['algorithm_name'], r['effective_from']]) + ('' if r.get('revision', 1) == 1 else f"|r{r['revision']}")

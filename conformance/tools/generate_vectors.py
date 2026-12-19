@@ -333,7 +333,7 @@ def earliest(profile, mtype):
     m = min(ms, key=lambda m: m['due_date']) if ms else None
     return None if m is None else {'key': m['key'], 'publication': m['publication'], 'due_date': m['due_date']}
 write('policy-resolution-v1.json', {'format': FORMAT, 'suite': 'policy-resolution', 'spec': 'Blueprint v8.2, Sections 7.3 and 7.4',
-    'pack': {'name': pack['pack_name'], 'version': pack['pack_version'], 'path': 'policy-packs/core/2026.12.2/pack.json'},
+    'pack': {'name': pack['pack_name'], 'version': pack['pack_version'], 'path': os.path.relpath(pack_path, ROOT).replace(os.sep, '/')},
     'rules': {'rule_over_time': 'For each followed publication, the non-superseded rule with the latest effective_from on or before the date.',
               'strictest_wins': 'The effective status is the most restrictive across followed publications that address the algorithm, in the order ' + ' < '.join(ORDER) + '.',
               'not_addressed': 'If no followed publication addresses the algorithm, effective_status is null.'},
