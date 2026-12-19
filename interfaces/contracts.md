@@ -272,7 +272,7 @@ interface ICryptoAgilityProvisioning {
 
   changeKeyStatus(binding: KeyBinding, newStatus: KeyStatus, reason: String, actor: ActorContext)
   // Allowed transitions: active -> verify_decrypt_only -> disabled;
-  // any -> compromised_revoked; disabled -> destroyed (only if allow_key_destruction).
+  // any (except destroyed) -> compromised_revoked; disabled -> destroyed (only if allow_key_destruction).
 
   importCounterpartyKeys(request: CounterpartyKeyImport, actor: ActorContext) -> List<KeyBinding>
   registerCounterparty(request: CounterpartyRequest, actor: ActorContext) -> Uuid
@@ -304,6 +304,13 @@ record KeyVersionRequest {
 }
 enum Encoding { BASE64 | HEX }
 ```
+
+**Required behaviour (provisioning)**
+* Each operation is one transaction: lock the audit chain head first (`SELECT ... FOR UPDATE`, which serializes provisioning writers), lock and change the target rows (incrementing `record_version`), write a full snapshot of every changed row to its `*_history` table referencing the operation's audit event, append the audit events, and advance the head.
+* The audit `row_hash` covers `details_json` exactly as the database stores it (MySQL normalizes JSON), so `verifyChain` recomputes every hash from the stored rows, checks each link and the head, and detects events outside the chain.
+* New key versions use only registry entries that are `supported`, selectable on their own, of the purpose's type, and not verify-only (`legacy_verify_only`); the profile check belongs to `IPolicyEvaluator`. Key material is stored before the transaction (secret stores cannot join it); a `destroyed` version's material is deleted after the status change commits.
+* `profile = production` refuses the `dev_database_table` secret store.
+* Rotation: `approveRotation` requires an actor other than the one who planned the job (two-person rule); validation results are recorded while the job is running or validating; `cutOver` requires `ready_for_cutover` (at least one check, all passed) and moves the old version to `disabled` in the same transaction.
 
 ### 2.1 `IErasureService` (Blueprint Section 9.8)
 
