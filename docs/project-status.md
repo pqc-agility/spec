@@ -35,6 +35,8 @@
 | 2026-12-18 | `44463ef` | Portable stored-key formats; KMAC256 parameters |
 | 2026-12-19 | `465273e` | Classical algorithms only as hybrid components; registry lifecycle; pack 2026.12.3 with setting revisions |
 | 2026-12-19 | `972a26f` | Engineering standards and this status document |
+| 2026-12-19 | `2987157` | Prepared-statements rule (S13); storage-adapter and identifier topics recorded |
+| 2026-12-19 | (this change) | RFC 10073 vectors adopted; ECDSA P-384 component key stored as DER `ECPrivateKey` (change row 59) |
 
 ### Rust core (`core-rust`)
 | Date | Commit | Item |
@@ -47,12 +49,12 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
+| 2026-12-19 | (this change) | RFC 10073 published vectors pass on both backends; RustCrypto stores the P-384 key as DER `ECPrivateKey` |
 
 ## Next (in order)
 
-1. **RFC 10073 composite test vectors.** Obtain the published vectors for `MLDSA65-Ed25519-SHA512`, `MLDSA87-ECDSA-P384-SHA512`, and `MLDSA87-Ed448-SHAKE256`; store them under `conformance/vectors/external/rfc10073/` with provenance; verify in `core-rust`. Check the stored-key encodings against the RFC (the ECDSA private key may be DER `ECPrivateKey` rather than a raw scalar) and align the spec if they differ.
-2. **NIST ACVP vectors.** A pinned, trimmed subset from the ACVP-Server repository for ML-KEM (key generation, decapsulation), ML-DSA (key generation, signature generation, verification), and SLH-DSA, stored with a regeneration script; run against both backends where their APIs allow.
-3. **OpenSSL FIPS backend** (`pqc-agility-provider-openssl`). Requires OpenSSL 3.5+ with the FIPS provider; `unsafe` permitted only in its `ffi.rs` under the rules in the [engineering standards](engineering-standards.md#32-unsafe-code); Linux CI job building OpenSSL with `enable-fips` and running tests under a memory-error detector. Upstream safe wrappers to the `openssl` crate afterwards.
+1. **NIST ACVP vectors.** A pinned, trimmed subset from the ACVP-Server repository for ML-KEM (key generation, decapsulation), ML-DSA (key generation, signature generation, verification), and SLH-DSA, stored with a regeneration script; run against both backends where their APIs allow.
+2. **OpenSSL FIPS backend** (`pqc-agility-provider-openssl`). Requires OpenSSL 3.5+ with the FIPS provider; `unsafe` permitted only in its `ffi.rs` under the rules in the [engineering standards](engineering-standards.md#32-unsafe-code); Linux CI job building OpenSSL with `enable-fips` and running tests under a memory-error detector. Upstream safe wrappers to the `openssl` crate afterwards.
 
 ## Planned (backlog)
 
@@ -113,6 +115,7 @@
 | Registry lifecycle `candidate` → `supported` → `deprecated` → `withdrawn` | Disable, then remove in a later major release | Blueprint 7.2; schema 01 |
 | Packs revise preloaded defaults only where never changed by the organization | Never override an organization's own settings | Blueprint 7.6; `setting_revisions` |
 | Opaque key handles bound to one provider and one algorithm | Keys stay inside providers; enforces key isolation | Contracts 4.1, 4.2 |
+| ECDSA P-384 composite component stored as DER `ECPrivateKey` (RFC 10073) | Byte-for-byte compatibility with the RFC and other implementations | Blueprint 9.2 |
 | Stored ML-KEM keys in FIPS 203 expanded form | Portable across all current providers | Blueprint 9.2 |
 | KMAC256 with 512-bit output and empty customization string | Domain separation lives in the canonical input | Blueprint 9.3 |
 | Rust MSRV 1.89 | Current patch releases of RustCrypto crates | `core-rust` README |
@@ -122,4 +125,4 @@
 | Native implementations and the Rust core are parallel; each algorithm is enabled only where its implementation and dependencies are validated | Maximum reach without weakening any deployment | Blueprint 6.4; capability check |
 
 ## Open Questions
-* None blocking. The next step (RFC 10073 vectors) may require a spec change to the ECDSA P-384 stored-key encoding.
+* None blocking.
