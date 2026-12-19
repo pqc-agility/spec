@@ -33,13 +33,20 @@ The library separates computation from input/output so that one design serves sy
 
 ```text
 interface ICryptoCore {                            // sans-I/O, synchronous, deterministic apart from fresh randomness
-  protectField(keys: ResolvedFieldKeys, ctx: FieldContext, plaintext: Bytes) -> ProtectedValue
+  protectField(keys: ResolvedFieldKeys, ctx: FieldContext, plaintext: Bytes,
+               normalizedForIndex?: String) -> ProtectedValue     // blind index when the field is searchable
   openField(keys: ResolvedFieldKeys, ctx: FieldContext, value: ProtectedValue) -> Bytes   // verifies first
-  blindIndexes(keys: List<ResolvedKey>, ctx: FieldContext, normalizedPlaintext: String) -> List<Bytes>
+  blindIndexes(keys: List<BlindIndexKey>, table: String, column: String, normalized: String) -> List<Bytes>
+  protectLogField(keys: ResolvedFieldKeys, ctx: LogContext, plaintext: Bytes) -> ProtectedValue
+  openLogField(keys: ResolvedFieldKeys, ctx: LogContext, value: ProtectedValue) -> Bytes  // verifies first
   sealWire(keys: ResolvedWireKeys, message: WireMessage, now: Instant) -> WireEnvelope
   openWire(keys: ResolvedWireKeys, envelope: WireEnvelope, now: Instant) -> WireMessage   // replay state checked by the caller's IReplayGuardStore
-  // Files and log fields follow the same pattern: resolved keys in, bytes out.
+  // Files follow the same pattern: resolved keys in, bytes out.
 }
+// Normalization for blind indexes (Section 8.4) is a field-policy rule applied by the caller or
+// resolver; the core receives the normalized value. Writes require active keys; reads accept
+// active and verify_decrypt_only. The encryption and authentication keys must carry the same
+// binding (lock-step), and a stored value opens only with keys of its own binding.
 
 interface IKeyResolver {                           // cached; synchronous and asynchronous forms
   resolveForWrite(ctx: FieldContext, orgId?: Uuid) -> ResolvedFieldKeys          // current active version
@@ -47,14 +54,25 @@ interface IKeyResolver {                           // cached; synchronous and as
   invalidate(binding: KeyBinding)                                                   // on rotation, revocation, or erasure
 }
 
-record ResolvedKey {
+record EncryptionKey {                           // message_encryption_keys + secrets store
   binding: KeyBinding                              // org_id, key_label, key_version
-  algorithm: String                                // registry algorithm_name, from the metadata store
-  status: KeyStatus                                // active | verify_decrypt_only | ...
-  privateOrSecret?: KeyHandle                      // absent when only a public key is needed
-  publicKey?: Bytes
+  status: KeyStatus                                // active | verify_decrypt_only | compromised_revoked | disabled | destroyed
+  cipher: String                                   // AES-256-CTR (XCHACHA20 where enabled)
+  mode: EncryptionMode
 }
-record ResolvedFieldKeys { encryption: ResolvedKey; authentication: ResolvedKey; blindIndex: List<ResolvedKey> }
+union EncryptionMode {
+  Symmetric(key: KeyHandle)                        // Mode A (per-purpose key) or Mode C (subject key, unwrapped by the resolver)
+  Kem(algorithm: String, publicKey: Bytes, privateKey?: KeyHandle)   // Mode B; the writer holds only the public key
+}
+record AuthenticationKey {                         // message_digital_signature_keys
+  binding: KeyBinding; status: KeyStatus
+  algorithm: String                                // HMAC-*, KMAC256, ML-DSA-*, SLH-DSA-*, or an RFC 10073 composite
+  secret?: KeyHandle                               // MAC key or signing key (write; MAC verification)
+  publicKey?: Bytes                                // signature verification
+}
+record BlindIndexKey { binding: KeyBinding; status: KeyStatus; algorithm: String; key: KeyHandle }   // message_blind_index_keys
+record ResolvedFieldKeys { encryption: EncryptionKey; authentication: AuthenticationKey; blindIndex: List<BlindIndexKey> }
+record LogContext { logStream: String; fieldName: String; logEventId: Uuid }
 ```
 
 ---

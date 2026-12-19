@@ -51,13 +51,14 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
+| 2026-12-19 | (this change) | Sans-I/O core, first part (`crypto_core`): database fields, blind indexes, and log fields in Modes A, B, and C; lock-step and key-status rules; uniform `CryptoError`; tested over aws-lc-rs + RustCrypto with every tamper case and a spy proving no decryption after failed verification |
 | 2026-12-19 | `4b895d1` | OpenSSL 3.5+ backend (`pqc-agility-provider-openssl`): FIPS provider capable; passes known-answer, conformance, ACVP, RFC 10073, and RustCrypto interop tests in the default configuration and with the OpenSSL FIPS Provider 3.5.9 enforced; FFI module checked under Valgrind; CI builds OpenSSL 3.5.9 with `enable-fips` |
 | 2026-12-19 | `9057ecf` | NIST ACVP vectors pass: provider-level on both backends (key import, decapsulation, key checks, verification) and library-level in RustCrypto (key generation from seeds, deterministic encapsulation, deterministic and given-randomness signing) |
 | 2026-12-19 | `bfb7490` | RFC 10073 published vectors pass on both backends; RustCrypto stores the P-384 key as DER `ECPrivateKey` |
 
 ## Next (in order)
 
-1. **Implement the sans-I/O core** (`ICryptoCore`, `IKeyResolver`) and the runtime engine over it, held to the existing end-to-end tests.
+1. **Continue the sans-I/O core:** wire envelopes (`WIRE:v1`, the `wire-envelope-v1.json` suite) and files (`FILE:v1`, constant memory, ranged reads); then `IKeyResolver` with its cache and the runtime engine (`ICryptoAgilityEngine`) composing resolution and the core.
 2. **Track upstream safe APIs** in the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`. Status on 2026-12-19: ML-KEM bindings and high-level API (rust-openssl #2405, #2636, #2648, #2649) open since 2025–2026; `EVP_MAC` wrappers (#2512) open since October 2025; nothing yet for message signing with a context string or SLH-DSA. Policy: `ffi.rs` stays the implementation until a *released* `openssl` version provides an equivalent API; switch one function at a time, only after the full suite (KATs, ACVP, RFC 10073, FIPS mode, Valgrind) passes against that release. Supporting those PRs (review, tests, or a new PR) is optional and posted only with the maintainer's approval of this project.
 
 ## Planned (backlog)
@@ -75,7 +76,7 @@
   1. *Metadata, policy, and audit store* (`security_keys`, `security_subject_keys`): accessed through the repository ports by the library itself—native implementations or the Rust core—with the library's own least-privilege credentials.
   2. *Protected business data* (inline columns or sidecar): written by the host application in its own transaction, because inline storage must commit atomically with the business row. Through FFI, the Rust core returns protected values and the host persists them with its own connection, driver, or ORM.
 * **Rust store crates**, one per database, MySQL first; prepared statements always (S13), whether through explicit SQL or an ORM, chosen per adapter by weighing database reach against latency and locking control.
-* **Implement the sans-I/O design** (decided; contracts Execution Model): `ICryptoCore` and `IKeyResolver` in the Rust core; synchronous and asynchronous storage adapters; per-binding guidance for running long calls on worker threads.
+* **Implement the sans-I/O design** (decided; contracts Execution Model): `ICryptoCore` started (fields, blind indexes, log fields); `IKeyResolver`, wire, and files next; synchronous and asynchronous storage adapters; per-binding guidance for running long calls on worker threads.
 * **Adapter conformance suite** (language-neutral behavioural scenarios: lock-step key-version insert, history snapshot per version, audit-chain head lock, uniqueness on business keys, append-only grants, pack import idempotency) that every SQL and NoSQL adapter must pass, in any language.
 * **Further adapters after the MySQL schema is final:** PostgreSQL, SQL Server, MariaDB, then MongoDB (the [porting guide](../schema/mysql/README.md#collation-and-porting-guide) already covers types, collations, transactions on replica sets, conditional updates in place of `SELECT … FOR UPDATE`, and UUID byte order).
 * **Native and Rust-core capability validation:** each implementation publishes a capability manifest and validates its dependencies at startup (library and module versions, FIPS module and certificate) before enabling an algorithm; results go to the provider inventory (CBOM).
