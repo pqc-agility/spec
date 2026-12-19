@@ -36,6 +36,8 @@
 | 2026-12-19 | `465273e` | Classical algorithms only as hybrid components; registry lifecycle; pack 2026.12.3 with setting revisions |
 | 2026-12-19 | `972a26f` | Engineering standards and this status document |
 | 2026-12-19 | `2987157` | Prepared-statements rule (S13); storage-adapter and identifier topics recorded |
+| 2026-12-19 | `a594842` | Sans-I/O execution model in the contracts; PHP row updated (change row 60) |
+| 2026-12-19 | (this change) | NIST ACVP vectors (ML-KEM, ML-DSA, SLH-DSA) adopted (change row 61) |
 | 2026-12-19 | `121ff5b` | RFC 10073 vectors adopted; ECDSA P-384 component key stored as DER `ECPrivateKey` (change row 59) |
 
 ### Rust core (`core-rust`)
@@ -49,12 +51,12 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
+| 2026-12-19 | (this change) | NIST ACVP vectors pass: provider-level on both backends (key import, decapsulation, key checks, verification) and library-level in RustCrypto (key generation from seeds, deterministic encapsulation, deterministic and given-randomness signing) |
 | 2026-12-19 | `bfb7490` | RFC 10073 published vectors pass on both backends; RustCrypto stores the P-384 key as DER `ECPrivateKey` |
 
 ## Next (in order)
 
-1. **NIST ACVP vectors.** A pinned, trimmed subset from the ACVP-Server repository for ML-KEM (key generation, decapsulation), ML-DSA (key generation, signature generation, verification), and SLH-DSA, stored with a regeneration script; run against both backends where their APIs allow.
-2. **OpenSSL FIPS backend** (`pqc-agility-provider-openssl`). Requires OpenSSL 3.5+ with the FIPS provider; `unsafe` permitted only in its `ffi.rs` under the rules in the [engineering standards](engineering-standards.md#32-unsafe-code); Linux CI job building OpenSSL with `enable-fips` and running tests under a memory-error detector. Upstream safe wrappers to the `openssl` crate afterwards.
+1. **OpenSSL FIPS backend** (`pqc-agility-provider-openssl`). Requires OpenSSL 3.5+ with the FIPS provider; `unsafe` permitted only in its `ffi.rs` under the rules in the [engineering standards](engineering-standards.md#32-unsafe-code); Linux CI job building OpenSSL with `enable-fips` and running tests under a memory-error detector. Upstream safe wrappers to the `openssl` crate afterwards.
 
 ## Planned (backlog)
 
