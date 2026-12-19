@@ -7,8 +7,8 @@
 
 | Repository | Role | State |
 | :--- | :--- | :--- |
-| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `a518163` |
-| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `6520699` (including the OpenSSL job); pins `spec` as a submodule |
+| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `60ed816` |
+| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `575dc5b` (including the OpenSSL job); pins `spec` as a submodule |
 
 **Working conventions**
 * Specification text is neutral (no first- or second-person narration).
@@ -51,7 +51,7 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
-| 2026-12-19 | (this change) | Engine wire envelopes: channel policies (direction, labels, replay window), counterparties resolved by `partner_org_id` (new column, change row 63, validated on MySQL 8.4), partner public keys, replay store with atomic sequence advance, endpoint binding on receipt; internal traffic with shared keys |
+| 2026-12-19 | `575dc5b` | Engine wire envelopes: channel policies (direction, labels, replay window), counterparties resolved by `partner_org_id` (new column, change row 63, validated on MySQL 8.4), partner public keys, replay store with atomic sequence advance, endpoint binding on receipt; internal traffic with shared keys |
 | 2026-12-19 | `6520699` | Runtime engine and key resolver: field policies, current and stored key versions, `nfc_trim_lower`-style normalization (rules defined in Blueprint 8.4, change row 62), key cache with TTL and invalidation, private-key fingerprint checks, write-only (Mode B) deployments; in-memory reference adapter with development provisioning |
 | 2026-12-19 | `81c65e0` | Sans-I/O core, files: constant-memory sealing, progressive and ranged opening (file signature verified before any decapsulation; each chunk's hash before its plaintext), whole-file stream verification; fixed composite signing and hybrid decapsulation to use the providers that hold each private-key component |
 | 2026-12-19 | `08c78f5` | Sans-I/O core, wire envelopes: strict `WIRE:v1` parsing (all 10 conformance cases), seal/open on `b2b`, `webhook`, `ws`, `wt` (with stream framing) in the Section 9.5 receiver order; replay state passed in and recorded by the caller only after success; Appendix B.5 envelope verifies |
