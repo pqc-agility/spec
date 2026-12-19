@@ -877,6 +877,36 @@
       }
     },
     {
+      "id": "audit-details-jcs-001",
+      "domain": "AUDIT_EVENT:v1",
+      "section": "interfaces/contracts.md 4.4",
+      "operation": "jcs_details_v1",
+      "description": "details_json canonical form (RFC 8785 JCS, integers only): members sorted by UTF-16 code units (U+1F600 sorts before U+FF01), no whitespace, RFC 8785 escaping. The stored text may differ; verifiers parse and canonicalize again.",
+      "cases": [
+        {
+          "input": "{ \"reason\" : \"retire\",  \"correlation_id\": \"0190f1a2-9000-7a01-8b02-0123456789ab\", \"n\": 42 }",
+          "canonical": "{\"correlation_id\":\"0190f1a2-9000-7a01-8b02-0123456789ab\",\"n\":42,\"reason\":\"retire\"}"
+        },
+        {
+          "input": "{\"b\":[1,{\"z\":true,\"a\":null}],\"a\":\"line\\nbreak \\\"q\\\" \\\\ \\u0001 \\u007f é €\"}",
+          "canonical": "{\"a\":\"line\\nbreak \\\"q\\\" \\\\ \\u0001  é €\",\"b\":[1,{\"a\":null,\"z\":true}]}"
+        },
+        {
+          "input": "{\"！\":\"fullwidth\",\"😀\":\"emoji\",\"a\":-9007199254740993}",
+          "canonical": "{\"a\":-9007199254740993,\"😀\":\"emoji\",\"！\":\"fullwidth\"}"
+        },
+        {
+          "input": "{}",
+          "canonical": "{}"
+        }
+      ],
+      "invalid": [
+        "{\"x\":1.5}",
+        "{\"x\":1e3}",
+        "not json"
+      ]
+    },
+    {
       "id": "audit-chain-001",
       "domain": "AUDIT_EVENT:v1",
       "section": "interfaces/contracts.md 4.4",

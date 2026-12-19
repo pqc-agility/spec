@@ -199,6 +199,39 @@ for e in events:
     row = hashlib.sha256(prev + canonical(fields)).digest()
     chain.append({'fields': fields, 'expected': {'prev_row_hash': prev.hex(), 'row_hash': row.hex()}})
     prev = row
+# RFC 8785 (JCS) for audit details: members sorted by UTF-16 code units, no whitespace, RFC 8785
+# string escaping; numbers restricted to integers.
+def jcs(v):
+    if v is None:
+        return 'null'
+    if v is True:
+        return 'true'
+    if v is False:
+        return 'false'
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, float):
+        raise ValueError('details_json numbers must be integers')
+    if isinstance(v, str):
+        return json.dumps(v, ensure_ascii=False)
+    if isinstance(v, list):
+        return '[' + ','.join(jcs(x) for x in v) + ']'
+    if isinstance(v, dict):
+        return '{' + ','.join(json.dumps(k, ensure_ascii=False) + ':' + jcs(v[k]) for k in sorted(v, key=lambda k: k.encode('utf-16-be'))) + '}'
+    raise TypeError(type(v))
+
+jcs_cases = [
+    '{ "reason" : "retire",  "correlation_id": "0190f1a2-9000-7a01-8b02-0123456789ab", "n": 42 }',
+    '{"b":[1,{"z":true,"a":null}],"a":"line\\nbreak \\"q\\" \\\\ \\u0001 \\u007f \u00e9 \u20ac"}',
+    '{"\uff01":"fullwidth","\U0001f600":"emoji","a":-9007199254740993}',
+    '{}',
+]
+jcs_invalid = ['{"x":1.5}', '{"x":1e3}', 'not json']
+vectors.append({'id': 'audit-details-jcs-001', 'domain': 'AUDIT_EVENT:v1', 'section': 'interfaces/contracts.md 4.4', 'operation': 'jcs_details_v1',
+                'description': 'details_json canonical form (RFC 8785 JCS, integers only): members sorted by UTF-16 code units (U+1F600 sorts before U+FF01), no whitespace, RFC 8785 escaping. The stored text may differ; verifiers parse and canonicalize again.',
+                'cases': [{'input': c, 'canonical': jcs(json.loads(c))} for c in jcs_cases],
+                'invalid': jcs_invalid})
+
 vectors.append({'id': 'audit-chain-001', 'domain': 'AUDIT_EVENT:v1', 'section': 'interfaces/contracts.md 4.4', 'operation': 'audit_chain_v1',
                 'description': 'Two chained audit events: row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.',
                 'events': chain})

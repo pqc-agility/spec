@@ -91,6 +91,24 @@ for v in canon['vectors']:
         check(vid + ' signed input', hashlib.sha512(signed).hexdigest() == exp['signed_input_sha512'])
         check(vid + ' file_ds', fds.hex() == exp['file_ds_hex'])
         check(vid + ' object', len(footer) == exp['footer_length'] and len(obj) == exp['object_length'] and hashlib.sha256(obj).hexdigest() == exp['object_sha256'])
+    elif op == 'jcs_details_v1':
+        # Independent check: json.dumps with sorted keys, then reorder members by UTF-16 code units.
+        def jcs_canon(x):
+            if isinstance(x, dict):
+                return '{' + ','.join(json.dumps(k, ensure_ascii=False) + ':' + jcs_canon(x[k]) for k in sorted(x, key=lambda k: [ord(u) for u in k.encode('utf-16-be').decode('latin-1')])) + '}'
+            if isinstance(x, list):
+                return '[' + ','.join(jcs_canon(i) for i in x) + ']'
+            if isinstance(x, float):
+                raise ValueError('float')
+            return json.dumps(x, ensure_ascii=False)
+        for i, c in enumerate(v['cases']):
+            check(f'{vid} case {i}', jcs_canon(json.loads(c['input'])) == c['canonical'])
+        for i, bad in enumerate(v['invalid']):
+            try:
+                jcs_canon(json.loads(bad))
+                check(f'{vid} invalid {i} rejected', False)
+            except ValueError:
+                check(f'{vid} invalid {i} rejected', True)
     elif op == 'audit_chain_v1':
         prev = bytes(32)
         for i, e in enumerate(v['events']):

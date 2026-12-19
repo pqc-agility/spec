@@ -307,7 +307,7 @@ enum Encoding { BASE64 | HEX }
 
 **Required behaviour (provisioning)**
 * Each operation is one transaction: lock the audit chain head first (`SELECT ... FOR UPDATE`, which serializes provisioning writers), lock and change the target rows (incrementing `record_version`), write a full snapshot of every changed row to its `*_history` table referencing the operation's audit event, append the audit events, and advance the head.
-* The audit `row_hash` covers `details_json` exactly as the database stores it (MySQL normalizes JSON), so `verifyChain` recomputes every hash from the stored rows, checks each link and the head, and detects events outside the chain.
+* The audit `row_hash` covers the canonical form of `details_json` (RFC 8785, JSON Canonicalization Scheme, integers only; Section 4.4), not the database's text: databases reformat stored JSON (MySQL, PostgreSQL `jsonb`), so `verifyChain` parses each stored value, canonicalizes it again, recomputes every hash, checks each link and the head, and detects events outside the chain. The same rule holds for every storage adapter, and logs stay verifiable across databases and versions.
 * New key versions use only registry entries that are `supported`, selectable on their own, of the purpose's type, and not verify-only (`legacy_verify_only`); the profile check belongs to `IPolicyEvaluator`. Key material is stored before the transaction (secret stores cannot join it); a `destroyed` version's material is deleted after the status change commits.
 * `profile = production` refuses the `dev_database_table` secret store.
 * Rotation: `approveRotation` requires an actor other than the one who planned the job (two-person rule); validation results are recorded while the job is running or validating; `cutOver` requires `ready_for_cutover` (at least one check, all passed) and moves the old version to `disabled` in the same transaction.
@@ -562,6 +562,8 @@ enum ChangeType { insert | update | delete }
 
 ### 4.4 Audit Hash Chain
 `row_hash = SHA-256(prev_row_hash || AUDIT_EVENT:v1 input)`, where `prev_row_hash` is the previous row's 32-byte hash (32 zero bytes for the first row; the chain order is defined by these links, not by a sequence number) and the input is the canonical encoding (Blueprint Section 9.1) of: `AUDIT_EVENT:v1`, `audit_event_id`, `event_type`, `org_id`, `key_label`, `key_version` (`uint32`, zero-length if absent), `target_table`, `target_id`, `old_value`, `new_value`, `request_ref`, `details_json` (UTF-8 exactly as stored), `actor_sm_memb_id`, `event_datetime_epoch` (`uint64`). Hashes are stored as lowercase hex. The chain detects modification of past events; anchoring the latest `row_hash` outside the database (signed checkpoints or a tamper-evident store) is recommended.
+
+`details_json` enters the input in its canonical form: RFC 8785 (JSON Canonicalization Scheme) with numbers restricted to integers, so every database that preserves JSON values reproduces it (vector `audit-details-jcs-001`). Details never contain key material or personal data.
 
 ---
 

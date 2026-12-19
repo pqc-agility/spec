@@ -73,6 +73,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 64 | **Compound blind index defined:** `BLIND_INDEX_COMPOUND:v1` over the policy's ordered columns, each normalized with the field's rule; conformance vector `blind-index-compound-001`. | 8.4, 9.1, 9.3 |
 | 65 | **Mode C key-encryption key:** subject keys are wrapped under a dedicated per-version KEK (`message_encryption_keys.subject_kek_ref`), never under the data key (SP 800-57 key separation); Mode C requires a Mode A label; `IKeyWrapper` port with local and KMS-held adapters. Mode C values are signed as `DB_FIELD_SUBJECT:v1` (binds `data_subject_id` and `subject_key_id`; vector `db-field-subject-001`). | 9.1, 9.2, 9.8 |
 | 66 | **KMS-held KEKs:** HashiCorp Vault / OpenBao Transit adapter (`KMS-TRANSIT`) with associated data `SUBJECT_KEK:v1`; `data_subject_keys.wrapped_key` widened to 512 characters for KMS ciphertexts; blocking and asynchronous forms of the ports described in the contracts' Execution Model. | 9.1, 9.2 |
+| 67 | **Database-independent audit hashes:** `details_json` is hashed in its RFC 8785 canonical form (integers only) and canonicalized again on verification, so the audit chain verifies on any database and across database versions; vector `audit-details-jcs-001`. | 9.1; contracts 4.4 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
