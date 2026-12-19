@@ -94,7 +94,8 @@
 
 ### Specification and data
 * **Policy pack verification to-do** (from the [2026.12.0 README](../policy-packs/core/2026.12.0/README.md)): BSI TR-02102-1 hybrid wording and rules; UK NCSC dates and milestones; CSA 2028 milestone and advisory date; FIPS 203/204/205 approvals against the standards; OMB M-26-15 and EO 14412 deadlines; RBI Q-SAFE title, date, December 2027 milestone, recommendation numbers; CERT-In BOM Guidelines v2.0 legal force; MAS consultation title and date.
-* Storage sizing and performance guide.
+* Storage sizing and performance guide, including data volumes per library table (small: key metadata, policy, history, audit; large: `crypto_envelopes` sidecar, `data_subject_keys`, replay guard), where distribution in sharded databases follows the host identifier each large table is looked up by (`record_pk`, `data_subject_id`, `message_id`), and the bucketed UUIDv8 layout as an option alongside database-side hashing.
+* Caching guidance for future storage and cache adapters: shared caches hold protected values or key references only, never plaintext; decrypted data stays in process memory under a bounded lifetime.
 * Architecture diagram refresh (three key tables, provider chain, policy layer).
 * Policy packs may move to a dedicated repository once library releases begin.
 
