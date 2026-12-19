@@ -66,6 +66,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 57 | **Portable stored-key formats and KMAC256 parameters:** one stored private-key format per algorithm (FIPS 203 expanded ML-KEM keys with the hash check, ML-DSA seeds, FIPS 205 SLH-DSA keys, RFC 8032 seeds, P-384 scalars, and composite and hybrid concatenations), so keys move between cryptographic providers without re-keying; `KMAC256` blind indexes use a 512-bit output and an empty customization string. | 9.2, 9.3 |
 | 58 | **Classical algorithms only as hybrid components; registry lifecycle:** new key versions use pure post-quantum or hybrid algorithms; standalone `Ed25519` becomes verify-only like `RSA-4096`; `MLDSA87-ECDSA-P384-SHA512` is opt-in (disabled in every preloaded profile from pack 2026.12.3); `registry_status` gains `deprecated` (no new key versions in any role) before `withdrawn` (removed in a later major release); packs revise preloaded defaults through `setting_revisions`, which never override an organization's own settings. | 7.2, 7.3, 7.6, 9.2 |
 | 59 | **RFC 10073 test vectors adopted:** the published vectors for the three registry composites and for ML-DSA-65/87 are part of the conformance suite (`conformance/vectors/external/rfc10073/`); the ECDSA P-384 component private key is stored as the RFC 10073 DER `ECPrivateKey` instead of a raw scalar. | 9.2; conformance |
+| 60 | **Sans-I/O execution model:** a synchronous cryptographic core with no I/O (the FFI surface), a cached key resolver, and persistence adapters in synchronous and asynchronous forms; the library never owns or nests an async runtime; business data is persisted by the host. PHP gains native `ML-KEM-768` through `sodium_compat` 2.6. | 6.4; contracts (Execution Model) |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -272,13 +273,15 @@ Backend selection is configuration (`crypto_backend = native | core | auto`, plu
 | **Node.js / TypeScript** | `node:crypto` (24.7+, OpenSSL 3.5) | `napi-rs` | Native first, core for composite signatures | |
 | **Python** | `cryptography` 48+ (ML-KEM, ML-DSA) | `PyO3` | Native for ML-KEM / ML-DSA, core for SLH-DSA and composite | |
 | **Go** | `crypto/mlkem` (1.24+), `crypto/mldsa` (1.26+) | cgo | Native first, core for SLH-DSA and composite | cgo complicates cross-compilation |
-| **PHP** | None in core | PHP FFI | **Core only** | |
+| **PHP** | `sodium_compat` 2.6+ (pure PHP; PHP 8.5+): `ML-KEM-768`, X-Wing, ML-DSA-44 | PHP FFI | Native for `ML-KEM-768`; core for ML-DSA-65/87, SLH-DSA, and composites | ML-DSA-44 and X-Wing are outside the registry |
 | **Ruby** | Unconfirmed | Ruby FFI | **Core only** | |
 | **Rust** | The Rust core itself | — | Native | Backends: `aws-lc-rs`, `openssl`, RustCrypto |
 | **C / C++** | OpenSSL 3.5+, AWS-LC, BoringSSL | Rust core C ABI | Either | |
 | **Swift** (Apple platforms) | CryptoKit (OS 26: ML-KEM, ML-DSA, X-Wing) | Rust core C ABI via Swift C interop | Native first, core for SLH-DSA | |
 
 Current versions and support details are maintained in the [Runtime & Provider Compatibility Matrix](compatibility/runtime-and-provider-matrix.md).
+
+**Execution model:** the cryptographic core performs no I/O. It takes resolved keys and metadata and returns bytes, synchronously, so the same core serves synchronous and asynchronous Rust applications and every language that calls it through FFI, without the library starting or nesting an async runtime. Key resolution and persistence sit behind the repository ports, with synchronous and asynchronous adapters; protected business data is persisted by the host in its own transaction ([interface contracts, Execution Model](../interfaces/contracts.md#execution-model-sans-io-core)).
 
 ---
 

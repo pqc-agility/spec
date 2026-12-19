@@ -16,6 +16,47 @@ The library is organized as **ports and adapters**. Application code calls the *
  IStorageBindingAdapter · IDataSubjectKeyRepository · IAuditLog · IRotationJobRepository · IClock · IIdGenerator
 ```
 
+### Execution Model (sans-I/O core)
+
+The library separates computation from input/output so that one design serves synchronous and asynchronous Rust hosts and every language that calls the Rust core through FFI, whatever its concurrency model.
+
+| Layer | Contents | I/O | Offered as |
+| :--- | :--- | :--- | :--- |
+| **Crypto core** (`ICryptoCore`) | Canonical encoding, encryption, signatures and MACs, key derivation, envelope and file framing, verify-before-decrypt | **None**: no database, network, file, or clock access; callers pass resolved keys, metadata, and the current time | Synchronous functions; thread-safe; the FFI surface |
+| **Resolution** (`IKeyResolver`) | Field and channel policy lookup, key metadata, secrets-store access, caching (`key_cache_ttl_seconds`) | Through the ports in Section 4 | Synchronous, and asynchronous for Rust hosts |
+| **Persistence** | Library-owned stores (key metadata, policy, audit, history, replay guard) through repository adapters; protected business data written by the host | Through adapters | Library-owned: synchronous and asynchronous adapters. Business data: the host's own driver, ORM, and transaction |
+
+* `ICryptoAgilityEngine` (Section 1.2) is the composition of resolution and the crypto core, offered in a synchronous form for every language and an asynchronous form for Rust hosts.
+* **The library never starts, owns, or nests an async runtime** inside a host's runtime. Asynchronous adapters are written against the host's runtime where the database driver allows; synchronous adapters are the default behind FFI.
+* **Host-implemented ports:** a host may implement the repository ports in its own language (for example, with its own asynchronous driver) and pass the resolved keys and metadata into the crypto core. The byte formats and conformance vectors are identical either way.
+* **Long-running calls:** most core operations complete in well under a millisecond; SLH-DSA signing and large files take longer. Hosts with an event loop run such calls on worker threads (`spawn_blocking` in Rust, `run_in_executor` in Python, `Task.Run` in .NET, worker threads in Node.js). Files are processed chunk by chunk, so each call is bounded.
+
+```text
+interface ICryptoCore {                            // sans-I/O, synchronous, deterministic apart from fresh randomness
+  protectField(keys: ResolvedFieldKeys, ctx: FieldContext, plaintext: Bytes) -> ProtectedValue
+  openField(keys: ResolvedFieldKeys, ctx: FieldContext, value: ProtectedValue) -> Bytes   // verifies first
+  blindIndexes(keys: List<ResolvedKey>, ctx: FieldContext, normalizedPlaintext: String) -> List<Bytes>
+  sealWire(keys: ResolvedWireKeys, message: WireMessage, now: Instant) -> WireEnvelope
+  openWire(keys: ResolvedWireKeys, envelope: WireEnvelope, now: Instant) -> WireMessage   // replay state checked by the caller's IReplayGuardStore
+  // Files and log fields follow the same pattern: resolved keys in, bytes out.
+}
+
+interface IKeyResolver {                           // cached; synchronous and asynchronous forms
+  resolveForWrite(ctx: FieldContext, orgId?: Uuid) -> ResolvedFieldKeys          // current active version
+  resolveForRead(ctx: FieldContext, binding: KeyBinding) -> ResolvedFieldKeys     // version named by the stored value
+  invalidate(binding: KeyBinding)                                                   // on rotation, revocation, or erasure
+}
+
+record ResolvedKey {
+  binding: KeyBinding                              // org_id, key_label, key_version
+  algorithm: String                                // registry algorithm_name, from the metadata store
+  status: KeyStatus                                // active | verify_decrypt_only | ...
+  privateOrSecret?: KeyHandle                      // absent when only a public key is needed
+  publicKey?: Bytes
+}
+record ResolvedFieldKeys { encryption: ResolvedKey; authentication: ResolvedKey; blindIndex: List<ResolvedKey> }
+```
+
 ---
 
 ## 1. Runtime Operations
@@ -367,8 +408,9 @@ interface IRotationJobRepository {
 
 interface IClock { now() -> Instant }              // injectable for tests and replay windows
 
-interface IIdGenerator {                          // UUIDv7 by default; UUIDv8 pluggable per deployment
-  newId() -> Uuid                                 // lowercase canonical 36-character form
+interface IIdGenerator {                          // UUIDv7 by default; UUIDv8 pluggable per deployment; never UUIDv4
+  newId() -> Uuid                                 // lowercase canonical 36-character form; monotonic within a millisecond
+                                                  // (RFC 9562 Section 6.2); random bits from a CSPRNG
   version() -> UInt32                             // 7 or 8
 }
 
