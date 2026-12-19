@@ -348,6 +348,11 @@ record EffectivePolicy {
   earliestMilestones: List<MilestoneDue>        // strictest-wins combination, Section 7.4
 }
 
+**Required behaviour (policy)**
+* **Assignments:** for a subject, the assignments sharing the latest `effective_from` on or before the date form the active set (several profiles can apply together; a later set replaces an earlier one); a tenant's own assignments take precedence over the `default` assignments.
+* **New key versions:** every algorithm of the key set (cipher, KEM, signature or MAC, blind index, subject KEK) must be enabled by every assigned profile and have the effective status `approved` or `acceptable` under it; `approved_hybrid_only`, `legacy_use`, `deprecated`, and `disallowed` are refused. Provisioning refuses a tenant with no assigned profile.
+* **Findings** (`evaluate`), per active key version and algorithm: `algorithm_not_permitted` (`legacy_use`, `deprecated`, `disallowed`), `hybrid_required` (`approved_hybrid_only` used on its own), `other` (no longer enabled by the profile), and `milestone_due` for a scheduled rule that will stop new use (external date, internal date = minus the planning lead time); per profile: upcoming milestones, requirements, and enabled algorithms its publications do not permit; and `out_of_band_change` for current rows that differ from their latest history snapshot. Severity follows the deciding publication (Section 7.5 of the blueprint). A finding that matches an open action (`proposed`, `approved`, `in_progress`) is not recorded again. Actions move `proposed -> approved | dismissed`, `approved -> in_progress | done | dismissed`, `in_progress -> done | dismissed`, with history and audit events.
+
 interface IPolicyAdministration {
   // Validates the pack (schemas/policy-data-pack-v1.schema.json and reference checks), inserts
   // only rows that do not exist (deterministic UUIDv8 identifiers), writes history snapshots for

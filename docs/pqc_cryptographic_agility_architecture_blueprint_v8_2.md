@@ -76,6 +76,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 67 | **Database-independent audit hashes:** `details_json` is hashed in its RFC 8785 canonical form (integers only) and canonicalized again on verification, so the audit chain verifies on any database and across database versions; vector `audit-details-jcs-001`. | 9.1; contracts 4.4 |
 | 68 | **AWS KMS key-encryption keys:** `KMS-AWS` adapter binding wrapped subject keys through the KMS encryption context; FIPS endpoints supported. | 9.2 |
 | 69 | **Object-storage range reads:** S3-compatible reader for `FILE:v1` objects, pinned to the object version (`If-Match`), exact-range responses; SigV4 signing shared by the AWS adapters. | 9.4 |
+| 70 | **Profile assignment semantics and evaluator findings:** the assignments sharing the latest `effective_from` form a subject's active profile set (tenant over default); new key versions need algorithms enabled and `approved` or `acceptable` under every assigned profile; finding types and de-duplication of open actions specified. | 7.4, 7.5 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.

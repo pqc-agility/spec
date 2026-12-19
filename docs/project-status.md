@@ -51,6 +51,7 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
+| 2026-12-19 | (this change) | Policy evaluator: `policy` module in the core (resolution per publication over time, strictest wins, earliest milestone, new-key checks, findings with Section 7.5 severities; all 12 algorithm and 6 milestone vectors pass), MySQL loader and assignment resolution, `assign_profile`, `evaluate_policy` (transition actions with history and audit, no duplicates of open actions, out-of-band changes detected against history), action workflow, and policy enforcement in `add_key_version`; the CI MySQL job imports pack 2026.12.3 and runs a policy-admin test user. Not yet: `validated_module_required` findings (need runtime provider data) |
 | 2026-12-19 | `7bf6472` | Object storage: `pqc-agility-objectstore-s3` (S3-compatible `RangeReader` pinned to the object's `ETag` with `If-Match`, exact 206 ranges, small-object upload, path-style or virtual-hosted) and `pqc-agility-aws-sigv4` (signing shared with the KMS adapter); tested against SeaweedFS 4.56, which verifies signatures (MinIO's community images are no longer published), in a new CI job; Azure Blob and Google Cloud Storage readers follow the same pattern |
 | 2026-12-19 | `d65938c` | AWS KMS key-wrapping adapter `pqc-agility-keywrap-awskms` (blocking, own SigV4 signing checked against AWS's published examples, encryption-context binding, FIPS endpoint option, credentials from a pluggable source); tested against the `nsmithuk/local-kms` 3.11.7 emulator in a new CI job; Google Cloud KMS and Azure Key Vault deferred to deployments that use them (no reliable local emulators; must be verified against the live services) |
 | 2026-12-19 | `949f2d0` | Database-independent audit hashes: `details_json` hashed in RFC 8785 (JCS) canonical form, integers only, and canonicalized again on verification (change row 67, vector `audit-details-jcs-001`, verified with MySQL's reformatted JSON and a forged value) |
@@ -73,7 +74,7 @@
 
 ## Next (in order)
 
-1. **Next:** the policy evaluator; retention-aware erasure; erasure follow-through (blind-index clearing, erasure events) once a storage binding adapter exists; the policy evaluator (profile checks for new key versions).
+1. **Next:** retention-aware erasure; erasure follow-through (blind-index clearing, erasure events) once a storage binding adapter exists; the policy evaluator (profile checks for new key versions).
 2. **Track upstream safe APIs** in the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`. Status on 2026-12-19: ML-KEM bindings and high-level API (rust-openssl #2405, #2636, #2648, #2649) open since 2025–2026; `EVP_MAC` wrappers (#2512) open since October 2025; nothing yet for message signing with a context string or SLH-DSA. Policy: `ffi.rs` stays the implementation until a *released* `openssl` version provides an equivalent API; switch one function at a time, only after the full suite (KATs, ACVP, RFC 10073, FIPS mode, Valgrind) passes against that release. Supporting those PRs (review, tests, or a new PR) is optional and posted only with the maintainer's approval of this project.
 
 ## Planned (backlog)
