@@ -51,6 +51,7 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
+| 2026-12-19 | (this change) | KMS-held KEKs: `pqc-agility-keywrap-transit` (HashiCorp Vault / OpenBao Transit, blocking), associated data `SUBJECT_KEK:v1`, HTTPS-only, no redirects, bounded timeouts and retries, token file for agent sinks; tested against OpenBao 2.7.3 and Vault 2.2.2 (CI job); `wrapped_key` widened (change row 66, validated on MySQL 8.4); blocking/asynchronous forms described in the contracts |
 | 2026-12-19 | `29c893c` | Mode C (per-data-subject keys): dedicated per-version KEK (`subject_kek_ref`, change row 65, validated on MySQL 8.4), `IKeyWrapper` port with the local AES-256-KW adapter, values signed as `DB_FIELD_SUBJECT:v1` (binds `data_subject_id` and `subject_key_id`), erasure with legal holds, re-wrap after rotation, subject-key cache |
 | 2026-12-19 | `879b47d` | Compound blind indexes: `BLIND_INDEX_COMPOUND:v1` defined (change row 64, vector `blind-index-compound-001`), engine write and query paths over the policy's ordered columns |
 | 2026-12-19 | `575dc5b` | Engine wire envelopes: channel policies (direction, labels, replay window), counterparties resolved by `partner_org_id` (new column, change row 63, validated on MySQL 8.4), partner public keys, replay store with atomic sequence advance, endpoint binding on receipt; internal traffic with shared keys |
@@ -64,14 +65,15 @@
 
 ## Next (in order)
 
-1. **Complete the engine:** KMS-held KEK adapters for Mode C (HashiCorp Vault / OpenBao Transit first, then AWS KMS; see backlog) and engine-level files (streams and ranged readers); caching of wire keys; then the MySQL store crate and the asynchronous port variants.
+1. **Complete the engine:** engine-level files (streams and ranged readers); caching of wire keys; then the MySQL store crate and the asynchronous port variants.
 2. **Track upstream safe APIs** in the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`. Status on 2026-12-19: ML-KEM bindings and high-level API (rust-openssl #2405, #2636, #2648, #2649) open since 2025–2026; `EVP_MAC` wrappers (#2512) open since October 2025; nothing yet for message signing with a context string or SLH-DSA. Policy: `ffi.rs` stays the implementation until a *released* `openssl` version provides an equivalent API; switch one function at a time, only after the full suite (KATs, ACVP, RFC 10073, FIPS mode, Valgrind) passes against that release. Supporting those PRs (review, tests, or a new PR) is optional and posted only with the maintainer's approval of this project.
 
 ## Planned (backlog)
 
 ### Library
 * **Runtime engine** (`ICryptoAgilityEngine`): field, blind-index, file, log-field, and wire-envelope operations over the provider chain and metadata store; held to the existing end-to-end tests and the `wire-envelope-v1.json` suite.
-* **KMS-held KEK adapters** (`IKeyWrapper`) for Mode C: HashiCorp Vault and OpenBao Transit (one API, tested against an OpenBao dev server), then AWS KMS, Google Cloud KMS, Azure Key Vault; separate crates, since they perform network I/O (HTTP client and authentication choices follow the asynchronous-port decision). Secret stores such as AWS Secrets Manager or Vault/OpenBao KV already work through `ISecretKeyStore` with the local wrapper. Each records its method in `wrap_algorithm_name`; migrating between wrappers re-wraps through the existing `rewrap` path.
+* **KMS-held KEK adapters** (`IKeyWrapper`) for Mode C: Transit done (blocking); next AWS KMS, then Google Cloud KMS and Azure Key Vault, each as a separate crate with the same tests (live or emulated service, fault injection). Asynchronous variants with the asynchronous ports.
+* **Asynchronous ports** (decided: blocking first, asynchronous later, contracts Execution Model): `AsyncEngine` and runtime-neutral `async fn` port traits over the same sans-I/O core and decision steps; a bridge that runs blocking adapters on the host's blocking pool; asynchronous adapters per driver; the shared behavioural suite runs against both forms. Secret stores such as AWS Secrets Manager or Vault/OpenBao KV already work through `ISecretKeyStore` with the local wrapper. Each records its method in `wrap_algorithm_name`; migrating between wrappers re-wraps through the existing `rewrap` path.
 * **Erasure follow-through:** `IStorageBindingAdapter.clearBlindIndexesForSubject` and the audit erasure event are the caller's steps today; wire them into an erasure service once the storage binding adapter exists. `replayErasureEvents` after restores.
 * **Policy evaluator** verified by `policy-resolution-v1.json`; transition actions.
 * **C ABI crate** and first language bindings (`unsafe` permitted under the same rules).
@@ -119,6 +121,7 @@
 
 | Decision | Rationale | Where recorded |
 | :--- | :--- | :--- |
+| Blocking ports and adapters first; asynchronous form later over the same sans-I/O core; no async runtime inside other languages' processes | One behaviour and byte format for every host; the host's runtime does I/O; form chosen in code, adapters by configuration | Contracts, Execution Model |
 | Two-step encrypt-then-sign/MAC; verify before decrypt | Independent key lifecycles, auditability, no single-step AEAD | Blueprint Sections 2, 9 |
 | Per-purpose keys by default; Mode B KEM envelope and Mode C per-data-subject keys optional | Simplicity by default; writer-cannot-read and erasure when needed | Blueprint 9.2, 9.8 |
 | `AES-256-CTR` default; `XCHACHA20` supported but disabled in every profile | FIPS-approved default; no authority endorses XChaCha20 | Blueprint 7.2, 9.2 |
