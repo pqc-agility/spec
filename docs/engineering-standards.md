@@ -45,7 +45,7 @@ Workspace Clippy lints (`core-rust/Cargo.toml`, `[workspace.lints.clippy]`) **de
 ### 3.2 Unsafe Code
 * **Default:** `unsafe_code = "forbid"` for every crate.
 * **Permitted exceptions (two crates only):**
-  1. The OpenSSL provider crate, for direct calls to OpenSSL functions not yet exposed safely by the `openssl` crate (KEM encapsulation, ML-DSA with a context string, SLH-DSA, KMAC).
+  1. The OpenSSL provider crate (`core-rust/crates/pqc-agility-provider-openssl/src/ffi.rs`, in use), for direct calls to OpenSSL functions not yet exposed safely by the `openssl` crate (KEM encapsulation, message signing with a context string, SLH-DSA keys, KMAC, FIPS status). The crate also denies `clippy::multiple_unsafe_ops_per_block`, so each `unsafe` block holds one operation, and CI runs its tests under Valgrind with the FIPS provider enforced.
   2. The C ABI crate used by language bindings, whose exported functions necessarily accept raw pointers.
 * **Rules for those crates:**
   - `unsafe` is confined to one module (`ffi.rs`); the crate otherwise denies it.

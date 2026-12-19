@@ -51,12 +51,14 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
+| 2026-12-19 | (this change) | OpenSSL 3.5+ backend (`pqc-agility-provider-openssl`): FIPS provider capable; passes known-answer, conformance, ACVP, RFC 10073, and RustCrypto interop tests in the default configuration and with the OpenSSL FIPS Provider 3.5.9 enforced; FFI module checked under Valgrind; CI builds OpenSSL 3.5.9 with `enable-fips` |
 | 2026-12-19 | `9057ecf` | NIST ACVP vectors pass: provider-level on both backends (key import, decapsulation, key checks, verification) and library-level in RustCrypto (key generation from seeds, deterministic encapsulation, deterministic and given-randomness signing) |
 | 2026-12-19 | `bfb7490` | RFC 10073 published vectors pass on both backends; RustCrypto stores the P-384 key as DER `ECPrivateKey` |
 
 ## Next (in order)
 
-1. **OpenSSL FIPS backend** (`pqc-agility-provider-openssl`). Requires OpenSSL 3.5+ with the FIPS provider; `unsafe` permitted only in its `ffi.rs` under the rules in the [engineering standards](engineering-standards.md#32-unsafe-code); Linux CI job building OpenSSL with `enable-fips` and running tests under a memory-error detector. Upstream safe wrappers to the `openssl` crate afterwards.
+1. **Implement the sans-I/O core** (`ICryptoCore`, `IKeyResolver`) and the runtime engine over it, held to the existing end-to-end tests.
+2. **Upstream safe wrappers** to the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`, then remove them locally.
 
 ## Planned (backlog)
 
@@ -124,6 +126,7 @@
 | KMAC256 with 512-bit output and empty customization string | Domain separation lives in the canonical input | Blueprint 9.3 |
 | Rust MSRV 1.89 | Current patch releases of RustCrypto crates | `core-rust` README |
 | No panics in Rust library code | Production robustness; panics must not cross into host applications | Engineering standards 3.1 |
+| OpenSSL backend outside the default workspace members; built and tested in its own CI job against OpenSSL 3.5.9 with the FIPS provider | Most systems lack OpenSSL 3.5 development files; the default build stays portable | `core-rust` README |
 | `unsafe` only in the OpenSSL provider and C ABI crates, confined and reviewed | Needed for FFI; everything else forbids it | Engineering standards 3.2 |
 | Prepared statements (bound parameters) mandatory; typed filters in document stores; ORMs only with the same guarantees | Injection resistance across SQL and NoSQL adapters | Engineering standards S13 |
 | Sans-I/O core: synchronous, no I/O, the FFI surface; resolution and persistence behind ports with sync and async adapters; no library-owned async runtime | One design for sync and async Rust hosts and every FFI language | Contracts (Execution Model); Blueprint 6.4 |

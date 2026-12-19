@@ -22,6 +22,14 @@ Validation applies to the **module**, not to a programming language. A Rust, Jav
 
 Certificate numbers and dates above combine primary sources (CMVP security policies) with secondary reports. **Confirm each entry on the [NIST CMVP validated modules search](https://csrc.nist.gov/projects/cryptographic-module-validation-program/validated-modules/search) before relying on it**, including the tested operating environments.
 
+### Observed in Testing
+Observations from the `core-rust` test suites, which run against these modules; they complement, and never replace, the security policies.
+
+| Module (build) | Offered with FIPS enforced | Not offered | Notes |
+| :--- | :--- | :--- | :--- |
+| **OpenSSL FIPS Provider 3.5.9**, built from source with `enable-fips` and `fipsinstall`, `default_properties = fips=yes` | ML-KEM-768/1024, ML-DSA-65/87 (context strings accepted), SLH-DSA-SHA2-128s/192s/256s, AES-256-CTR, AES-256 key wrap, HMAC-SHA-2, KMAC256, HKDF, SHA-2, SHAKE256, Ed25519, Ed448, ECDSA P-384 | X25519 | Passes the NIST ACVP and RFC 10073 vectors in the conformance suite with the FIPS provider enforced |
+| **AWS-LC FIPS module** (`aws-lc-rs` with the `fips` feature) | ML-KEM, AES, HMAC, HKDF, AES key wrap, SHA-2; ML-DSA without context strings | ML-DSA context strings (RFC 10073 composites) | ML-DSA is not claimed as validated (Section 2) |
+
 ## 3. Hybrid Schemes in FIPS Mode
 NIST IR 8547 (§3.2) allows a hybrid key-establishment mode or dual signature to be FIPS 140-validated when at least one component is NIST-approved. A hybrid `X25519MLKEM768` KEM or a composite `MLDSA65-Ed25519-SHA512` signature can therefore be used in FIPS mode, provided the ML-KEM or ML-DSA component runs inside the validated module.
 
