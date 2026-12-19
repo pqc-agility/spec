@@ -51,6 +51,7 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
+| 2026-12-19 | (this change) | Sans-I/O core, wire envelopes: strict `WIRE:v1` parsing (all 10 conformance cases), seal/open on `b2b`, `webhook`, `ws`, `wt` (with stream framing) in the Section 9.5 receiver order; replay state passed in and recorded by the caller only after success; Appendix B.5 envelope verifies |
 | 2026-12-19 | `a4f7c55` | Sans-I/O core, first part (`crypto_core`): database fields, blind indexes, and log fields in Modes A, B, and C; lock-step and key-status rules; uniform `CryptoError`; tested over aws-lc-rs + RustCrypto with every tamper case and a spy proving no decryption after failed verification |
 | 2026-12-19 | `4b895d1` | OpenSSL 3.5+ backend (`pqc-agility-provider-openssl`): FIPS provider capable; passes known-answer, conformance, ACVP, RFC 10073, and RustCrypto interop tests in the default configuration and with the OpenSSL FIPS Provider 3.5.9 enforced; FFI module checked under Valgrind; CI builds OpenSSL 3.5.9 with `enable-fips` |
 | 2026-12-19 | `9057ecf` | NIST ACVP vectors pass: provider-level on both backends (key import, decapsulation, key checks, verification) and library-level in RustCrypto (key generation from seeds, deterministic encapsulation, deterministic and given-randomness signing) |
@@ -58,7 +59,7 @@
 
 ## Next (in order)
 
-1. **Continue the sans-I/O core:** wire envelopes (`WIRE:v1`, the `wire-envelope-v1.json` suite) and files (`FILE:v1`, constant memory, ranged reads); then `IKeyResolver` with its cache and the runtime engine (`ICryptoAgilityEngine`) composing resolution and the core.
+1. **Continue the sans-I/O core:** files (`FILE:v1`, constant memory, progressive verification, ranged reads); then `IKeyResolver` with its cache and the runtime engine (`ICryptoAgilityEngine`) composing resolution and the core.
 2. **Track upstream safe APIs** in the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`. Status on 2026-12-19: ML-KEM bindings and high-level API (rust-openssl #2405, #2636, #2648, #2649) open since 2025–2026; `EVP_MAC` wrappers (#2512) open since October 2025; nothing yet for message signing with a context string or SLH-DSA. Policy: `ffi.rs` stays the implementation until a *released* `openssl` version provides an equivalent API; switch one function at a time, only after the full suite (KATs, ACVP, RFC 10073, FIPS mode, Valgrind) passes against that release. Supporting those PRs (review, tests, or a new PR) is optional and posted only with the maintainer's approval of this project.
 
 ## Planned (backlog)

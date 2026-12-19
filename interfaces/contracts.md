@@ -39,8 +39,11 @@ interface ICryptoCore {                            // sans-I/O, synchronous, det
   blindIndexes(keys: List<BlindIndexKey>, table: String, column: String, normalized: String) -> List<Bytes>
   protectLogField(keys: ResolvedFieldKeys, ctx: LogContext, plaintext: Bytes) -> ProtectedValue
   openLogField(keys: ResolvedFieldKeys, ctx: LogContext, value: ProtectedValue) -> Bytes  // verifies first
-  sealWire(keys: ResolvedWireKeys, message: WireMessage, now: Instant) -> WireEnvelope
-  openWire(keys: ResolvedWireKeys, envelope: WireEnvelope, now: Instant) -> WireMessage   // replay state checked by the caller's IReplayGuardStore
+  parseWire(json: String) -> WireEnvelope                         // receiver step 1: schema-strict
+  sealWire(keys: ResolvedWireKeys, header: WireHeader, payload: Bytes) -> WireEnvelope
+  openWire(keys: ResolvedWireKeys, envelope: WireEnvelope, ctx: WireOpenContext) -> WireOpened
+                                                   // steps 2-6 of Section 9.5; the caller records
+                                                   // messageId / sequence in IReplayGuardStore only on success
   // Files follow the same pattern: resolved keys in, bytes out.
 }
 // Normalization for blind indexes (Section 8.4) is a field-policy rule applied by the caller or
@@ -73,6 +76,18 @@ record AuthenticationKey {                         // message_digital_signature_
 record BlindIndexKey { binding: KeyBinding; status: KeyStatus; algorithm: String; key: KeyHandle }   // message_blind_index_keys
 record ResolvedFieldKeys { encryption: EncryptionKey; authentication: AuthenticationKey; blindIndex: List<BlindIndexKey> }
 record LogContext { logStream: String; fieldName: String; logEventId: Uuid }
+record ResolvedWireKeys {
+  signer: AuthenticationKey                        // (sender_org_id, signer_key_label, signer_key_version); the receiver holds
+                                                   // the counterparty's public key, or the shared MAC key
+  recipient: EncryptionKey                         // (receiver_org_id, recipient_key_label, recipient_key_version)
+}
+record WireOpenContext {                           // what the receiver knows; passed in, so the core does no I/O
+  receiverOrgId: Uuid; channel: WireChannel
+  nowEpochMs: UInt64; windowMs: UInt64             // replay_window_seconds
+  lastSequence?: UInt64                            // ws, wt: last accepted for the session (and stream)
+  messageIdSeen: Boolean                           // b2b, webhook: already in the replay store
+}
+record WireOpened { senderOrgId: Uuid; messageId?: Uuid; sequence?: UInt64; payload: Bytes }
 ```
 
 ---
