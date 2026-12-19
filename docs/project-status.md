@@ -58,7 +58,7 @@
 ## Next (in order)
 
 1. **Implement the sans-I/O core** (`ICryptoCore`, `IKeyResolver`) and the runtime engine over it, held to the existing end-to-end tests.
-2. **Upstream safe wrappers** to the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`, then remove them locally.
+2. **Track upstream safe APIs** in the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`. Status on 2026-12-19: ML-KEM bindings and high-level API (rust-openssl #2405, #2636, #2648, #2649) open since 2025–2026; `EVP_MAC` wrappers (#2512) open since October 2025; nothing yet for message signing with a context string or SLH-DSA. Policy: `ffi.rs` stays the implementation until a *released* `openssl` version provides an equivalent API; switch one function at a time, only after the full suite (KATs, ACVP, RFC 10073, FIPS mode, Valgrind) passes against that release. Supporting those PRs (review, tests, or a new PR) is optional and posted only with the maintainer's approval of this project.
 
 ## Planned (backlog)
 
