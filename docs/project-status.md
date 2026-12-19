@@ -51,6 +51,7 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
+| 2026-12-19 | (this change) | Asynchronous engine: `AsyncEngine` holds the single engine implementation over runtime-neutral asynchronous ports; the blocking `Engine` drives it over always-ready `Inline` ports (fails closed if not ready); `Offload` bridge runs blocking adapters on the host's blocking pool; Mode C read split into verify and decrypt steps; tested under Tokio (64 concurrent tasks, offloaded ports, interoperability with the blocking engine, `Send` futures) |
 | 2026-12-19 | `19aea05` | MySQL store crate `pqc-agility-store-mysql` (`mysql` 28, blocking, rustls): metadata, field and wire policies, counterparties, replay state, and subject keys over the spec schema; prepared statements only (enforced by a test); public keys checked against registered fingerprints; replay recording reports duplicates (concurrent receivers), sequence advance is one conditional row-locking `UPDATE` or an `INSERT` for a new stream (the first design, `SELECT … FOR UPDATE` then `INSERT`, deadlocked under concurrent first frames in CI), with deadlock retries; dev-only secret store and provisioner; integration tests with one database role per user (runtime, provisioning, erasure operator) in a new CI job |
 | 2026-12-19 | `587c636` | Wire key caching: own signing and recipient keys (one secrets-store load per key-cache lifetime), counterparty records, wire policies, partner key versions and keys; replay store never cached; `invalidate_counterparty`, `clear_wire_cache`, and resolver invalidation; bounded, expired entries swept |
 | 2026-12-19 | `5ac81f9` | Engine files: `protect_file` (streaming, two-chunk memory, UUIDv7 file IDs, 1 MiB default chunks), `open_file` whole-file and progressive over a `RangeReader` (seekable-stream and in-memory adapters), `open_file_range` reading only covered chunks; bounded prefix and footer, exact object length, key label required; contracts updated |
@@ -68,7 +69,7 @@
 
 ## Next (in order)
 
-1. **Complete the engine:** the asynchronous port variants; then the provisioning service for MySQL (history snapshots, audit chain, approvals) over the same prepared-statement adapter.
+1. **Complete the engine:** the provisioning service for MySQL (history snapshots, audit chain, approvals) over the same prepared-statement adapter.
 2. **Track upstream safe APIs** in the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`. Status on 2026-12-19: ML-KEM bindings and high-level API (rust-openssl #2405, #2636, #2648, #2649) open since 2025–2026; `EVP_MAC` wrappers (#2512) open since October 2025; nothing yet for message signing with a context string or SLH-DSA. Policy: `ffi.rs` stays the implementation until a *released* `openssl` version provides an equivalent API; switch one function at a time, only after the full suite (KATs, ACVP, RFC 10073, FIPS mode, Valgrind) passes against that release. Supporting those PRs (review, tests, or a new PR) is optional and posted only with the maintainer's approval of this project.
 
 ## Planned (backlog)
@@ -76,7 +77,6 @@
 ### Library
 * **Runtime engine** (`ICryptoAgilityEngine`): field, blind-index, file, log-field, and wire-envelope operations over the provider chain and metadata store; held to the existing end-to-end tests and the `wire-envelope-v1.json` suite.
 * **KMS-held KEK adapters** (`IKeyWrapper`) for Mode C: Transit done (blocking); next AWS KMS, then Google Cloud KMS and Azure Key Vault, each as a separate crate with the same tests (live or emulated service, fault injection). Asynchronous variants with the asynchronous ports.
-* **Asynchronous ports** (decided: blocking first, asynchronous later, contracts Execution Model): `AsyncEngine` and runtime-neutral `async fn` port traits over the same sans-I/O core and decision steps; a bridge that runs blocking adapters on the host's blocking pool; asynchronous adapters per driver; the shared behavioural suite runs against both forms. Secret stores such as AWS Secrets Manager or Vault/OpenBao KV already work through `ISecretKeyStore` with the local wrapper. Each records its method in `wrap_algorithm_name`; migrating between wrappers re-wraps through the existing `rewrap` path.
 * **Erasure follow-through:** `IStorageBindingAdapter.clearBlindIndexesForSubject` and the audit erasure event are the caller's steps today; wire them into an erasure service once the storage binding adapter exists. `replayErasureEvents` after restores.
 * **Policy evaluator** verified by `policy-resolution-v1.json`; transition actions.
 * **C ABI crate** and first language bindings (`unsafe` permitted under the same rules).
