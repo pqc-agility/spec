@@ -513,9 +513,12 @@ interface IPolicyRepository {                      // MySQL: policy_* tables and
 
 interface IReplayGuardStore {                      // MySQL: wire_replay_guard / wire_sequence_state, or a cache
   seen(senderOrgId: Uuid, channel: WireChannel, messageId: Uuid) -> Boolean
-  record(senderOrgId: Uuid, channel: WireChannel, messageId: Uuid, expiresAt: Instant)
+  // false if already recorded: a concurrent receiver accepted the message first, and openWire
+  // then fails as a replay. Rows remain until purged after expiresAt.
+  record(senderOrgId: Uuid, channel: WireChannel, messageId: Uuid, expiresAt: Instant) -> Boolean
   lastSequence(senderOrgId: Uuid, channel: WireChannel, sessionId: String, streamId: UInt64) -> UInt64?
   advanceSequence(senderOrgId: Uuid, channel: WireChannel, sessionId: String, streamId: UInt64, sequence: UInt64) -> Boolean  // false if not greater
+                                                   // atomic per (sender, channel, session, stream); MySQL: SELECT ... FOR UPDATE
 }
 
 interface IAuditLog {                              // MySQL: key_lifecycle_audit_log + audit_chain_head

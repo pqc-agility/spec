@@ -51,6 +51,7 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
+| 2026-12-19 | (this change) | MySQL store crate `pqc-agility-store-mysql` (`mysql` 28, blocking, rustls): metadata, field and wire policies, counterparties, replay state, and subject keys over the spec schema; prepared statements only (enforced by a test); public keys checked against registered fingerprints; replay recording reports duplicates (concurrent receivers), sequence advance locks the row; dev-only secret store and provisioner; integration tests with one database role per user (runtime, provisioning, erasure operator) in a new CI job |
 | 2026-12-19 | `587c636` | Wire key caching: own signing and recipient keys (one secrets-store load per key-cache lifetime), counterparty records, wire policies, partner key versions and keys; replay store never cached; `invalidate_counterparty`, `clear_wire_cache`, and resolver invalidation; bounded, expired entries swept |
 | 2026-12-19 | `5ac81f9` | Engine files: `protect_file` (streaming, two-chunk memory, UUIDv7 file IDs, 1 MiB default chunks), `open_file` whole-file and progressive over a `RangeReader` (seekable-stream and in-memory adapters), `open_file_range` reading only covered chunks; bounded prefix and footer, exact object length, key label required; contracts updated |
 | 2026-12-19 | `4153504` | KMS-held KEKs: `pqc-agility-keywrap-transit` (HashiCorp Vault / OpenBao Transit, blocking), associated data `SUBJECT_KEK:v1`, HTTPS-only, no redirects, bounded timeouts and retries, token file for agent sinks; tested against OpenBao 2.7.3 and Vault 2.2.2 (CI job); `wrapped_key` widened (change row 66, validated on MySQL 8.4); blocking/asynchronous forms described in the contracts |
@@ -67,7 +68,7 @@
 
 ## Next (in order)
 
-1. **Complete the engine:** the MySQL store crate and the asynchronous port variants.
+1. **Complete the engine:** the asynchronous port variants; then the provisioning service for MySQL (history snapshots, audit chain, approvals) over the same prepared-statement adapter.
 2. **Track upstream safe APIs** in the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`. Status on 2026-12-19: ML-KEM bindings and high-level API (rust-openssl #2405, #2636, #2648, #2649) open since 2025–2026; `EVP_MAC` wrappers (#2512) open since October 2025; nothing yet for message signing with a context string or SLH-DSA. Policy: `ffi.rs` stays the implementation until a *released* `openssl` version provides an equivalent API; switch one function at a time, only after the full suite (KATs, ACVP, RFC 10073, FIPS mode, Valgrind) passes against that release. Supporting those PRs (review, tests, or a new PR) is optional and posted only with the maintainer's approval of this project.
 
 ## Planned (backlog)
