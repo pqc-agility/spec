@@ -88,9 +88,16 @@ interface IKeyResolver {                           // cached; synchronous and as
   resolve(binding: KeyBinding) -> ResolvedFieldKeys  // metadata + secrets store; keys imported into the providers the chain
                                                    // selects; each private key checked against its registered public key;
                                                    // cached for key_cache_ttl_seconds
-  invalidate(binding: KeyBinding)                  // on rotation, status change, revocation, or erasure
+  invalidate(binding: KeyBinding)                  // on rotation, status change, revocation, or erasure;
+                                                   // also drops the binding's cached wire keys
   clear()
 }
+// Wire envelopes cache, for the same lifetime: this deployment's signing and recipient keys (each
+// secrets-store load happens once per lifetime), counterparty records, wire channel policies, and
+// partners' current key versions and registered keys. Only existing records are cached; the replay
+// store never is. Suspending a partner, registering or revoking its keys, or changing a policy takes
+// effect within the lifetime, or at once through the engine's invalidateCounterparty(counterpartyId)
+// or clearWireCache().
 // The engine chooses the binding: to write, the label's current active version
 // (IKeyMetadataRepository.currentVersion); to read, the binding the stored value carries, which must
 // belong to the field policy's key_label. A deployment that may only write (Mode B) has no
