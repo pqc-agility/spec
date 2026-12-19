@@ -70,6 +70,13 @@ vectors.append(mac_vec('db-field-001', 'DB_FIELD:v1', '9.3; Appendix B.2', 'Data
     F('record_pk', 'uuid', '0190f1a2-7c00-7a11-9b22-0123456789ab'), F('row_version', 'absent'),
     F('kem_ciphertext', 'absent'), F('iv', 'hex', IV), F('ciphertext', 'hex', CT)], 'ds_key'))
 
+vectors.append(mac_vec('db-field-subject-001', 'DB_FIELD_SUBJECT:v1', '9.2 (Mode C)', 'Mode C field signed input: DB_FIELD:v1 fields with data_subject_id and subject_key_id after org_id.', [
+    F('domain_tag', 'utf8', 'DB_FIELD_SUBJECT:v1'), F('org_id', 'uuid', ORG), F('data_subject_id', 'uuid', '0190f1a2-8a00-7b11-9c22-0123456789ab'),
+    F('subject_key_id', 'uuid', '0190f1a2-8b00-7c11-8d22-0123456789ab'),
+    F('key_label', 'utf8', 'patient-pii'), F('key_version', 'uint32', 1), F('table', 'utf8', 'patients'), F('column', 'utf8', 'date_of_birth'),
+    F('record_pk', 'uuid', '0190f1a2-7c00-7a11-9b22-0123456789ab'), F('row_version', 'absent'),
+    F('kem_ciphertext', 'absent'), F('iv', 'hex', IV), F('ciphertext', 'hex', CT)], 'ds_key'))
+
 vectors.append(mac_vec('db-field-002', 'DB_FIELD:v1', '9.3', 'Database field signed input with row_version and an application-scope key (org_id absent).', [
     F('domain_tag', 'utf8', 'DB_FIELD:v1'), F('org_id', 'absent'), F('key_label', 'utf8', 'customer-pii'),
     F('key_version', 'uint32', 4), F('table', 'utf8', 'customers'), F('column', 'utf8', 'email'),

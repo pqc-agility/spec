@@ -71,6 +71,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 62 | **Blind-index normalization rules defined:** `exact`, `nfc`, `nfc_trim`, `nfc_trim_lower` (NFC, trim, locale-independent Unicode lowercase); unknown rules are rejected. | 8.4 |
 | 63 | **`counterparties.partner_org_id`:** the partner's organization identifier on the wire, unique per holding tenant, so `sender_org_id` maps to a registered counterparty (Section 9.5, receiver step 3). | 8.2, 9.5 |
 | 64 | **Compound blind index defined:** `BLIND_INDEX_COMPOUND:v1` over the policy's ordered columns, each normalized with the field's rule; conformance vector `blind-index-compound-001`. | 8.4, 9.1, 9.3 |
+| 65 | **Mode C key-encryption key:** subject keys are wrapped under a dedicated per-version KEK (`message_encryption_keys.subject_kek_ref`), never under the data key (SP 800-57 key separation); Mode C requires a Mode A label; `IKeyWrapper` port with local and KMS-held adapters. Mode C values are signed as `DB_FIELD_SUBJECT:v1` (binds `data_subject_id` and `subject_key_id`; vector `db-field-subject-001`). | 9.1, 9.2, 9.8 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -503,7 +504,7 @@ Every language binding must produce byte-identical signed and MAC'd inputs, or c
    * Non-UUID primary keys (brownfield tables, typically bound through the sidecar pattern, Section 10): integer keys as their **decimal string** (no leading zeros or sign for positive values); **composite keys** as one field per key column, in the table's declared key-column order.
    * Integers (`key_version`, `row_version`, sequence numbers): 4-byte big-endian unsigned (`uint32`). 64-bit values such as `timestamp_epoch_ms` use 8-byte big-endian.
    * Absent optional fields (e.g., `org_id IS NULL`, no `kem_ciphertext`, no `row_version`): a zero-length field (`00000000`). They are never omitted.
-4. **Domain tags:** The first field is always a versioned domain tag—`DB_FIELD:v1`, `BLIND_INDEX:v1`, `BLIND_INDEX_COMPOUND:v1`, `FILE:v1`, `FILE_HEADER:v1`, `FILE_FOOTER:v1`, `FILE_CHUNK:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`, `AUDIT_EVENT:v1`. A new layout gets a new version (`v2`); verifiers select the layout from the tag.
+4. **Domain tags:** The first field is always a versioned domain tag—`DB_FIELD:v1`, `DB_FIELD_SUBJECT:v1`, `BLIND_INDEX:v1`, `BLIND_INDEX_COMPOUND:v1`, `FILE:v1`, `FILE_HEADER:v1`, `FILE_FOOTER:v1`, `FILE_CHUNK:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`, `AUDIT_EVENT:v1`. A new layout gets a new version (`v2`); verifiers select the layout from the tag.
 
 Field order for each domain is defined in Sections 9.3–9.5 and 9.7. Test vectors are in **Appendix B**.
 
@@ -562,10 +563,12 @@ The 64-byte ML-KEM seed (`d ‖ z`) is the more compact form and is preferred by
 
 **Mode C — Per-Data-Subject Key (`key_scope = 'data_subject'`, optional):**
 Use this mode for fields classified as personal data when an individual's data must be erasable on request (Section 9.8).
-1. **Subject key:** on the first write for a data subject, generate a random 256-bit subject key. Wrap it under the purpose key (the Mode A key for the same `key_label` / `key_version`) with **AES-256 Key Wrap** (NIST SP 800-38F; RFC 3394) and store the wrapped key in a `data_subject_keys` table (`data_subject_id`, `key_label`, `key_version`, wrapped key, `legal_hold`, status, audit fields).
-2. **Encrypt & authenticate:** encrypt each value with the subject key using `AES-256-CTR` and a fresh random IV, then sign as in Section 9.3.
+1. **Subject key:** on the first write for a data subject, generate a random 256-bit subject key. Wrap it with **AES-256 Key Wrap** (NIST SP 800-38F; RFC 3394) under the **subject key-encryption key (KEK)** of the purpose key version—a separate random 256-bit key referenced by `message_encryption_keys.subject_kek_ref`, provisioned and rotated with the version's other keys, and never used to encrypt data (one key, one purpose: NIST SP 800-57 Part 1, Section 5.2)—and store the wrapped key in a `data_subject_keys` table (`data_subject_id`, `key_label`, `key_version`, wrapped key, `legal_hold`, status, audit fields).
+2. **Encrypt & authenticate:** encrypt each value with the subject key using `AES-256-CTR` and a fresh random IV, then sign as in Section 9.3 with the input `DB_FIELD_SUBJECT:v1`: the `DB_FIELD:v1` fields with `data_subject_id` and `subject_key_id` (the `data_subject_keys` row, a UUIDv7) after `org_id`. A value read under another subject's identifier (for example, after a row's subject reference was altered), or under a new key created after the subject was erased, then fails verification instead of decrypting to wrong plaintext.
 3. **Read:** verify first, unwrap the subject key (cached under the key-cache lifetime, Section 8.2), and decrypt.
-4. **Purpose-key rotation:** re-wraps the subject keys under the new version; the bulk data does not need to be re-encrypted.
+4. **Purpose-key rotation:** re-wraps the subject keys under the new version's KEK (`wrapping_key_version` records which); the bulk data does not need to be re-encrypted. The previous version's KEK is retired once no subject key references it.
+* Mode C requires a Mode A purpose key (`kem_mode = 'none'`): a writer must unwrap existing subject keys, so write-only deployments (Mode B) cannot use it.
+* Wrapping goes through the `IKeyWrapper` port. The default adapter fetches the KEK through `ISecretKeyStore` (any secret store: AWS Secrets Manager, HashiCorp Vault or OpenBao KV, and others) and wraps locally in the cryptographic provider. Adapters for a KMS-held KEK (HashiCorp Vault or OpenBao Transit, AWS KMS, and others) wrap and unwrap inside the KMS, so the KEK never leaves it; `wrap_algorithm_name` records the method of each wrapped key.
 * `data_subject_id` should be a surrogate identifier (e.g., a UUIDv7), not a natural identifier such as an email address, so that erasure records and audit events contain no personal data.
 * Subject keys are random and stored, never derived from the purpose key: a key that can be re-derived cannot be destroyed.
 

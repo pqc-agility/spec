@@ -51,6 +51,7 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
+| 2026-12-19 | (this change) | Mode C (per-data-subject keys): dedicated per-version KEK (`subject_kek_ref`, change row 65, validated on MySQL 8.4), `IKeyWrapper` port with the local AES-256-KW adapter, values signed as `DB_FIELD_SUBJECT:v1` (binds `data_subject_id` and `subject_key_id`), erasure with legal holds, re-wrap after rotation, subject-key cache |
 | 2026-12-19 | `879b47d` | Compound blind indexes: `BLIND_INDEX_COMPOUND:v1` defined (change row 64, vector `blind-index-compound-001`), engine write and query paths over the policy's ordered columns |
 | 2026-12-19 | `575dc5b` | Engine wire envelopes: channel policies (direction, labels, replay window), counterparties resolved by `partner_org_id` (new column, change row 63, validated on MySQL 8.4), partner public keys, replay store with atomic sequence advance, endpoint binding on receipt; internal traffic with shared keys |
 | 2026-12-19 | `6520699` | Runtime engine and key resolver: field policies, current and stored key versions, `nfc_trim_lower`-style normalization (rules defined in Blueprint 8.4, change row 62), key cache with TTL and invalidation, private-key fingerprint checks, write-only (Mode B) deployments; in-memory reference adapter with development provisioning |
@@ -63,13 +64,15 @@
 
 ## Next (in order)
 
-1. **Complete the engine:** data-subject keys (Mode C, with erasure) and engine-level files (streams and ranged readers); caching of wire keys; then the MySQL store crate and the asynchronous port variants.
+1. **Complete the engine:** KMS-held KEK adapters for Mode C (HashiCorp Vault / OpenBao Transit first, then AWS KMS; see backlog) and engine-level files (streams and ranged readers); caching of wire keys; then the MySQL store crate and the asynchronous port variants.
 2. **Track upstream safe APIs** in the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`. Status on 2026-12-19: ML-KEM bindings and high-level API (rust-openssl #2405, #2636, #2648, #2649) open since 2025–2026; `EVP_MAC` wrappers (#2512) open since October 2025; nothing yet for message signing with a context string or SLH-DSA. Policy: `ffi.rs` stays the implementation until a *released* `openssl` version provides an equivalent API; switch one function at a time, only after the full suite (KATs, ACVP, RFC 10073, FIPS mode, Valgrind) passes against that release. Supporting those PRs (review, tests, or a new PR) is optional and posted only with the maintainer's approval of this project.
 
 ## Planned (backlog)
 
 ### Library
 * **Runtime engine** (`ICryptoAgilityEngine`): field, blind-index, file, log-field, and wire-envelope operations over the provider chain and metadata store; held to the existing end-to-end tests and the `wire-envelope-v1.json` suite.
+* **KMS-held KEK adapters** (`IKeyWrapper`) for Mode C: HashiCorp Vault and OpenBao Transit (one API, tested against an OpenBao dev server), then AWS KMS, Google Cloud KMS, Azure Key Vault; separate crates, since they perform network I/O (HTTP client and authentication choices follow the asynchronous-port decision). Secret stores such as AWS Secrets Manager or Vault/OpenBao KV already work through `ISecretKeyStore` with the local wrapper. Each records its method in `wrap_algorithm_name`; migrating between wrappers re-wraps through the existing `rewrap` path.
+* **Erasure follow-through:** `IStorageBindingAdapter.clearBlindIndexesForSubject` and the audit erasure event are the caller's steps today; wire them into an erasure service once the storage binding adapter exists. `replayErasureEvents` after restores.
 * **Policy evaluator** verified by `policy-resolution-v1.json`; transition actions.
 * **C ABI crate** and first language bindings (`unsafe` permitted under the same rules).
 * **Native implementations** where the runtime offers the needed algorithms (for example, Java, Go); PHP can use `sodium_compat` ML-KEM-768 natively but needs the Rust core for ML-DSA-65/87 and SLH-DSA.

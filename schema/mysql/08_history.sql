@@ -42,6 +42,7 @@ CREATE TABLE `message_encryption_keys_history` (
   `secret_store_provider` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `secret_store_hosting` enum('self_hosted','third_party_managed','third_party_hosted_self_managed_keys') CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `secret_key_ref` varchar(2048) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `subject_kek_ref` varchar(2048) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `public_key_ref` varchar(2048) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `public_key_fingerprint` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `certificate_ref` varchar(2048) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,

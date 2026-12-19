@@ -39,6 +39,12 @@ interface ICryptoCore {                            // sans-I/O, synchronous, det
   blindIndexes(keys: List<BlindIndexKey>, table: String, column: String, normalized: String) -> List<Bytes>
   // BLIND_INDEX_COMPOUND:v1; parts are (column, normalized value) in the policy's declared order.
   compoundBlindIndexes(keys: List<BlindIndexKey>, table: String, parts: List<(String, String)>) -> List<Bytes>
+  // Mode C (Section 9.2): encrypted with the subject key, signed as DB_FIELD_SUBJECT:v1 with the
+  // purpose key version. openSubjectField verifies before it calls subjectKey (unwrap happens after).
+  protectSubjectField(keys: ResolvedFieldKeys, subjectKey: KeyHandle, subject: SubjectKeyRef, ctx: FieldContext,
+                      plaintext: Bytes, normalizedForIndex?: String) -> ProtectedValue
+  openSubjectField(keys: ResolvedFieldKeys, subject: SubjectKeyRef, ctx: FieldContext, value: ProtectedValue,
+                   subjectKey: () -> KeyHandle) -> Bytes
   protectLogField(keys: ResolvedFieldKeys, ctx: LogContext, plaintext: Bytes) -> ProtectedValue
   openLogField(keys: ResolvedFieldKeys, ctx: LogContext, value: ProtectedValue) -> Bytes  // verifies first
   parseWire(json: String) -> WireEnvelope                         // receiver step 1: schema-strict
@@ -138,7 +144,7 @@ record FieldContext {
   columnName: String
   recordPk: RecordPk           // binds the value to its row (Section 9.3)
   rowVersion?: UInt32
-  dataSubjectId?: Uuid         // required when the field policy has key_scope = data_subject (Mode C)
+  dataSubjectId?: Uuid         // required when the field policy has key_scope = data_subject (Mode C); signed (DB_FIELD_SUBJECT:v1)
 }
 
 record RecordPk {              // canonical forms, Section 9.1
@@ -369,12 +375,37 @@ interface KeyHandle {                             // opaque; material stays insi
 // SECRET is the algorithmId of KEM shared secrets and HKDF input keying material.
 // Hybrid and composite private keys are one handle owned by the core, holding one handle per component.
 
+record WrappedSubjectKey {
+  subjectKeyId: Uuid                               // UUIDv7; signed into every value (DB_FIELD_SUBJECT:v1)
+  orgId?: Uuid; dataSubjectId: Uuid; keyLabel: String
+  wrappingKeyVersion: UInt32                       // purpose key version whose KEK wraps it
+  wrapAlgorithm: String                            // AES-256-KW (local) or the KMS adapter's method
+  wrappedKey: Bytes; legalHold: Boolean; legalHoldReason?: String; erasureDeferred: Boolean
+}
+
 interface IDataSubjectKeyRepository {              // MySQL: security_subject_keys.data_subject_keys
   find(orgId?: Uuid, dataSubjectId: Uuid, keyLabel: String) -> WrappedSubjectKey?
-  insert(key: WrappedSubjectKey)
-  rewrap(orgId?: Uuid, dataSubjectId: Uuid, keyLabel: String, newWrappingVersion: UInt32, wrappedKey: Bytes)
+  findForSubject(orgId?: Uuid, dataSubjectId: Uuid) -> List<WrappedSubjectKey>
+  insert(key: WrappedSubjectKey) -> Boolean        // false if one exists (concurrent first write)
+  // Compare-and-set on wrappingKeyVersion, so concurrent re-wrap jobs cannot overwrite each other.
+  rewrap(orgId?: Uuid, dataSubjectId: Uuid, keyLabel: String, expectedWrappingVersion: UInt32,
+         newWrappingVersion: UInt32, wrappedKey: Bytes) -> Boolean
+  findStale(orgId?: Uuid, keyLabel: String, currentVersion: UInt32, limit: UInt32) -> List<WrappedSubjectKey>
+  setLegalHold(orgId?: Uuid, dataSubjectId: Uuid, reason?: String) -> UInt64   // reason absent = release
+  markErasureDeferred(orgId?: Uuid, dataSubjectId: Uuid) -> UInt64
   delete(orgId?: Uuid, dataSubjectId: Uuid, keyLabel?: String) -> UInt64
 }
+
+// Wraps subject keys under the KEK of a purpose key version (Section 9.2, Mode C).
+// Adapters: local (KEK via ISecretKeyStore, AES-256-KW in the provider chain; default) and
+// KMS-held KEKs (HashiCorp Vault / OpenBao Transit, AWS KMS, ...), where the KEK never leaves the KMS.
+interface IKeyWrapper {
+  algorithm() -> String                            // recorded as wrapAlgorithm
+  wrap(kek: KekBinding, subjectKey: KeyHandle) -> Bytes
+  unwrap(kek: KekBinding, wrappedKey: Bytes, keyAlgorithm: String) -> KeyHandle
+}
+record KekBinding { binding: KeyBinding; kekRef: String }   // message_encryption_keys.subject_kek_ref
+record SubjectKeyRef { dataSubjectId: Uuid; subjectKeyId: Uuid }
 ```
 
 ### 4.2 Cryptographic Providers (Provider Chain)

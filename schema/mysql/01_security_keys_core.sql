@@ -120,6 +120,7 @@ CREATE TABLE `message_encryption_keys` (
   `secret_store_provider`       varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'ISecretKeyStore adapter id, e.g., aws_secrets_manager, hashicorp_vault',
   `secret_store_hosting`        enum('self_hosted','third_party_managed','third_party_hosted_self_managed_keys') CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `secret_key_ref`              varchar(2048) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Symmetric key (Mode A) or decapsulation key (Mode B); never set for counterparty keys',
+  `subject_kek_ref`             varchar(2048) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'AES-256-KW key-encryption key for Mode C subject keys (self, Mode A labels only); never the data key',
   `public_key_ref`              varchar(2048) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `public_key_fingerprint`      char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Lowercase hex SHA-256 of the public key; checked on every fetch',
   `certificate_ref`             varchar(2048) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
@@ -147,6 +148,7 @@ CREATE TABLE `message_encryption_keys` (
   CONSTRAINT `chk_mek_counterparty_public_only` CHECK (`key_owner` = 'self' OR (`secret_key_ref` IS NULL AND `kem_algorithm_id` IS NOT NULL AND `public_key_ref` IS NOT NULL)),
   CONSTRAINT `chk_mek_mode_a` CHECK (`kem_algorithm_id` IS NOT NULL OR `secret_key_ref` IS NOT NULL),
   CONSTRAINT `chk_mek_mode_b` CHECK (`kem_algorithm_id` IS NULL OR (`public_key_ref` IS NOT NULL AND `public_key_fingerprint` IS NOT NULL)),
+  CONSTRAINT `chk_mek_subject_kek` CHECK (`subject_kek_ref` IS NULL OR (`key_owner` = 'self' AND `kem_algorithm_id` IS NULL AND `subject_kek_ref` <> `secret_key_ref`)),
   CONSTRAINT `chk_mek_version` CHECK (`key_version` >= 1 AND `record_version` >= 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
