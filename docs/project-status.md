@@ -7,8 +7,8 @@
 
 | Repository | Role | State |
 | :--- | :--- | :--- |
-| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `972a26f` |
-| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `0c1e778`; pins `spec` as a submodule |
+| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `121ff5b` |
+| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `bfb7490`; pins `spec` as a submodule |
 
 **Working conventions**
 * Specification text is neutral (no first- or second-person narration).
@@ -36,7 +36,7 @@
 | 2026-12-19 | `465273e` | Classical algorithms only as hybrid components; registry lifecycle; pack 2026.12.3 with setting revisions |
 | 2026-12-19 | `972a26f` | Engineering standards and this status document |
 | 2026-12-19 | `2987157` | Prepared-statements rule (S13); storage-adapter and identifier topics recorded |
-| 2026-12-19 | (this change) | RFC 10073 vectors adopted; ECDSA P-384 component key stored as DER `ECPrivateKey` (change row 59) |
+| 2026-12-19 | `121ff5b` | RFC 10073 vectors adopted; ECDSA P-384 component key stored as DER `ECPrivateKey` (change row 59) |
 
 ### Rust core (`core-rust`)
 | Date | Commit | Item |
@@ -49,7 +49,7 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
-| 2026-12-19 | (this change) | RFC 10073 published vectors pass on both backends; RustCrypto stores the P-384 key as DER `ECPrivateKey` |
+| 2026-12-19 | `bfb7490` | RFC 10073 published vectors pass on both backends; RustCrypto stores the P-384 key as DER `ECPrivateKey` |
 
 ## Next (in order)
 
