@@ -88,6 +88,12 @@ vectors.append(mac_vec('blind-index-001', 'BLIND_INDEX:v1', '9.3; Appendix B.3',
     F('normalized_plaintext', 'utf8', 'alice@example.com')], 'bi_key'))
 vectors[-1]['expected']['mac_base64'] = base64.b64encode(bytes.fromhex(vectors[-1]['expected']['mac_hex'])).decode()
 
+vectors.append(mac_vec('blind-index-compound-001', 'BLIND_INDEX_COMPOUND:v1', '9.3', 'Compound blind index over (branch_code, status), both normalized with nfc_trim_lower.', [
+    F('domain_tag', 'utf8', 'BLIND_INDEX_COMPOUND:v1'), F('org_id', 'uuid', ORG), F('key_label', 'utf8', 'customer-pii'),
+    F('key_version', 'uint32', 3), F('table', 'utf8', 'customers'), F('part_count', 'uint32', 2),
+    F('column_1', 'utf8', 'branch_code'), F('value_1', 'utf8', 'blr-01'),
+    F('column_2', 'utf8', 'status'), F('value_2', 'utf8', 'active')], 'bi_key'))
+
 vectors.append(mac_vec('wire-001', 'WIRE:v1', '9.5; Appendix B.5', 'Webhook envelope signed input, Mode A.', [
     F('domain_tag', 'utf8', 'WIRE:v1'), F('channel', 'utf8', 'webhook'), F('sender_org_id', 'uuid', ORG),
     F('receiver_org_id', 'uuid', '0190f1a2-7e00-7c44-9d55-0123456789ab'), F('signer_key_label', 'utf8', 'acme-webhook-sig'),

@@ -70,6 +70,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 61 | **NIST ACVP vectors adopted:** trimmed ACVP vectors for ML-KEM, ML-DSA, and SLH-DSA at the registry's parameter sets join the conformance suite (`conformance/vectors/external/acvp/`). | Conformance |
 | 62 | **Blind-index normalization rules defined:** `exact`, `nfc`, `nfc_trim`, `nfc_trim_lower` (NFC, trim, locale-independent Unicode lowercase); unknown rules are rejected. | 8.4 |
 | 63 | **`counterparties.partner_org_id`:** the partner's organization identifier on the wire, unique per holding tenant, so `sender_org_id` maps to a registered counterparty (Section 9.5, receiver step 3). | 8.2, 9.5 |
+| 64 | **Compound blind index defined:** `BLIND_INDEX_COMPOUND:v1` over the policy's ordered columns, each normalized with the field's rule; conformance vector `blind-index-compound-001`. | 8.4, 9.1, 9.3 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -502,7 +503,7 @@ Every language binding must produce byte-identical signed and MAC'd inputs, or c
    * Non-UUID primary keys (brownfield tables, typically bound through the sidecar pattern, Section 10): integer keys as their **decimal string** (no leading zeros or sign for positive values); **composite keys** as one field per key column, in the table's declared key-column order.
    * Integers (`key_version`, `row_version`, sequence numbers): 4-byte big-endian unsigned (`uint32`). 64-bit values such as `timestamp_epoch_ms` use 8-byte big-endian.
    * Absent optional fields (e.g., `org_id IS NULL`, no `kem_ciphertext`, no `row_version`): a zero-length field (`00000000`). They are never omitted.
-4. **Domain tags:** The first field is always a versioned domain tag—`DB_FIELD:v1`, `BLIND_INDEX:v1`, `FILE:v1`, `FILE_HEADER:v1`, `FILE_FOOTER:v1`, `FILE_CHUNK:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`, `AUDIT_EVENT:v1`. A new layout gets a new version (`v2`); verifiers select the layout from the tag.
+4. **Domain tags:** The first field is always a versioned domain tag—`DB_FIELD:v1`, `BLIND_INDEX:v1`, `BLIND_INDEX_COMPOUND:v1`, `FILE:v1`, `FILE_HEADER:v1`, `FILE_FOOTER:v1`, `FILE_CHUNK:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`, `AUDIT_EVENT:v1`. A new layout gets a new version (`v2`); verifiers select the layout from the tag.
 
 Field order for each domain is defined in Sections 9.3–9.5 and 9.7. Test vectors are in **Appendix B**.
 
@@ -595,6 +596,9 @@ Use this mode for fields classified as personal data when an individual's data m
    `BLIND_INDEX:v1`, `org_id`, `key_label`, `key_version`, `table`, `column`, `normalize(plaintext)`
    `record_pk` is deliberately excluded so that equal values produce equal indexes. Compute the deterministic MAC using `blind_index_algorithm` (`HMAC-SHA256`, `HMAC-SHA384`, `HMAC-SHA512`, `KMAC256`) with its **separate** `bi_hmac_secret_key`.
    `KMAC256` (SP 800-185) is used with a 32-byte key, a 512-bit output (`L = 512`), and an **empty customization string `S`**: as with the ML-DSA context, domain separation is carried inside the canonical input (`BLIND_INDEX:v1`, Section 9.1).
+   **Compound blind index** (`blind_index_mode = 'compound'`, for low-cardinality fields queried together with another field): build the input per Section 9.1 as
+   `BLIND_INDEX_COMPOUND:v1`, `org_id`, `key_label`, `key_version`, `table`, `part_count` (`uint32`), then for each column in the policy's declared order (`compound_bi_columns_json`): `column`, `normalize(value)`
+   using the field's `normalization_rule` for every part, and store the result in the field's `*_bi`. A query supplies a value for every listed column.
 4. **Verify-First Read Flow:** Always verify `<field>_ds` against `SigInput` **before** decrypting `<field>`. The verification key is resolved from the metadata store using the row's `key_label` / `key_version` (Section 2, Principle 3).
 
 ### 9.4 Constant-Memory Streaming File Protection (`Encrypt-then-Sign` / `Encrypt-then-MAC`)

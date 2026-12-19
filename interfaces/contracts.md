@@ -37,6 +37,8 @@ interface ICryptoCore {                            // sans-I/O, synchronous, det
                normalizedForIndex?: String) -> ProtectedValue     // blind index when the field is searchable
   openField(keys: ResolvedFieldKeys, ctx: FieldContext, value: ProtectedValue) -> Bytes   // verifies first
   blindIndexes(keys: List<BlindIndexKey>, table: String, column: String, normalized: String) -> List<Bytes>
+  // BLIND_INDEX_COMPOUND:v1; parts are (column, normalized value) in the policy's declared order.
+  compoundBlindIndexes(keys: List<BlindIndexKey>, table: String, parts: List<(String, String)>) -> List<Bytes>
   protectLogField(keys: ResolvedFieldKeys, ctx: LogContext, plaintext: Bytes) -> ProtectedValue
   openLogField(keys: ResolvedFieldKeys, ctx: LogContext, value: ProtectedValue) -> Bytes  // verifies first
   parseWire(json: String) -> WireEnvelope                         // receiver step 1: schema-strict
@@ -165,6 +167,14 @@ interface ICryptoAgilityEngine {
   // in state active or verify_decrypt_only, for queries such as  _bi IN (...).
   blindIndexesForQuery(serviceName: String, tableName: String, columnName: String,
                        plaintext: Bytes, orgId?: Uuid) -> List<Bytes>
+
+  // Compound blind indexes (blind_index_mode = 'compound'). Values name every column of the
+  // policy's compound_bi_columns_json exactly once, in any order; each is normalized with the
+  // field's rule. The standalone operations above refuse compound fields, and vice versa.
+  protectFieldCompound(ctx: FieldContext, plaintext: Bytes, otherColumns: Map<String, String>,
+                       orgId?: Uuid) -> ProtectedValue
+  compoundBlindIndexesForQuery(serviceName: String, tableName: String, columnName: String,
+                               values: Map<String, String>, orgId?: Uuid) -> List<Bytes>
 
   // Files (Section 9.4). Constant memory; returns the file_ds and identifiers.
   protectFile(input: Stream, output: Stream, keyLabel: String, orgId?: Uuid) -> FileProtectionResult

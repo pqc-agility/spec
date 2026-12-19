@@ -289,6 +289,74 @@
       }
     },
     {
+      "id": "blind-index-compound-001",
+      "domain": "BLIND_INDEX_COMPOUND:v1",
+      "section": "9.3",
+      "description": "Compound blind index over (branch_code, status), both normalized with nfc_trim_lower.",
+      "operation": "canonical_mac",
+      "fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "BLIND_INDEX_COMPOUND:v1"
+        },
+        {
+          "name": "org_id",
+          "type": "uuid",
+          "value": "0190f1a2-7b3c-7d4e-8f50-123456789abc"
+        },
+        {
+          "name": "key_label",
+          "type": "utf8",
+          "value": "customer-pii"
+        },
+        {
+          "name": "key_version",
+          "type": "uint32",
+          "value": 3
+        },
+        {
+          "name": "table",
+          "type": "utf8",
+          "value": "customers"
+        },
+        {
+          "name": "part_count",
+          "type": "uint32",
+          "value": 2
+        },
+        {
+          "name": "column_1",
+          "type": "utf8",
+          "value": "branch_code"
+        },
+        {
+          "name": "value_1",
+          "type": "utf8",
+          "value": "blr-01"
+        },
+        {
+          "name": "column_2",
+          "type": "utf8",
+          "value": "status"
+        },
+        {
+          "name": "value_2",
+          "type": "utf8",
+          "value": "active"
+        }
+      ],
+      "mac": {
+        "algorithm": "HMAC-SHA512",
+        "key": "bi_key"
+      },
+      "expected": {
+        "canonical_length": 157,
+        "canonical_hex": "00000017424c494e445f494e4445585f434f4d504f554e443a76310000002430313930663161322d376233632d376434652d386635302d3132333435363738396162630000000c637573746f6d65722d706969000000040000000300000009637573746f6d65727300000004000000020000000b6272616e63685f636f646500000006626c722d30310000000673746174757300000006616374697665",
+        "mac_hex": "84b5e9eb03a6a383f5fe95cba7eba33ecd1aa8302881cb82930007c4eb45723b6f27c505b328e312b42761028751114d2630cb8e32d6588ce058fd253429ab5a"
+      }
+    },
+    {
       "id": "wire-001",
       "domain": "WIRE:v1",
       "section": "9.5; Appendix B.5",
