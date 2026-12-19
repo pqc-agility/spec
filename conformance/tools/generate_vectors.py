@@ -255,7 +255,7 @@ write('wire-envelope-v1.json', {'format': FORMAT, 'suite': 'wire-envelope', 'spe
                                 'json_schema': 'interfaces/schemas/wire-envelope-v1.schema.json', 'cases': wire_cases})
 
 # ----------------------------------------------------------------------------- policy-resolution-v1.json
-pack_path = os.path.join(ROOT, 'policy-packs', 'core', '2026.12.2', 'pack.json')
+pack_path = os.path.join(ROOT, 'policy-packs', 'core', '2026.12.3', 'pack.json')
 pack = json.load(open(pack_path, encoding='utf-8'))
 ORDER = ['approved', 'acceptable', 'approved_hybrid_only', 'legacy_use', 'deprecated', 'disallowed']
 def rule_key(r):

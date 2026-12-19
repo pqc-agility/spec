@@ -4,7 +4,8 @@ Versioned, dated reference data for the policy model of [Blueprint v8.2](../docs
 
 | Pack | Version | Published | Notes |
 | :--- | :--- | :--- | :--- |
-| [`pqca-core`](core/2026.12.2/README.md) | **2026.12.2** | 2026-12-18 | Current. `EU_BSI_HYBRID` also follows NIST IR 8547, so every enabled algorithm is permitted by a followed publication |
+| [`pqca-core`](core/2026.12.3/README.md) | **2026.12.3** | 2026-12-18 | Current. `MLDSA87-ECDSA-P384-SHA512` disabled in every preloaded profile (opt-in), applied to existing installations through the new `setting_revisions`; standalone `Ed25519` verify-only in the registry |
+| [`pqca-core`](core/2026.12.2/README.md) | 2026.12.2 | 2026-12-18 | `EU_BSI_HYBRID` also follows NIST IR 8547, so every enabled algorithm is permitted by a followed publication |
 | [`pqca-core`](core/2026.12.1/README.md) | 2026.12.1 | 2026-12-18 | Adds authority recommendations (ML-KEM-768 per NIST IR 8547) and default algorithms per purpose for each profile |
 | [`pqca-core`](core/2026.12.0/README.md) | 2026.12.0 | 2026-12-18 | First pack: NIST, US federal mandates, RBI, CERT-In, EU, BSI, UK NCSC, Singapore CSA and MAS; five default profiles. Kept as published |
 
@@ -18,6 +19,7 @@ Versioned, dated reference data for the policy model of [Blueprint v8.2](../docs
 * Versions follow `YYYY.MM.N`. A new version is released when an authority publishes or changes a relevant publication.
 * **Facts are never edited in place.** A changed rule, milestone, or requirement is added as a new entry whose `supersedes` names the entry it replaces; importing adds the new rows and preserves history (Blueprint Section 7.3).
 * A new pack version may also raise an entry's `verification_status` after the source has been checked.
+* **Preloaded settings are written once.** A later pack changes a preloaded default only through `setting_revisions`, which apply only where the organization has not changed the setting.
 
 ## Tools
 | Tool | Purpose |

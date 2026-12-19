@@ -12,8 +12,8 @@
 # =============================================================================
 set -u -o pipefail
 EXEC=${MYSQL_EXEC-}; ARGS=${MYSQL_ARGS-}; PW=${ROOT_PW:?set ROOT_PW}
-CURRENT_PACK=${CURRENT_PACK:-2026.12.2}
-UPGRADE_PATH=${UPGRADE_PATH:-"2026.12.0 2026.12.1 2026.12.2"}
+CURRENT_PACK=${CURRENT_PACK:-2026.12.3}
+UPGRADE_PATH=${UPGRADE_PATH:-"2026.12.0 2026.12.1 2026.12.2 2026.12.3"}
 root() { $EXEC mysql $ARGS -uroot -p"$PW" "$@" 2>&1 | grep -v "Using a password"; }
 pol()  { $EXEC mysql $ARGS -upol -ppol-test "$@" 2>&1 | grep -v "Using a password"; }
 status=0

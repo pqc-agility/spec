@@ -11,7 +11,7 @@ Machine-readable test vectors that every implementation of the library—the sha
 | [`vectors/canonical-v1.json`](vectors/canonical-v1.json) | Canonical byte encoding (Section 9.1) for `DB_FIELD:v1`, `BLIND_INDEX:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`, `FILE:v1`, and the `AUDIT_EVENT:v1` hash chain | `canonical_mac`, `canonical_distinct`, `hkdf_sha256`, `file_object_v1`, `audit_chain_v1` |
 | [`vectors/identifiers-v1.json`](vectors/identifiers-v1.json) | UUID normalization (accept either case, emit lowercase, reject other forms), `record_pk` canonical forms (UUID, integer, composite, sidecar storage), `key_label` naming rule | input → expected |
 | [`vectors/wire-envelope-v1.json`](vectors/wire-envelope-v1.json) | `WIRE:v1` JSON envelopes: one valid envelope (Appendix B.5) and nine that must be rejected | validate against [`wire-envelope-v1.schema.json`](../interfaces/schemas/wire-envelope-v1.schema.json) |
-| [`vectors/policy-resolution-v1.json`](vectors/policy-resolution-v1.json) | Policy evaluation against policy pack `pqca-core` 2026.12.2: rule over time, strictest-wins status, recommendations, enabled-for-new-keys, profile defaults, earliest milestones | profile + algorithm + date → expected |
+| [`vectors/policy-resolution-v1.json`](vectors/policy-resolution-v1.json) | Policy evaluation against policy pack `pqca-core` 2026.12.3: rule over time, strictest-wins status, recommendations, enabled-for-new-keys, profile defaults, earliest milestones | profile + algorithm + date → expected |
 
 ### Field types (canonical suite)
 | Type | Encoding |

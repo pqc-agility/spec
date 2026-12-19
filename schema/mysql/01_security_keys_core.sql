@@ -56,7 +56,7 @@ CREATE TABLE `crypto_algorithm_registry` (
   `required_capability`      varchar(200) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Capability token checked at startup',
   `selectable_standalone`    boolean NOT NULL DEFAULT 1 COMMENT '0 = only usable as a component of a hybrid/composite',
   `legacy_verify_only`       boolean NOT NULL DEFAULT 0 COMMENT '1 = kept only to verify/decrypt data created before migration',
-  `registry_status`          enum('supported','candidate','withdrawn') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'supported',
+  `registry_status`          enum('supported','candidate','deprecated','withdrawn') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'supported' COMMENT 'Lifecycle: candidate -> supported -> deprecated (no new key versions in any role) -> withdrawn (removed in a later major release)',
   `added_in_library_version` varchar(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `notes`                    varchar(1000) DEFAULT NULL,
   PRIMARY KEY (`algorithm_id`),

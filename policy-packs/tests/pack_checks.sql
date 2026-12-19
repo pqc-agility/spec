@@ -1,7 +1,7 @@
 -- =============================================================================
--- PQC Agility — policy pack checks for pqca-core (state after 2026.12.2)
--- Run after schema/mysql/01-09 and either (a) 2026.12.2 alone or (b) 2026.12.0, 2026.12.1, then
--- 2026.12.2 (upgrade path). Importing any pack twice must not change any count.
+-- PQC Agility — policy pack checks for pqca-core (state after 2026.12.3)
+-- Run after schema/mysql/01-09 and either (a) 2026.12.3 alone or (b) 2026.12.0, 2026.12.1, 2026.12.2,
+-- then 2026.12.3 (upgrade path). Importing any pack twice must not change any count.
 -- Every row must show 'passed'.
 -- =============================================================================
 DROP DATABASE IF EXISTS `pqca_pack_tests`;
@@ -31,7 +31,7 @@ BEGIN
 END//
 DELIMITER ;
 
-CALL expect_true('2026.12.2 recorded as a data pack', (SELECT COUNT(*) FROM security_keys.crypto_policy_data_packs WHERE pack_version = '2026.12.2') = 1);
+CALL expect_true('2026.12.3 recorded as a data pack', (SELECT COUNT(*) FROM security_keys.crypto_policy_data_packs WHERE pack_version = '2026.12.3') = 1);
 CALL expect_true('Every enabled algorithm is permitted by a publication its profile follows',
   (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings s
    WHERE s.enabled = 1 AND NOT EXISTS (
@@ -52,9 +52,21 @@ CALL expect_true('4 requirements', (SELECT COUNT(*) FROM security_keys.publicati
 CALL expect_true('5 preloaded profiles', (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles WHERE is_preloaded = 1) = 5);
 CALL expect_true('Every profile has a setting for every registry algorithm',
   (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings) = 5 * (SELECT COUNT(*) FROM security_keys.crypto_algorithm_registry));
-CALL expect_true('Every preloaded profile and setting has a history snapshot',
+CALL expect_true('Every preloaded profile and every setting version has a history snapshot',
   (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles_history) = 5
-  AND (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings_history) = (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings));
+  AND (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings s WHERE NOT EXISTS (
+    SELECT 1 FROM security_keys.crypto_policy_profile_algorithm_settings_history h
+    WHERE h.profile_id = s.profile_id AND h.algorithm_id = s.algorithm_id AND h.record_version = s.record_version AND h.enabled = s.enabled)) = 0
+  AND (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings_history) =
+      (SELECT SUM(record_version) FROM security_keys.crypto_policy_profile_algorithm_settings));
+CALL expect_true('MLDSA87-ECDSA-P384-SHA512 is disabled in every preloaded profile',
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id)
+   WHERE a.algorithm_name = 'MLDSA87-ECDSA-P384-SHA512' AND s.enabled = 1) = 0);
+CALL expect_true('No component-only, verify-only, or non-supported algorithm is enabled',
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id)
+   WHERE s.enabled = 1 AND (a.selectable_standalone = 0 OR a.legacy_verify_only = 1 OR a.registry_status <> 'supported')) = 0);
+CALL expect_true('Standalone Ed25519 and RSA-4096 are verify-only',
+  (SELECT COUNT(*) FROM security_keys.crypto_algorithm_registry WHERE algorithm_name IN ('Ed25519', 'RSA-4096') AND legacy_verify_only = 1) = 2);
 CALL expect_true('Identifiers are lowercase UUIDv8',
   (SELECT COUNT(*) FROM security_keys.policy_publications WHERE NOT REGEXP_LIKE(publication_id, '^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$', 'c')) = 0);
 CALL expect_true('Every publication records provenance', (SELECT COUNT(*) FROM security_keys.policy_publications WHERE verification_status IS NULL) = 0);

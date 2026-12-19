@@ -42,8 +42,9 @@ def rule_key(r):
     rev = r.get('revision', 1)
     return f"{r['publication']}|{r['algorithm_name']}|{r['effective_from']}" + (f'|r{rev}' if rev > 1 else '')
 
-def validate(pack, registry_names, registry_types):
+def validate(pack, registry_names, registry_types, registry_flags=None):
     errors = []
+    registry_flags = registry_flags or {}
     auth = {a['short_name'] for a in pack['authorities']}
     pubs = {p['short_ref'] for p in pack['publications']}
     def check_date(d, where):
@@ -94,6 +95,19 @@ def validate(pack, registry_names, registry_types):
             if alg not in s['enabled']: errors.append(f'setting set {name}: default {purpose}={alg} is not enabled')
             elif registry_types.get(alg) != PURPOSE_TYPES[purpose]: errors.append(f'setting set {name}: default {purpose}={alg} has type {registry_types.get(alg)}, expected {PURPOSE_TYPES[purpose]}')
         if 'defaults' in s and set(s['defaults']) != set(PURPOSE_TYPES): errors.append(f'setting set {name}: defaults must cover {sorted(PURPOSE_TYPES)}')
+        for a in s['enabled']:
+            standalone, verify_only, status = registry_flags.get(a, (1, 0, 'supported'))
+            if not standalone: errors.append(f'setting set {name}: {a} is component-only and cannot be enabled')
+            if verify_only: errors.append(f'setting set {name}: {a} is verify-only and cannot be enabled')
+            if status != 'supported': errors.append(f'setting set {name}: {a} has registry status {status} and cannot be enabled')
+    for rv in pack.get('setting_revisions', []):
+        where = f"setting revision {rv['algorithm_setting_set']}/{rv['algorithm_name']}"
+        s = pack['algorithm_setting_sets'].get(rv['algorithm_setting_set'])
+        if s is None: errors.append(f'{where}: unknown setting set'); continue
+        if rv['algorithm_name'] not in registry_names: errors.append(f'{where}: algorithm not in registry')
+        if rv['from_enabled'] == rv['to_enabled']: errors.append(f'{where}: from_enabled equals to_enabled')
+        if (rv['algorithm_name'] in s['enabled']) != rv['to_enabled']: errors.append(f'{where}: to_enabled does not match the setting set')
+        if rv['revised_in'] != pack['pack_version']: errors.append(f'{where}: revised_in must be this pack version')
     return errors
 
 PERMITTED = ('approved', 'acceptable', 'approved_hybrid_only')
@@ -129,7 +143,9 @@ def main():
     pack = json.loads(raw)
     registry_types = dict(re.findall(r"^\('[0-9a-f-]{36}','([A-Za-z0-9-]+)','([a-z_]+)',", open(a.registry, encoding='utf-8').read(), re.M))
     registry_names = set(registry_types)
-    errors = validate(pack, registry_names, registry_types)
+    registry_flags = {m[0]: (int(m[1]), int(m[2]), m[3]) for m in re.findall(
+        r"^\('[0-9a-f-]{36}','([A-Za-z0-9-]+)',.*?'[a-z0-9:-]+',([01]),([01]),'([a-z]+)'", open(a.registry, encoding='utf-8').read(), re.M | re.S)}
+    errors = validate(pack, registry_names, registry_types, registry_flags)
     warnings = endorsement_warnings(pack) if not errors else []
     if a.strict:
         errors += warnings
@@ -221,6 +237,22 @@ def main():
                        f"  SELECT {hid}, 'insert', {created}, d.`profile_id`, d.`purpose`, d.`algorithm_id`, d.`reason`, d.`record_version`, d.`last_updated_datetime`, d.`last_updated_datetime_epoch`, d.`last_updated_by_sm_memb_id`\n"
                        f"  FROM `crypto_policy_profile_defaults` d WHERE d.`profile_id` = {q(i)} AND d.`purpose` = {q(purpose)}\n"
                        f"  AND NOT EXISTS (SELECT 1 FROM `crypto_policy_profile_defaults_history` h WHERE h.`profile_id` = {q(i)} AND h.`purpose` = {q(purpose)} AND h.`record_version` = 1);")
+    for rv in pack.get('setting_revisions', []):
+        alg = f"(SELECT `algorithm_id` FROM `crypto_algorithm_registry` WHERE `algorithm_name` = {q(rv['algorithm_name'])})"
+        reason = f"Preloaded default revised in {rv['revised_in']} ({rv['algorithm_setting_set']}): {rv['reason']}"
+        for x in pack['profiles']:
+            if x['algorithm_settings'] != rv['algorithm_setting_set']:
+                continue
+            i = pid('profile', x['profile_name'])
+            out.append(f"-- Revision {rv['revised_in']}: {x['profile_name']} {rv['algorithm_name']} -> {'enabled' if rv['to_enabled'] else 'disabled'} (only if never changed by the organization)")
+            out.append(f"UPDATE `crypto_policy_profile_algorithm_settings` SET `enabled` = {q(rv['to_enabled'])}, `reason` = {q(reason)}, `record_version` = `record_version` + 1,\n"
+                       f"  `last_updated_datetime` = {q(pub_dt)}, `last_updated_datetime_epoch` = {epoch}, `last_updated_by_sm_memb_id` = {q(actor)}\n"
+                       f"  WHERE `profile_id` = {q(i)} AND `algorithm_id` = {alg} AND `enabled` = {q(rv['from_enabled'])} AND `reason` LIKE 'Preloaded default%';")
+            hid = q(pid('setting-history', x['profile_name'] + '|' + rv['algorithm_name'] + '|rev|' + rv['revised_in']))
+            out.append(f"INSERT INTO `crypto_policy_profile_algorithm_settings_history` (`history_id`, `change_type`, `changed_datetime`, `changed_datetime_epoch`, `changed_by_sm_memb_id`, `profile_id`, `algorithm_id`, `enabled`, `reason`, `record_version`, `last_updated_datetime`, `last_updated_datetime_epoch`, `last_updated_by_sm_memb_id`)\n"
+                       f"  SELECT {hid}, 'update', {created}, s.`profile_id`, s.`algorithm_id`, s.`enabled`, s.`reason`, s.`record_version`, s.`last_updated_datetime`, s.`last_updated_datetime_epoch`, s.`last_updated_by_sm_memb_id`\n"
+                       f"  FROM `crypto_policy_profile_algorithm_settings` s WHERE s.`profile_id` = {q(i)} AND s.`algorithm_id` = {alg} AND s.`reason` = {q(reason)}\n"
+                       f"  AND NOT EXISTS (SELECT 1 FROM `crypto_policy_profile_algorithm_settings_history` h WHERE h.`profile_id` = {q(i)} AND h.`algorithm_id` = {alg} AND h.`record_version` = s.`record_version`);")
     out.append("COMMIT;")
     sys.stdout.write('\n'.join(out) + '\n')
 

@@ -82,7 +82,18 @@
         "defaults": { "type": "object", "additionalProperties": false,
           "required": ["cipher", "kem", "signature", "mac", "blind_index", "kdf", "key_wrap", "file_hash"],
           "properties": { "cipher": { "type": "string" }, "kem": { "type": "string" }, "signature": { "type": "string" }, "mac": { "type": "string" },
-            "blind_index": { "type": "string" }, "kdf": { "type": "string" }, "key_wrap": { "type": "string" }, "file_hash": { "type": "string" } } } } } }
+            "blind_index": { "type": "string" }, "kdf": { "type": "string" }, "key_wrap": { "type": "string" }, "file_hash": { "type": "string" } } } } } },
+    "setting_revisions": { "type": "array", "description": "Changes to preloaded settings, applied only where the setting still holds the preloaded value (Blueprint Section 7.6).",
+      "items": { "type": "object", "additionalProperties": false,
+        "required": ["algorithm_setting_set", "algorithm_name", "from_enabled", "to_enabled", "revised_in", "reason"],
+        "properties": {
+          "algorithm_setting_set": { "type": "string" },
+          "algorithm_name": { "type": "string" },
+          "from_enabled": { "type": "boolean" },
+          "to_enabled": { "type": "boolean" },
+          "revised_in": { "type": "string", "pattern": "^[0-9]{4}[.][0-9]{2}[.][0-9]+$" },
+          "reason": { "type": "string", "minLength": 1 }
+        } } }
   },
   "$defs": {
     "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },

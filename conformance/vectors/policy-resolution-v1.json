@@ -4,7 +4,7 @@
   "spec": "Blueprint v8.2, Sections 7.3 and 7.4",
   "pack": {
     "name": "pqca-core",
-    "version": "2026.12.2",
+    "version": "2026.12.3",
     "path": "policy-packs/core/2026.12.2/pack.json"
   },
   "rules": {
