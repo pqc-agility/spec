@@ -189,10 +189,14 @@ interface ICryptoAgilityEngine {
   compoundBlindIndexesForQuery(serviceName: String, tableName: String, columnName: String,
                                values: Map<String, String>, orgId?: Uuid) -> List<Bytes>
 
-  // Files (Section 9.4). Constant memory; returns the file_ds and identifiers.
-  protectFile(input: Stream, output: Stream, keyLabel: String, orgId?: Uuid) -> FileProtectionResult
-  openFile(input: Stream, output: Stream, mode: FileVerificationMode) -> FileOpenResult
-  openFileRange(objectReader: RangeReader, plaintextOffset: UInt64, length: UInt64, output: Stream) -> FileOpenResult
+  // Files (Section 9.4). Constant memory (at most two chunks when protecting); file_id is a
+  // UUIDv7; chunkSize defaults to 1 MiB (multiple of 16, at most 64 MiB). Opening reads the prefix
+  // and footer first (bounded sizes), requires the header's key label to equal keyLabel, verifies
+  // file_ds before any chunk, and requires the object to be exactly prefix || chunks || footer || length.
+  protectFile(input: Stream, output: Stream, keyLabel: String, orgId?: Uuid, chunkSize?: UInt32) -> FileProtectionResult
+  openFile(object: RangeReader, output: Stream, keyLabel: String, mode: FileVerificationMode) -> FileOpenResult
+  openFileRange(object: RangeReader, plaintextOffset: UInt64, length: UInt64, output: Stream,
+                keyLabel: String) -> FileOpenResult    // reads only the chunks the range covers
 
   // Log fields (Section 9.7)
   protectLogField(logStream: String, fieldName: String, logEventId: Uuid, plaintext: Bytes,
@@ -204,10 +208,13 @@ interface ICryptoAgilityEngine {
   openWire(envelope: WireEnvelope, transport: WireTransportContext) -> WireOpenResult
 }
 
-enum FileVerificationMode { whole_file | progressive }
+enum FileVerificationMode {
+  whole_file      // every chunk verified before any plaintext is written
+  progressive     // each chunk written once it verifies; on failure the caller discards the output
+}
 
-record FileProtectionResult { fileId: Uuid, binding: KeyBinding, fileSignature: Bytes, chunkCount: UInt64, plaintextLength: UInt64 }
-record FileOpenResult { fileId: Uuid, binding: KeyBinding, plaintextLength: UInt64 }
+record FileProtectionResult { fileId: Uuid, binding: KeyBinding, fileSignature: Bytes, chunkCount: UInt64, plaintextLength: UInt64, objectLength: UInt64 }
+record FileOpenResult { fileId: Uuid, binding: KeyBinding, plaintextLength: UInt64, bytesWritten: UInt64 }
 
 interface RangeReader {                       // object-storage ranged reads
   size() -> UInt64
@@ -238,7 +245,8 @@ record WireOpenResult { senderOrgId: Uuid, messageId?: Uuid, sequence?: UInt64, 
 ```
 
 **Required behaviour**
-* `openField`, `openLogField`, `openFile*`, and `openWire` verify before any decryption and never return partial plaintext on failure.
+* `openField`, `openLogField`, `openFile*`, and `openWire` verify before any decryption and never return partial plaintext on failure. The one exception is `openFile` in `progressive` mode, which writes each chunk only after that chunk verifies; a later failure leaves verified chunks in the output, which the caller discards.
+* Stream read and write failures surface as `CryptoError` (internal reason: I/O failure).
 * `openWire` follows the receiver verification order of Section 9.5 and records `messageId` / `sequence` only after successful verification.
 * All failures surface as the uniform `CryptoError` (Section 6).
 
