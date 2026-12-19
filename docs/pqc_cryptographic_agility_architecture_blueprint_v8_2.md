@@ -75,6 +75,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 66 | **KMS-held KEKs:** HashiCorp Vault / OpenBao Transit adapter (`KMS-TRANSIT`) with associated data `SUBJECT_KEK:v1`; `data_subject_keys.wrapped_key` widened to 512 characters for KMS ciphertexts; blocking and asynchronous forms of the ports described in the contracts' Execution Model. | 9.1, 9.2 |
 | 67 | **Database-independent audit hashes:** `details_json` is hashed in its RFC 8785 canonical form (integers only) and canonicalized again on verification, so the audit chain verifies on any database and across database versions; vector `audit-details-jcs-001`. | 9.1; contracts 4.4 |
 | 68 | **AWS KMS key-encryption keys:** `KMS-AWS` adapter binding wrapped subject keys through the KMS encryption context; FIPS endpoints supported. | 9.2 |
+| 69 | **Object-storage range reads:** S3-compatible reader for `FILE:v1` objects, pinned to the object version (`If-Match`), exact-range responses; SigV4 signing shared by the AWS adapters. | 9.4 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -638,6 +639,7 @@ Every chunk except the last is exactly `chunk_size` bytes of ciphertext; the las
 
 **Operational notes:**
 * Files are immutable: an edit produces a new object with a new `file_id`.
+* **Ranged reads from object storage** pin the object version seen when the read starts (S3: `ETag` with `If-Match` on every ranged `GET`), so a replaced object fails instead of mixing bytes from two versions; responses must carry exactly the requested range.
 * **Rotation** writes a re-encrypted copy under `key_version = N+1`, verifies it, then switches the application's pointer. With object versioning enabled, older object versions remain encrypted under older keys and are retained or purged according to the same policy as backups (Section 8.2).
 * Storage-level encryption (SSE-KMS and equivalents) is an additional layer, like TDE for databases, and does not replace this format.
 * Key references may be copied into object metadata or tags for discovery, but are never trusted; the header inside the object is authoritative.
