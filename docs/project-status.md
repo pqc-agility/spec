@@ -7,8 +7,8 @@
 
 | Repository | Role | State |
 | :--- | :--- | :--- |
-| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `9c4a4c0` |
-| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `4153504` (including the OpenSSL job); pins `spec` as a submodule |
+| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `3c4b62a` |
+| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `5ac81f9` (including the OpenSSL job); pins `spec` as a submodule |
 
 **Working conventions**
 * Specification text is neutral (no first- or second-person narration).
@@ -51,7 +51,7 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
-| 2026-12-19 | (this change) | Engine files: `protect_file` (streaming, two-chunk memory, UUIDv7 file IDs, 1 MiB default chunks), `open_file` whole-file and progressive over a `RangeReader` (seekable-stream and in-memory adapters), `open_file_range` reading only covered chunks; bounded prefix and footer, exact object length, key label required; contracts updated |
+| 2026-12-19 | `5ac81f9` | Engine files: `protect_file` (streaming, two-chunk memory, UUIDv7 file IDs, 1 MiB default chunks), `open_file` whole-file and progressive over a `RangeReader` (seekable-stream and in-memory adapters), `open_file_range` reading only covered chunks; bounded prefix and footer, exact object length, key label required; contracts updated |
 | 2026-12-19 | `4153504` | KMS-held KEKs: `pqc-agility-keywrap-transit` (HashiCorp Vault / OpenBao Transit, blocking), associated data `SUBJECT_KEK:v1`, HTTPS-only, no redirects, bounded timeouts and retries, token file for agent sinks; tested against OpenBao 2.7.3 and Vault 2.2.2 (CI job); `wrapped_key` widened (change row 66, validated on MySQL 8.4); blocking/asynchronous forms described in the contracts |
 | 2026-12-19 | `29c893c` | Mode C (per-data-subject keys): dedicated per-version KEK (`subject_kek_ref`, change row 65, validated on MySQL 8.4), `IKeyWrapper` port with the local AES-256-KW adapter, values signed as `DB_FIELD_SUBJECT:v1` (binds `data_subject_id` and `subject_key_id`), erasure with legal holds, re-wrap after rotation, subject-key cache |
 | 2026-12-19 | `879b47d` | Compound blind indexes: `BLIND_INDEX_COMPOUND:v1` defined (change row 64, vector `blind-index-compound-001`), engine write and query paths over the policy's ordered columns |
