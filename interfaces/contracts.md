@@ -44,8 +44,26 @@ interface ICryptoCore {                            // sans-I/O, synchronous, det
   openWire(keys: ResolvedWireKeys, envelope: WireEnvelope, ctx: WireOpenContext) -> WireOpened
                                                    // steps 2-6 of Section 9.5; the caller records
                                                    // messageId / sequence in IReplayGuardStore only on success
-  // Files follow the same pattern: resolved keys in, bytes out.
+  // Files (Section 9.4): the caller moves the bytes.
+  sealFile(keys: ResolvedFieldKeys, fileId: Uuid, chunkSize: UInt32) -> FileSealer
+  openFile(keys: ResolvedFieldKeys, prefix: Bytes, footer: Bytes) -> FileOpener      // verifies file_ds first
+  verifyFileStream(keys: ResolvedFieldKeys, prefix: Bytes) -> FileStreamVerifier     // whole-file, one pass
 }
+
+interface FileSealer {                             // constant memory (64 bytes per chunk hash)
+  prefix() -> Bytes                                // "PQCF" || uint32_be(header_length) || header
+  sealChunk(plaintext: Bytes, isFinal: Boolean) -> Bytes   // all but the final chunk exactly chunkSize
+  finish() -> SealedFile                           // footer || uint64_be(footer_length), file_ds, counts
+}
+interface FileOpener {                             // created only after file_ds verifies (before any decapsulation)
+  chunkCount() -> UInt64; plaintextLength() -> UInt64
+  chunksForRange(offset: UInt64, length: UInt64) -> (first: UInt64, last: UInt64)
+  chunkLocation(index: UInt64) -> (objectOffset: UInt64, length: UInt64)   // for ranged reads
+  openChunk(index: UInt64, ciphertext: Bytes) -> Bytes                      // checks h_i, then decrypts
+}
+interface FileStreamVerifier { update(ciphertext: Bytes, isFinal: Boolean); finish(footer: Bytes) }   // releases no plaintext
+// The header's binding and algorithm names are cross-checked against the resolved keys. Chunk i uses
+// the base IV plus its 16-byte block offset, so chunkSize is a multiple of 16 (at most 64 MiB).
 // Normalization for blind indexes (Section 8.4) is a field-policy rule applied by the caller or
 // resolver; the core receives the normalized value. Writes require active keys; reads accept
 // active and verify_decrypt_only. The encryption and authentication keys must carry the same
