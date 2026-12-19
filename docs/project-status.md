@@ -7,8 +7,8 @@
 
 | Repository | Role | State |
 | :--- | :--- | :--- |
-| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `0cd9e2e` |
-| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `7bf6472` (including the OpenSSL job); pins `spec` as a submodule |
+| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `ff73054` |
+| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `1620a28` (including the OpenSSL job); pins `spec` as a submodule |
 
 **Working conventions**
 * Specification text is neutral (no first- or second-person narration).
@@ -51,7 +51,7 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
-| 2026-12-19 | (this change) | Policy evaluator: `policy` module in the core (resolution per publication over time, strictest wins, earliest milestone, new-key checks, findings with Section 7.5 severities; all 12 algorithm and 6 milestone vectors pass), MySQL loader and assignment resolution, `assign_profile`, `evaluate_policy` (transition actions with history and audit, no duplicates of open actions, out-of-band changes detected against history), action workflow, and policy enforcement in `add_key_version`; the CI MySQL job imports pack 2026.12.3 and runs a policy-admin test user. Not yet: `validated_module_required` findings (need runtime provider data) |
+| 2026-12-19 | `1620a28` | Policy evaluator: `policy` module in the core (resolution per publication over time, strictest wins, earliest milestone, new-key checks, findings with Section 7.5 severities; all 12 algorithm and 6 milestone vectors pass), MySQL loader and assignment resolution, `assign_profile`, `evaluate_policy` (transition actions with history and audit, no duplicates of open actions, out-of-band changes detected against history), action workflow, and policy enforcement in `add_key_version`; the CI MySQL job imports pack 2026.12.3 and runs a policy-admin test user. Not yet: `validated_module_required` findings (need runtime provider data) |
 | 2026-12-19 | `7bf6472` | Object storage: `pqc-agility-objectstore-s3` (S3-compatible `RangeReader` pinned to the object's `ETag` with `If-Match`, exact 206 ranges, small-object upload, path-style or virtual-hosted) and `pqc-agility-aws-sigv4` (signing shared with the KMS adapter); tested against SeaweedFS 4.56, which verifies signatures (MinIO's community images are no longer published), in a new CI job; Azure Blob and Google Cloud Storage readers follow the same pattern |
 | 2026-12-19 | `d65938c` | AWS KMS key-wrapping adapter `pqc-agility-keywrap-awskms` (blocking, own SigV4 signing checked against AWS's published examples, encryption-context binding, FIPS endpoint option, credentials from a pluggable source); tested against the `nsmithuk/local-kms` 3.11.7 emulator in a new CI job; Google Cloud KMS and Azure Key Vault deferred to deployments that use them (no reliable local emulators; must be verified against the live services) |
 | 2026-12-19 | `949f2d0` | Database-independent audit hashes: `details_json` hashed in RFC 8785 (JCS) canonical form, integers only, and canonicalized again on verification (change row 67, vector `audit-details-jcs-001`, verified with MySQL's reformatted JSON and a forged value) |
