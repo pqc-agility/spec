@@ -1,0 +1,107 @@
+# Project Status and Roadmap
+
+**Last updated:** 2026-12-19
+**Purpose:** a single place to resume work: what is complete, what is next, what is planned, and the decisions already taken. Update this file in the same commit as any change that completes, adds, or re-orders an item.
+
+## Repositories
+
+| Repository | Role | State |
+| :--- | :--- | :--- |
+| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `465273e` |
+| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `f736ed4`; pins `spec` as a submodule |
+
+**Working conventions**
+* Specification text is neutral (no first- or second-person narration).
+* Every change keeps CI green in both repositories; `core-rust` updates its `spec` submodule pin explicitly.
+* Commit messages end with the attribution line used throughout the history.
+* Schema changes are verified on MySQL 8.4 in a disposable environment (`schema/mysql/tests/run_all.sh`).
+* The live article (raghuveer.page, WordPress) is updated manually by the author; Blueprint v8.1 stays unchanged because the article references it.
+
+## Completed
+
+### Specification (`spec`)
+| Date | Commit | Item |
+| :--- | :--- | :--- |
+| 2026-12-18 | `091ed30` | Blueprint v8.2 and README (v8.1 kept unchanged) |
+| 2026-12-18 | `1b238c4` | Policy model, HKDF `KEM_DEK:v1` derivation, algorithm registry |
+| 2026-12-18 | `01145a4` | RFC 10073 composite signatures, FIPS mode, compatibility documents |
+| 2026-12-18 | `bb61259` | Sector applicability, right to erasure, architecture choice (native vs Rust core) |
+| 2026-12-18 | `023cb76` | Three-part structure, threat model, language scoping |
+| 2026-12-18 | `33816c3` | `WIRE:v1` envelope and file byte layout with test vectors |
+| 2026-12-18 | `cea9446` – `0b6648e` | Interface contracts; reference MySQL schema (three key tables, current state plus history tables, no validity-period columns, application-owned UUIDs, registry name/id split, collations, no triggers, MongoDB porting notes) |
+| 2026-12-18 | `c66f0c6`, `294c2d6` | Policy data packs 2026.12.0 and 2026.12.1 (authorities, publications, rules, milestones, profiles, recommendations, defaults) |
+| 2026-12-18 | `365e113` – `18b0dab` | Conformance vectors and verifier; CI (vectors, schemas, MySQL suite); pack 2026.12.2; encoding fix |
+| 2026-12-18 | `ab4d584` | Provider contract: opaque key handles, incremental hashing, composed hybrids; ML-DSA context rule clarified |
+| 2026-12-18 | `44463ef` | Portable stored-key formats; KMAC256 parameters |
+| 2026-12-19 | `465273e` | Classical algorithms only as hybrid components; registry lifecycle; pack 2026.12.3 with setting revisions |
+| 2026-12-19 | — | Engineering standards and this status document |
+
+### Rust core (`core-rust`)
+| Date | Commit | Item |
+| :--- | :--- | :--- |
+| 2026-12-18 | `c21efc0` | Canonical encoding, identifiers, signed inputs, `KEM_DEK:v1`, `FILE:v1`, audit chain; conformance tests |
+| 2026-12-18 | `a4d2902` | Provider port and chain with startup capability check; aws-lc-rs backend (FIPS-capable) |
+| 2026-12-18 | `dc9afc6` | Opaque key handles, incremental hashing, FIPS 203 key check on import |
+| 2026-12-18 | `0962d01` | End-to-end protect/open tests: encrypt-then-MAC/sign, verify-before-decrypt, tamper cases, spy provider |
+| 2026-12-18 | `7c7987a` | RustCrypto backend (adds SLH-DSA, KMAC256, Ed448, ECDSA P-384, XChaCha20); all three RFC 10073 composites; cross-provider tests; MSRV 1.89 |
+| 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
+| 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
+
+## Next (in order)
+
+1. **RFC 10073 composite test vectors.** Obtain the published vectors for `MLDSA65-Ed25519-SHA512`, `MLDSA87-ECDSA-P384-SHA512`, and `MLDSA87-Ed448-SHAKE256`; store them under `conformance/vectors/external/rfc10073/` with provenance; verify in `core-rust`. Check the stored-key encodings against the RFC (the ECDSA private key may be DER `ECPrivateKey` rather than a raw scalar) and align the spec if they differ.
+2. **NIST ACVP vectors.** A pinned, trimmed subset from the ACVP-Server repository for ML-KEM (key generation, decapsulation), ML-DSA (key generation, signature generation, verification), and SLH-DSA, stored with a regeneration script; run against both backends where their APIs allow.
+3. **OpenSSL FIPS backend** (`pqc-agility-provider-openssl`). Requires OpenSSL 3.5+ with the FIPS provider; `unsafe` permitted only in its `ffi.rs` under the rules in the [engineering standards](engineering-standards.md#32-unsafe-code); Linux CI job building OpenSSL with `enable-fips` and running tests under a memory-error detector. Upstream safe wrappers to the `openssl` crate afterwards.
+
+## Planned (backlog)
+
+### Library
+* **Runtime engine** (`ICryptoAgilityEngine`): field, blind-index, file, log-field, and wire-envelope operations over the provider chain and metadata store; held to the existing end-to-end tests and the `wire-envelope-v1.json` suite.
+* **Policy evaluator** verified by `policy-resolution-v1.json`; transition actions.
+* **C ABI crate** and first language bindings (`unsafe` permitted under the same rules).
+* **Native implementations** where the runtime offers the needed algorithms (for example, Java, Go); PHP can use `sodium_compat` ML-KEM-768 natively but needs the Rust core for ML-DSA-65/87 and SLH-DSA.
+* **Seed-based ML-KEM storage** (64-byte `d ‖ z`) once every supported provider can import seeds (`aws-lc-rs` 1.20 cannot; OpenSSL 3.5 can); a new `metadata_schema_version`.
+* **Remove deprecated algorithms** per the registry lifecycle when the followed publications' milestones pass (NIST IR 8547: deprecated after 2030, disallowed after 2035).
+
+### Engineering standards gaps
+* `cargo audit` / `cargo deny` in CI; SBOM per release.
+* Fuzzing of parsers and decoders (wire envelope, file format, stored-key import).
+* Explicit maximum sizes for fields, files, envelopes, and contexts.
+* Signed policy data packs and signed releases.
+* `SECURITY.md` in each repository.
+* Structured logging interface in the Rust core.
+
+### Specification and data
+* **Policy pack verification to-do** (from the [2026.12.0 README](../policy-packs/core/2026.12.0/README.md)): BSI TR-02102-1 hybrid wording and rules; UK NCSC dates and milestones; CSA 2028 milestone and advisory date; FIPS 203/204/205 approvals against the standards; OMB M-26-15 and EO 14412 deadlines; RBI Q-SAFE title, date, December 2027 milestone, recommendation numbers; CERT-In BOM Guidelines v2.0 legal force; MAS consultation title and date.
+* Storage sizing and performance guide.
+* Architecture diagram refresh (three key tables, provider chain, policy layer).
+* Policy packs may move to a dedicated repository once library releases begin.
+
+### Outside the repositories
+* Live article updates (manual, WordPress).
+* Domain `pqcagility.dev` (referenced in schema `$id` values).
+
+## Decisions Log
+
+| Decision | Rationale | Where recorded |
+| :--- | :--- | :--- |
+| Two-step encrypt-then-sign/MAC; verify before decrypt | Independent key lifecycles, auditability, no single-step AEAD | Blueprint Sections 2, 9 |
+| Per-purpose keys by default; Mode B KEM envelope and Mode C per-data-subject keys optional | Simplicity by default; writer-cannot-read and erasure when needed | Blueprint 9.2, 9.8 |
+| `AES-256-CTR` default; `XCHACHA20` supported but disabled in every profile | FIPS-approved default; no authority endorses XChaCha20 | Blueprint 7.2, 9.2 |
+| Three key tables (encryption, signature, blind index) in lock-step versions | Three-way key isolation | Blueprint 8.2; schema 01 |
+| Current-state tables plus append-only history tables written by the application; no triggers | Application owns logic and identifiers | Schema 08; Blueprint 8 |
+| Application-generated UUIDs in `CHAR(36)`, pluggable UUIDv7/UUIDv8 | Application controls identifiers | Blueprint 8.1; contracts |
+| Manual, replica-based key rotation with a short planned cutover | Controlled change | Blueprint 11 |
+| Composite signatures per RFC 10073, assembled in the core | Components may come from different providers; PQ part inside a validated module | Blueprint 6.2, 9.2; contracts 4.2 |
+| Classical algorithms only as hybrid components; Ed25519 and RSA-4096 standalone verify-only; ECDSA composite opt-in | New keys are post-quantum; EdDSA preferred | Blueprint 7.2; pack 2026.12.3 |
+| Registry lifecycle `candidate` → `supported` → `deprecated` → `withdrawn` | Disable, then remove in a later major release | Blueprint 7.2; schema 01 |
+| Packs revise preloaded defaults only where never changed by the organization | Never override an organization's own settings | Blueprint 7.6; `setting_revisions` |
+| Opaque key handles bound to one provider and one algorithm | Keys stay inside providers; enforces key isolation | Contracts 4.1, 4.2 |
+| Stored ML-KEM keys in FIPS 203 expanded form | Portable across all current providers | Blueprint 9.2 |
+| KMAC256 with 512-bit output and empty customization string | Domain separation lives in the canonical input | Blueprint 9.3 |
+| Rust MSRV 1.89 | Current patch releases of RustCrypto crates | `core-rust` README |
+| No panics in Rust library code | Production robustness; panics must not cross into host applications | Engineering standards 3.1 |
+| `unsafe` only in the OpenSSL provider and C ABI crates, confined and reviewed | Needed for FFI; everything else forbids it | Engineering standards 3.2 |
+
+## Open Questions
+* None blocking. The next step (RFC 10073 vectors) may require a spec change to the ECDSA P-384 stored-key encoding.

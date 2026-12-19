@@ -1,0 +1,125 @@
+# Engineering Standards
+
+**Applies to:** every implementation of this specification—the Rust core ([`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust)), native implementations in other languages, language bindings, and reference adapters (for example, the MySQL schema).
+**Status:** normative for new code. Each rule names where it is enforced; rules without automated enforcement are listed under [Gaps](#9-gaps).
+
+The library is a reusable component embedded in other applications. Several widely used guidelines—OWASP ASVS and Top 10, the OWASP Top 10 for LLM Applications, and the Twelve-Factor App methodology—are written for whole applications. This document states what each means at **library scope**: what the library itself guarantees, and what it leaves to the host application.
+
+---
+
+## 1. Architecture Principles
+
+| Principle | Rule | Where it lives |
+| :--- | :--- | :--- |
+| **Interface-first** | Every capability is defined as a language-neutral contract before any implementation. Implementations conform to the contract, not to each other. | [`interfaces/contracts.md`](../interfaces/contracts.md) |
+| **Adapter pattern at every level** | Cryptographic providers, secrets stores, metadata repositories, storage bindings, audit logs, identifier generators, and replay guards are ports with interchangeable adapters. Hosts choose adapters through configuration. | Contracts Section 4 (ports); `CryptoProvider` and `ProviderChain` in the Rust core |
+| **Portability by conformance** | Byte formats are canonical and versioned. Every implementation must reproduce the published conformance vectors; CI in each repository runs them. | [`conformance/`](../conformance/README.md); `core-rust` pins this repository as a submodule |
+| **Opinionated secure defaults** | Preloaded profiles enable only vetted algorithms; defaults are the recommended choice (for example, `ML-KEM-768`, `ML-DSA-65`, `AES-256-CTR`, `HMAC-SHA512`). Configuration can narrow or extend within the registry, never below it. | Blueprint Section 7.2; policy packs |
+| **No insecure options** | A denylist (`none`, `MD5`, `SHA-1`, `DES`, `3DES`, `RC4`, `AES-ECB`, IV reuse) is fixed in code and cannot be configured. Classical public-key algorithms exist only as hybrid components or for verify-only legacy data. | Blueprint Section 7.2; pack validation rejects enabling component-only or verify-only algorithms |
+| **Agility without downgrade** | Stored data carries key references, never algorithm names; algorithms are resolved from the metadata store. | Blueprint Section 2 (Principle 3) and Section 9 |
+| **Policy as data** | Authority rules, deadlines, and defaults ship as versioned data packs; a change in a rule never needs a code change. | Blueprint Section 7; [`policy-packs/`](../policy-packs/README.md) |
+
+## 2. Secure Coding Rules (All Languages)
+
+| # | Rule | Enforcement |
+| :--- | :--- | :--- |
+| S1 | **No crashes across the public API.** Library code never panics, aborts, or lets an exception escape for a condition caused by input or environment; failures are returned as errors. | Rust: Clippy deny lints (Section 3). Other languages: equivalent linters and tests |
+| S2 | **One uniform external error.** Callers see a single generic error for cryptographic failures; the specific internal reason is logged under a correlation identifier (no padding- or MAC-oracle signals). | Blueprint Section 9.6; contracts error model |
+| S3 | **Verify before decrypt.** No plaintext is produced, and no decapsulation is performed, before the signature or MAC verifies. | End-to-end tests with a spy provider (`core-rust`, `tests/end_to_end.rs`) |
+| S4 | **Secrets never leave through side channels.** Key material never appears in errors, logs, debug output, or panics; secret buffers are zeroized on drop; keys are held in opaque handles bound to one provider and one algorithm. | `KeyHandle` (no material in `Debug`); `Zeroizing`; key-isolation tests |
+| S5 | **Constant-time comparison** for MACs, tags, and any secret-dependent equality. | Provider `mac_verify`; library primitives only |
+| S6 | **Validate at every boundary.** Lengths, encodings (canonical lowercase UUIDs, `key_label` pattern), algorithm/key binding, and stored-key integrity (for example, the FIPS 203 hash check on ML-KEM keys) are checked before use. | Unit and conformance tests |
+| S7 | **Fail closed.** An unknown algorithm, an unresolved capability, or a missing validated module stops startup; it never silently falls back. | Startup capability check (`ProviderChain::check`) |
+| S8 | **Fixed, canonical encodings.** Signed and derived inputs use the length-prefixed canonical encoding with domain tags; no ambiguous concatenation. | Blueprint Section 9.1; conformance vectors |
+| S9 | **Least privilege.** Runtime, provisioning, policy administration, auditing, and erasure use separate credentials and roles; the runtime role cannot change keys or policy. | Reference schema roles and grant checks (`schema/mysql/09_roles_and_grants.sql`, `tests/grant_checks.sh`) |
+| S10 | **Tamper-evident audit.** Key lifecycle and policy events are appended to a hash-chained audit log. | `AUDIT_EVENT:v1` vectors; schema smoke tests |
+| S11 | **No hidden state, no printing.** The library keeps no global mutable state and writes nothing to standard output or error; it reports through injected interfaces. | Rust: `print_stdout`, `print_stderr`, `dbg_macro` denied |
+| S12 | **Pinned, reviewed dependencies.** Lockfiles are committed; dependency versions are explicit; cryptography comes only from vetted libraries, never hand-rolled primitives (constructions such as KMAC on cSHAKE are checked against published vectors). | `Cargo.lock`; known-answer tests |
+
+## 3. Rust-Specific Rules
+
+### 3.1 No Panics in Library Code
+Workspace Clippy lints (`core-rust/Cargo.toml`, `[workspace.lints.clippy]`) **deny**: `unwrap_used`, `expect_used`, `panic`, `unreachable`, `todo`, `unimplemented`, `indexing_slicing`, `string_slice`, `arithmetic_side_effects`, `panic_in_result_fn`, `exit`, `mem_forget`, `dbg_macro`, `print_stdout`, `print_stderr`, and `undocumented_unsafe_blocks`. Library code uses `?`, `get(..)`, `split_at_checked`, and `checked_*` arithmetic instead. Tests may panic, because a failed assertion is how a test fails (`clippy.toml` and an `allow` block at the top of each integration test file). Every new crate sets `[lints] workspace = true`.
+
+### 3.2 Unsafe Code
+* **Default:** `unsafe_code = "forbid"` for every crate.
+* **Permitted exceptions (two crates only):**
+  1. The OpenSSL provider crate, for direct calls to OpenSSL functions not yet exposed safely by the `openssl` crate (KEM encapsulation, ML-DSA with a context string, SLH-DSA, KMAC).
+  2. The C ABI crate used by language bindings, whose exported functions necessarily accept raw pointers.
+* **Rules for those crates:**
+  - `unsafe` is confined to one module (`ffi.rs`); the crate otherwise denies it.
+  - Every `unsafe` block carries a `// SAFETY:` comment stating why it is sound (lint-enforced).
+  - Every C object is owned by a Rust wrapper that frees it on drop, including on error paths.
+  - Every return code and pointer is checked; buffer lengths come only from Rust slices.
+  - The C ABI exposes opaque handles, never Rust types, and catches any unwinding from dependencies at each entry point, returning an error code.
+  - CI runs these crates' tests under a memory-error detector (AddressSanitizer or Valgrind) and reports the amount of `unsafe` code.
+  - Safe wrappers are contributed upstream; the local `unsafe` module is removed once they are released.
+
+### 3.3 Toolchain
+* Minimum supported Rust version: **1.89** (edition 2024), tested in CI on Linux, Windows, and macOS.
+* `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` must pass.
+
+## 4. OWASP Mapping
+
+### 4.1 OWASP Top 10 (2021 edition)
+| Category | Library-scope response |
+| :--- | :--- |
+| A02 Cryptographic Failures | Vetted algorithms only; denylist; two-step authenticated encryption with verify-before-decrypt; three-way key isolation; fresh IV per encryption; known-answer and conformance tests |
+| A04 Insecure Design | Threat model (Blueprint Section 3); interface-first contracts; fail-closed startup |
+| A05 Security Misconfiguration | Preloaded secure profiles; pack validation rejects unsafe settings; policy evaluator reports non-conformance |
+| A06 Vulnerable and Outdated Components | Pinned dependencies; registry lifecycle (`deprecated` → `withdrawn`) for algorithms; dependency audit in CI is a [gap](#9-gaps) |
+| A08 Software and Data Integrity Failures | Signatures bound to `record_pk` and context; hash-chained audit log; policy pack signing is a [gap](#9-gaps) |
+| A09 Security Logging and Monitoring Failures | Audit events for key lifecycle and policy; uniform external errors with internal reasons logged |
+
+### 4.2 OWASP ASVS
+The library addresses the ASVS requirements on **cryptography** (approved algorithms, key management, randomness, crypto agility), **data protection** (field-level encryption of sensitive data), **security logging and error handling** (no sensitive data in logs, uniform errors), and **configuration** (secure defaults, no debug output). Host applications remain responsible for authentication, session management, access control, and input handling outside the library.
+
+## 5. AI Agents and LLM Applications
+Applications built on large language models and autonomous agents may call the library as a tool and may read its logs and errors. Mapping to the **OWASP Top 10 for LLM Applications (2025)**:
+
+| Risk | Library-scope response |
+| :--- | :--- |
+| LLM02 Sensitive Information Disclosure | No key material or plaintext in errors, logs, or debug output (S4); decrypted values are returned only to the caller |
+| LLM03 Supply Chain | Pinned dependencies; conformance vectors; provenance on every policy fact |
+| LLM05 Improper Output Handling | Library outputs are bytes or fixed encodings; hosts treat decrypted content as untrusted input |
+| LLM06 Excessive Agency | An agent should hold only the runtime credential: it can protect and open data but cannot change keys, policy, or rotation, which require separate roles and are triggered manually (S9) |
+| LLM10 Unbounded Consumption | Explicit input size limits for fields, files, and envelopes are a [gap](#9-gaps) |
+
+An agent cannot weaken cryptography through configuration, because insecure options do not exist and policy changes require the policy-administration role.
+
+## 6. Twelve-Factor Methodology at Library Scope
+| Factor | Library-scope rule |
+| :--- | :--- |
+| I. Codebase | One repository per component (`spec`, `core-rust`, future bindings); the specification is pinned by commit |
+| II. Dependencies | Declared explicitly with committed lockfiles; the only external system dependency is an optional FIPS module |
+| III. Config | Injected by the host (backend, profile, adapters); the library reads no hidden files or environment variables; secrets come from the secrets-store adapter, never from configuration |
+| IV. Backing services | Secrets stores, metadata stores, and audit logs are adapters selected by configuration |
+| V. Build, release, run | Library releases ship the algorithm registry; policy data packs are versioned separately and imported at run time |
+| VI. Processes | Stateless; caches (for example, keys under the key-cache lifetime) are bounded and disposable |
+| VII. Port binding | Not applicable to the library; the optional sidecar service follows it |
+| VIII. Concurrency | Providers are thread-safe (`Send + Sync`); no global locks |
+| IX. Disposability | Fast startup (capability check only), no background threads, nothing to flush on shutdown except the host's own resources |
+| X. Dev/prod parity | Same code paths everywhere; development keys live in a separate store; conformance vectors are identical in every environment |
+| XI. Logs | Events go to injected interfaces (audit log, logger); the library never prints |
+| XII. Admin processes | Provisioning, rotation, erasure, and pack import are separate one-off operations with their own credentials |
+
+## 7. Configuration Philosophy
+Opinionated where security depends on it (denylist, verify-before-decrypt, key isolation, canonical encodings, classical algorithms only as hybrid components); configurable where organizations legitimately differ (policy profile, algorithm choice within the registry, key modes, storage binding, secrets store, crypto backend, validated-module requirement). Every configuration change made through provisioning methods records its own reason and is audited.
+
+## 8. Testing Standards
+* Known-answer tests from published sources (NIST, RFCs) for every primitive a provider implements.
+* Conformance vectors for every byte format, run in each implementation's CI.
+* Cross-provider tests: deterministic outputs match, keys are portable, and data protected by one backend opens with another.
+* End-to-end tests for every protect/open flow, including tampering of every stored field and a check that nothing is decrypted after a failed verification.
+* Behavioural database tests (smoke tests, grant checks, pack imports on fresh and upgrade paths, each repeated for idempotency).
+* A mutation check for critical guards (for example, removing verification must make the end-to-end tests fail).
+
+## 9. Gaps
+Tracked in the [project status and roadmap](project-status.md):
+* Dependency vulnerability and license audit in CI (`cargo audit` / `cargo deny`), and an SBOM for each release.
+* Fuzzing of parsers and decoders (wire envelope, file format, stored-key import).
+* Explicit maximum sizes for fields, files, envelopes, and contexts.
+* Signed policy data packs and signed library releases.
+* A `SECURITY.md` vulnerability-disclosure policy in each repository.
+* Memory-error detection in CI for crates that use `unsafe` (required before those crates are merged).
+* A structured logging interface in the Rust core.
