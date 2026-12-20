@@ -92,6 +92,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 83 | **Industry practice sources and planning:** Section 1.1 statements checked against primary sources and cited in the new Section 12.1 (RFC 9851, RFC 10024, RFC 9954, NSA CNSA 2.0, BSI TR-02102-1, ANSSI, CISA, Microsoft, AWS, Cloudflare, Google Cloud); provider timelines (AWS March 2027, Cloudflare mid-2027 and 2029, Microsoft end of 2027); client-side hybrid support; post-quantum keys in cloud KMS; quarter-by-quarter plans for mid-2027 and end-of-2027 targets; scope by organization size; systems that cannot be upgraded in time; Section 5 names the RFC 10024 groups. | 1.1, 5, 12.1 |
 | 84 | **Security categories:** NIST IR 8547 categories explained and mapped to the registry (hashes by collision category; hybrids and composites by their post-quantum component); the weakest public-key algorithm sets a value's category; choosing Category 3 or 5 by protection lifetime and jurisdiction; Mode A's exposure is the key-delivery channel; `minimum_security_category` per profile (default 3) refuses new key versions below it and reports existing ones (`below_minimum_security_category`); policy pack 2026.12.4 sets 3 in every preloaded profile and disables `SLH-DSA-SHA2-128s` by default; conformance vectors list each algorithm's category. | 7.3, 7.4, 7.5, 7.7, 9.2 |
 | 85 | **C ABI and the first language binding:** the Rust core's C ABI (`include/pqc_agility.h`) exposes an engine handle (protect and open fields, blind-index queries) and a provisioning handle (key versions, status changes, field policies, profile assignment, policy evaluation, audit-chain verification), each driven by named operations with JSON requests, over the blocking engine and the Rust store adapters; database credentials come only from the environment; returned strings are wiped on free. Python is the first binding, through `cffi` over the C ABI (previously listed as PyO3). | 6.4 |
+| 86 | **Language packages:** PQC Agility for \<language\> is a library with one API; *native* and *core* name its backends. Ways to consume (Rust crates directly, language packages, integrations built on them, operating-system distributions). Three layers (formats and rules, cryptography, I/O) and two settings (`crypto.backend` with provider order and per-algorithm pins; `io`). Installation tiers: native-only base install, core as an optional component. Defaults `auto` over what is installed and `io = native`; overrides choose who runs an allowed algorithm and never widen the effective set (registry ∩ profiles ∩ installed backends); fail closed; reported at startup. C ABI forms: engine (available), sans-I/O, provider. Section 6.1 bindings all load the one C ABI; PHP note corrected (X-Wing is in the registry, disabled in preloaded profiles). | 6.1, 6.4 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -304,7 +305,7 @@ The wrapper library exposes a uniform, algorithm-agnostic interface contract (`I
 1. **Monolithic Single-Language Native Implementation:**
    * Teams standardized on a single language runtime can implement the interface contract directly in that language, delegating low-level primitives to vetted cryptographic libraries (e.g., OpenSSL 3.5+, which includes `ML-KEM`, `ML-DSA`, and `SLH-DSA` natively; libsodium; or `liboqs` / `oqsprovider` for algorithms not yet in OpenSSL), or to the language runtime's own PQC support where available.
 2. **Polyglot Shared Rust Core (`crypto-agility-core`) + FFI Bindings:**
-   * For multi-language organizations (e.g., **Node.js/TypeScript, .NET, Java and other JVM languages, Python, Go, PHP, Ruby**), all cryptographic primitives, policy guardrails, `HEX`/`BASE64` codecs, `UUIDv7`/`UUIDv8` generators, CBOM JSON exporters, and lock-free key caches (`DashMap`/`ArcSwap` with Rayon worker offloading) live in a single memory-safe **Rust core**, exposed through a C-compatible ABI via native bindings (`napi-rs` for Node.js, P/Invoke for .NET, the Foreign Function & Memory API for Java 22+ or JNI for earlier JDKs, `PyO3` for Python, cgo for Go, PHP FFI, Ruby FFI).
+   * For multi-language organizations (e.g., **Node.js/TypeScript, .NET, Java and other JVM languages, Python, Go, PHP, Ruby**), all cryptographic primitives, policy guardrails, `HEX`/`BASE64` codecs, `UUIDv7`/`UUIDv8` generators, CBOM JSON exporters, and lock-free key caches (`DashMap`/`ArcSwap` with Rayon worker offloading) live in a single memory-safe **Rust core**, exposed through **one C ABI** (`include/pqc_agility.h`) that every language loads with its own foreign-function mechanism (the Foreign Function & Memory API for Java 22+ or JNI for earlier JDKs, P/Invoke for .NET, `cffi` for Python, cgo for Go, PHP FFI, Ruby FFI, Swift C interop, and an N-API addon or FFI library for Node.js). Rust applications and libraries use the Rust crates directly, without the C ABI.
 
 **Capability-Gated Algorithms:** which algorithms can be enabled depends on the language, the cryptographic libraries installed, and their versions. At startup the library detects the available providers and builds a capability list. If the metadata store references an algorithm that is not available, the library **refuses to start** rather than failing on the first request. Each deployment documents its providers so the matching configuration can be enabled.
 
@@ -344,27 +345,62 @@ Both architectures implement the **same interface contracts** and must pass the 
 * **Compliance depends on the cryptographic module, not the language:** a deployment is FIPS-compliant when its cryptographic operations run inside a validated module, whichever architecture calls it.
 * **Benchmark before deciding:** capacity and latency should be measured for the actual workload (as RBI Q-SAFE recommends benchmarking before switching), including FFI overhead, ML-DSA signing and verification, and per-field AES operations.
 
-### 6.4 Language Scoping: Native and Rust Core Backends
-Each language package exposes **one API with two interchangeable backends** wherever both are viable, so adopters choose per deployment rather than per library:
+### 6.4 Language Packages: Layers, Backends, and Installation
 
-* **`native`:** cryptographic primitives come from the language runtime or its standard libraries.
-* **`core`:** primitives come from the shared Rust core through the language's FFI binding.
-* **`auto` (provider chain):** an ordered list of backends. For each enabled algorithm, the startup capability check (Section 6.1) selects the first backend that supports it—for example, native ML-KEM and ML-DSA with the Rust core for SLH-DSA and composite signatures. When the policy profile sets `require_validated_module`, only backends running inside a validated module are eligible (Section 6.2).
+**PQC Agility for \<language\>** is the library an application uses in that language (for example, the Python package `pqc-agility`). It is a library, never the application: the same API whatever runs underneath. *Native* and *core* name backends inside that library.
 
-Backend selection is configuration (`crypto_backend = native | core | auto`, plus an optional provider order), never code. Whichever backend runs, the canonical encoding, policy guardrails, and denylist behave identically, verified by the shared conformance test vectors.
+**Ways to consume PQC Agility:**
+1. **Rust applications and libraries** depend on the Rust crates directly (`pqc-agility-core` and the adapter crates they need).
+2. **Applications in other languages** use PQC Agility for their language.
+3. **Libraries and frameworks** build integrations on the language package (for example, a Django or SQLAlchemy field type, a Spring Boot starter, a Laravel package, an ORM plugin), in their own repositories.
+4. **Operating-system distributions** may package stable releases later (for example, `python3-pqc-agility`, `libpqc-agility0` and `libpqc-agility-dev` for the C library and header, and the Rust crates), which requires stable versioned releases, a versioned shared library, signed source releases, and clear licensing.
 
-| Language / runtime | Native backend | Rust core binding | Typical `auto` behaviour | Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| **Java and other JVM languages** (Kotlin, Scala) | JDK 24+ (ML-KEM, ML-DSA); Bouncy Castle for SLH-DSA and composite | Foreign Function & Memory API (JDK 22+); JNI for earlier JDKs | Native first, core for missing algorithms | Built-in JDK providers are not FIPS-validated |
-| **.NET** (C#, F#, VB.NET) | .NET 10 (`MLKem`, `MLDsa`, `SlhDsa`, `CompositeMLDsa`) on Windows CNG or Linux OpenSSL 3.5+ | P/Invoke | Native where `IsSupported`, otherwise core; **core on macOS** | Several .NET PQC classes are experimental |
-| **Node.js / TypeScript** | `node:crypto` (24.7+, OpenSSL 3.5) | `napi-rs` | Native first, core for composite signatures | |
-| **Python** | `cryptography` 48+ (ML-KEM, ML-DSA) | Rust core C ABI via `cffi` (package `pqc-agility`, first binding) | Native for ML-KEM / ML-DSA, core for SLH-DSA and composite | The C ABI serves every language: two opaque handles (engine, provisioning) driven by named operations with JSON requests, so new operations never change the ABI |
-| **Go** | `crypto/mlkem` (1.24+), `crypto/mldsa` (1.26+) | cgo | Native first, core for SLH-DSA and composite | cgo complicates cross-compilation |
-| **PHP** | `sodium_compat` 2.6+ (pure PHP; PHP 8.5+): `ML-KEM-768`, X-Wing, ML-DSA-44 | PHP FFI | Native for `ML-KEM-768`; core for ML-DSA-65/87, SLH-DSA, and composites | ML-DSA-44 and X-Wing are outside the registry |
-| **Ruby** | Unconfirmed | Ruby FFI | **Core only** | |
-| **Rust** | The Rust core itself | — | Native | Backends: `aws-lc-rs`, `openssl`, RustCrypto |
-| **C / C++** | OpenSSL 3.5+, AWS-LC, BoringSSL | Rust core C ABI | Either | |
-| **Swift** (Apple platforms) | CryptoKit (OS 26: ML-KEM, ML-DSA, X-Wing) | Rust core C ABI via Swift C interop | Native first, core for SLH-DSA | |
+**Three layers, two settings.** What can be chosen per deployment is separated into layers:
+
+| Layer | Contents | Who provides it |
+| :--- | :--- | :--- |
+| **Formats and rules** | Canonical encoding, envelopes, signed inputs, denylist, policy guardrails, identifier layout (UUIDv7) | Whichever backend performs the cryptography; the shared conformance vectors make every implementation byte-identical |
+| **Cryptography** | ML-KEM, ML-DSA, SLH-DSA, composites, AES, HMAC, KMAC, key derivation | Setting **`crypto.backend`**: `native` (the language runtime and its libraries), `core` (the Rust core through the C ABI), or `auto` (per algorithm, in a provider order) |
+| **I/O** | Metadata store, secrets store, key wrapping, field policies, concurrency model (synchronous, event loop, virtual threads), connection pools | Setting **`io`**: `native` (the language's own drivers and SDKs) or `rust` (the Rust adapters behind the C ABI) |
+
+**Installation tiers.** The base install of a language package is native only: no native binaries beyond the runtime's own, the fewest moving parts, and the algorithms the runtime provides. Where the enterprise permits it, the core is added as an optional component (for example, `pip install pqc-agility[core]`, a Maven classifier, an optional npm dependency); it brings algorithms the runtime lacks (such as SLH-DSA and composite signatures), FIPS-validated cryptography through AWS-LC (Section 6.2), and often higher throughput, to be confirmed by benchmarks for each workload. The application code is the same in both tiers: installing the core only widens what `auto` can use.
+
+**Defaults and overrides.** Every setting has a library default that a deployment may override in its configuration (precedence: library default, then the deployment configuration, then the environment variable `PQCA_CRYPTO_BACKEND`):
+
+| Setting | Values | Default |
+| :--- | :--- | :--- |
+| `crypto.backend` | `native`, `core`, `auto` | `auto` |
+| `crypto.provider_order` | the order in which `auto` tries backends | `["core", "native"]` when the core is installed, otherwise `["native"]` |
+| `crypto.algorithm_backends` | pins an algorithm to one backend (for example, `{"SLH-DSA-SHA2-192s": "core"}`) | none |
+| `io` | `native`, `rust` | `native` |
+
+```json
+"crypto": { "backend": "auto", "provider_order": ["core", "native"],
+            "algorithm_backends": { "SLH-DSA-SHA2-192s": "core" } },
+"io": "native"
+```
+
+Overrides choose **who** runs an allowed algorithm; they never widen what is allowed:
+* **The effective algorithm set** is always the algorithm registry ∩ the assigned policy profiles (including the minimum security category, Section 7.7) ∩ the algorithms the installed backends serve. For example, PHP's native `sodium_compat` offers ML-KEM-768 (Category 3, usable) and ML-DSA-44 (Category 2, not in the registry), so a native-only PHP deployment under a preloaded profile has no permitted signature algorithm and needs the core for ML-DSA-65.
+* **Fail closed:** if a pinned or required backend is not installed, startup refuses with a message naming the algorithm and the missing component; there is no silent fallback.
+* **Visible:** at startup the library reports which backend serves each enabled algorithm and records it in the provider inventory, where the policy evaluator sees it (Section 6.2).
+* **Validated modules:** when a profile sets `require_validated_module`, only backends running inside a validated module are eligible, whatever the override says (Section 6.2).
+* **Configuration, never code:** backends, I/O adapters, databases, secrets stores, and key wrapping are chosen in the deployment configuration, so moving between cloud services, self-managed servers, and on-premises installations requires no application change.
+
+**The C ABI** (`include/pqc_agility.h`) serves every language: opaque handles driven by named operations with JSON requests and responses, so new operations never change the ABI. It is offered in three forms: the **engine** form (key resolution and I/O by the Rust adapters; available, used by the Python package today), the **sans-I/O** form (the language performs I/O and passes resolved keys; for `io = native` over the core), and the **provider** form (single primitive operations, so a native implementation running `auto` can delegate individual algorithms to the core).
+
+| Language / runtime | Native backend | Core through the C ABI | Notes |
+| :--- | :--- | :--- | :--- |
+| **Java and other JVM languages** (Kotlin, Scala) | JDK 24+ (ML-KEM, ML-DSA); Bouncy Castle for SLH-DSA and composite | Foreign Function & Memory API (JDK 22+); JNI for earlier JDKs | Built-in JDK providers are not FIPS-validated |
+| **.NET** (C#, F#, VB.NET) | .NET 10 (`MLKem`, `MLDsa`, `SlhDsa`, `CompositeMLDsa`) on Windows CNG or Linux OpenSSL 3.5+ | P/Invoke | Core needed on macOS; several .NET PQC classes are experimental |
+| **Node.js / TypeScript** | `node:crypto` (24.7+, OpenSSL 3.5) | N-API addon or FFI library (chosen when the Node.js package starts) | Core for composite signatures |
+| **Python** | `cryptography` 48+ (ML-KEM, ML-DSA) | `cffi` (package `pqc-agility`, the first binding) | Core for SLH-DSA and composite |
+| **Go** | `crypto/mlkem` (1.24+), `crypto/mldsa` (1.26+) | cgo | Core for SLH-DSA and composite; cgo complicates cross-compilation |
+| **PHP** | `sodium_compat` 2.6+ (pure PHP; PHP 8.5+): ML-KEM-768, X-Wing, ML-DSA-44 | PHP FFI | Core for ML-DSA-65/87, SLH-DSA, and composites; ML-DSA-44 is outside the registry (Category 2) and X-Wing is disabled in every preloaded profile |
+| **Ruby** | Unconfirmed | Ruby FFI | Core only |
+| **Rust** | The Rust core itself | Not needed: the Rust crates directly | Providers: `aws-lc-rs`, `openssl`, RustCrypto |
+| **C / C++** | OpenSSL 3.5+, AWS-LC, BoringSSL | The C ABI directly | |
+| **Swift** (Apple platforms) | CryptoKit (OS 26: ML-KEM, ML-DSA, X-Wing) | Swift C interop | Core for SLH-DSA |
 
 Current versions and support details are maintained in the [Runtime & Provider Compatibility Matrix](compatibility/runtime-and-provider-matrix.md).
 
