@@ -447,6 +447,15 @@ Although modern databases such as **PostgreSQL 18+** offer native `uuidv7()`, ge
   * On counter overflow, the generator advances its timestamp by one millisecond ahead of the clock and restarts the counter; it never repeats or decreases a value.
   * If the system clock moves backwards, the generator keeps its last timestamp and continues counting until the clock catches up.
   * The 48 random bits come from a CSPRNG for every identifier, drawn in batches so that high generation rates do not need one system call per identifier. Two processes produce the same identifier only if they share the millisecond, the counter value, and all 48 random bits.
+  * **Counter length (RFC 9562 allows up to 42 bits):**
+
+    | Counter | Guaranteed per millisecond, per process | Per second | Random bits per identifier |
+    | :--- | :--- | :--- | :--- |
+    | 12 bits (`rand_a` only) | ≥ 2,048 | ≈ 2 million | 62 |
+    | **26 bits (this specification)** | **≥ 33,554,432** | **≈ 33 billion** | **48** |
+    | 42 bits (RFC maximum) | ≥ 2.2 × 10^12 | ≈ 2.2 × 10^15 | 32 |
+
+    The counter restarts at a random value in the lower half of its range each millisecond, so the guarantee is half the range. A single process cannot use more than a small fraction of the 26-bit range: generating an identifier (lock, counter, random bytes, formatting) costs tens of nanoseconds, which caps one process at tens of millions per second—tens of thousands per millisecond, about 15 counter bits. Event pipelines such as Kafka producers scale by adding producers, and each process has its own counter. A longer counter would only remove random bits.
   * Throughput beyond millions of identifiers per second is a matter of the counter length, not of finer timestamps: clocks are synchronized across nodes only to about a millisecond, so nanosecond timestamps (for example, in a UUIDv8 layout) would order identifiers within one process—which the counter already does—but not across nodes.
   * The generator's state (last timestamp, counter) is shared by all threads of the process under a lock or an atomic update.
   * Ordering across processes and nodes is only approximate (clock skew, independent counters). **No correctness property depends on identifier order:** ordering uses `record_version`, timestamps, and the audit hash chain; uniqueness rests on the random bits and unique constraints.
