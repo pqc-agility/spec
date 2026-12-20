@@ -217,7 +217,7 @@
     ]
   },
   "key_label": {
-    "rule": "Must match ^[a-z0-9][a-z0-9._:-]*$ (lowercase ASCII).",
+    "rule": "Must match ^[a-z0-9][a-z0-9._:-]*$ (lowercase ASCII), at most 200 bytes.",
     "cases": [
       {
         "input": "customer-pii",
@@ -249,6 +249,14 @@
       },
       {
         "input": "",
+        "valid": false
+      },
+      {
+        "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "valid": true
+      },
+      {
+        "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "valid": false
       }
     ]

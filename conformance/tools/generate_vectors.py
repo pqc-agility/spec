@@ -268,7 +268,8 @@ pk_cases = [
      'expected': {'parts': ['1001', 'IN-KA'], 'sidecar_record_pk': '["1001","IN-KA"]'}},
 ]
 label_cases = [('customer-pii', True), ('app-logs.v2', True), ('tenant:acme:documents', True), ('Customer-PII', False),
-               ('customer pii', False), ('-leading-hyphen', False), ('kunde-ä', False), ('', False)]
+               ('customer pii', False), ('-leading-hyphen', False), ('kunde-ä', False), ('', False),
+               ('a' * 200, True), ('a' * 201, False)]
 def uuid_v7_counter(ms, counter, random_hex):
     value = (ms << 80) | (0x7 << 76) | ((counter >> 14) << 64) | (0b10 << 62) | ((counter & 0x3FFF) << 48) | int(random_hex, 16)
     h = f'{value:032x}'
@@ -289,7 +290,7 @@ write('identifiers-v1.json', {'format': FORMAT, 'suite': 'identifiers', 'spec': 
                            'cases': [{'description': d, 'input': i, 'expected': e} for d, i, e in uuid_cases]},
     'record_pk': {'rule': 'UUID: lowercase string. Integer: decimal string without leading zeros. Composite: one part per key column in declared order; sidecar storage is a JSON array of the parts without whitespace.',
                   'cases': pk_cases},
-    'key_label': {'rule': "Must match ^[a-z0-9][a-z0-9._:-]*$ (lowercase ASCII).",
+    'key_label': {'rule': "Must match ^[a-z0-9][a-z0-9._:-]*$ (lowercase ASCII), at most 200 bytes.",
                   'cases': [{'input': i, 'valid': v} for i, v in label_cases]}})
 
 # ----------------------------------------------------------------------------- wire-envelope-v1.json

@@ -656,6 +656,7 @@ enum InternalReason {                       // logged, never returned to callers
 }
 ```
 
+* Inputs beyond the size limits of Blueprint Section 9.9 fail before any decoding, parsing, or cryptographic work.
 * Every failure returns the same `CryptoError` to the caller; the specific `InternalReason`, key binding, channel, and record reference are logged under `correlationId` (Blueprint Section 9.6).
 * Logs never contain plaintext, key material, data keys, or full ciphertext and signature values.
 * Startup failures (capability check, validated-module requirement, `dev_database_table` in production) stop the process rather than degrading silently.

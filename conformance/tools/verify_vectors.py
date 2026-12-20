@@ -167,7 +167,8 @@ for c in layout:
 same_ms = sorted((c for c in layout if c['unix_ms'] == 0x0190F1A27B3C and c['random_hex'] == '000000000000'), key=lambda c: c['counter'])
 check('uuid_v7_layout: identifiers increase with the counter', [c['expected'] for c in same_ms] == sorted(c['expected'] for c in same_ms))
 for c in ids['key_label']['cases']:
-    check(f"key_label {c['input']!r}", bool(re.fullmatch(r'[a-z0-9][a-z0-9._:-]*', c['input'])) == c['valid'])
+    ok = bool(re.fullmatch(r'[a-z0-9][a-z0-9._:-]*', c['input'])) and len(c['input'].encode()) <= 200
+    check(f"key_label {c['input'][:40]!r} ({len(c['input'])} bytes)", ok == c['valid'])
 
 # ----------------------------------------------------------------------------- wire envelopes
 wire = json.load(open(os.path.join(VEC, 'wire-envelope-v1.json'), encoding='utf-8'))

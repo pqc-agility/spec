@@ -83,6 +83,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 74 | **Rotation validation:** the engine validates a rotated field in batches—every target value under the target version, verifying, and opening to the source plaintext (SHA-256 digests compared in memory), and stored blind indexes consistent with a lookup on both sides (a cleared index stays cleared)—and counts values on both sides; the report yields the `rotation_validation_results` rows; rotation keeps blind indexes cleared on erasure cleared. | 9.8, 11 |
 | 75 | **Validated-module findings:** each node records what each provider serves after the startup capability check (`crypto_provider_inventory.algorithms_json`: algorithm, role—direct, post-quantum component, classical component—and whether it runs inside a validated module); for profiles with `require_validated_module`, the policy evaluator reports services serving algorithms (or post-quantum components) outside a validated module and key versions using algorithms no observed validated module serves (`validated_module_required`, severity violation). | 6.2, 7.5 |
 | 76 | **Identifier generation and representation:** generation is database-independent and storage representation is chosen per adapter (`CHAR(36)`, native `uuid`, `BINARY(16)` in RFC 9562 byte order, BSON `Binary` subtype 4), while every signed and derived input uses the canonical lowercase string; the monotonic UUIDv7 algorithm (RFC 9562 Method 1 with a 26-bit counter across `rand_a` and `rand_b`, 48 random bits, overflow and clock-regression rules; layout vectors); what UUIDv7/UUIDv8 reveal; range-sharded databases use database-side hashing or a bucketed UUIDv8 layout, never UUIDv4. | 8.1 |
+| 77 | **Size limits:** normative maximum sizes for plaintext, stored values, signatures, blind indexes, encoded forms, names, record keys, `key_label`, compound indexes, lookups, batches, wire envelopes and payloads, file chunks and footers, and policy packs, checked before decoding, parsing, or cryptographic work. | 9.9 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -785,6 +786,29 @@ Laws such as the EU GDPR and India's Digital Personal Data Protection Act 2023 g
 **Other considerations:**
 * Avoid writing blind indexes of personal data into immutable stores such as logs; where unavoidable, log retention limits the exposure.
 * Whether a request must be honoured, deferred, or refused is a legal decision for the organization's data-protection function; the library provides the mechanism.
+
+### 9.9 Size Limits (Normative)
+
+Every input that comes from outside the process—plaintext handed to the library, stored values read back, wire envelopes, policy packs, and the contexts that enter signed inputs—is checked against these limits **before** it is decoded, parsed, encrypted, or verified. Oversized input fails with the uniform error (internal reason `invalid_input` for caller-supplied input, `value_malformed` for stored values, `envelope_malformed` for envelopes); it never reaches a parser or a cryptographic operation. Implementations in every language apply the same limits; a deployment may configure lower ones, never higher.
+
+| Input | Limit | Notes |
+| :--- | :--- | :--- |
+| Database or log field plaintext; blind-index query value | 4 MiB | Larger content belongs in files (Section 9.4) |
+| Stored value (`[kem_ciphertext ‖] IV ‖ ciphertext`) | 4 MiB + 4 KiB | Room for the ML-KEM-1024 ciphertext (1,568 bytes) and the IV |
+| Signature or MAC | 64 KiB | SLH-DSA-SHA2-256f: 49,856 bytes |
+| Blind index | 64 bytes | HMAC-SHA512 and KMAC256 output |
+| Encoded (stored text) forms | 2 × the raw limit | Checked before decoding; hexadecimal doubles the size |
+| Table, column, log stream, and log field names | 128 bytes | |
+| Record key | 16 parts, each at most 255 bytes | Sidecar `record_pk` at most 255 bytes (Section 10) |
+| `key_label` | 200 bytes | Schema `varchar(200)`; also in `identifiers-v1.json` |
+| Compound blind index | 16 columns | |
+| Blind-index lookup | 64 values | Section 10 |
+| Rotation or validation batch | 10,000 values | Section 11 |
+| Wire envelope (JSON text) | 16 MiB | Checked before JSON parsing |
+| Wire payload (before encryption) | 8 MiB | Its Base64 form stays within the envelope limit |
+| File chunk | 64 MiB | `FILE:v1` header field; file length itself is unbounded (streaming) |
+| File footer; file prefix read | 32 MiB; 64 KiB | |
+| Policy data pack (JSON text) | 16 MiB | |
 
 ## 10. Storage Binding Patterns: Inline vs. Sidecar Storage Adapters (`IStorageBindingAdapter`)
 
