@@ -13,7 +13,7 @@ The tables, roles, history, audit chain, erasure tables, and application templat
 | MySQL 8.4 | PostgreSQL 19 | Note |
 | :--- | :--- | :--- |
 | Databases `security_keys`, `security_subject_keys`, `security_keys_dev`, `app_service_example` | Schemas of one database (default `pqca`) | `USE` becomes `SET search_path` |
-| `char(36)` identifiers with a format `CHECK` | Native `uuid` | Blueprint 8.1. The type enforces the format, so the regular-expression checks are dropped; uppercase input is stored in canonical lowercase. |
+| `char(36)` identifiers with a format `CHECK` | Native `uuid` | Blueprint Section 8.1. The type enforces the format, so the regular-expression checks are dropped; uppercase input is stored in canonical lowercase. |
 | `ascii_bin` text | `COLLATE "C"` | Byte-wise, case-sensitive (key labels, encoded values, names in signed inputs) |
 | `utf8mb4_0900_ai_ci` text | ICU collation `pqca_ci` (`und-u-ks-level1`, non-deterministic) | Case- and accent-insensitive, like MySQL |
 | `enum(...)` | `text` with a `CHECK` | |
