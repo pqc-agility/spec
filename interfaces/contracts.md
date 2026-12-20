@@ -507,7 +507,16 @@ interface IProviderChain {
   // classical component may run outside the validated module (Sections 6.1, 6.2, 6.4).
   providerFor(algorithmId: String) -> ICryptoProvider   // hybrids and composites resolve to (pq, classical)
   inventory() -> List<ProviderDescriptor>        // persisted to crypto_provider_inventory
+  observe(report: CapabilityReport) -> List<ProviderObservation>   // per provider: [{algorithm, role, validated}]
+                                                 // role: direct | pq_component | classical_component
 }
+// The runtime records its observations after the startup capability check (crypto_provider_inventory). The policy
+// evaluator reads the latest observation per node, service, and provider within a window (default 7 days) and, for
+// profiles with require_validated_module, adds validated_module_required findings (severity violation):
+//  * per service and provider: algorithms served directly, or as the post-quantum component, outside a validated module
+//    (classical components of hybrids and composites may run outside, NIST IR 8547 Section 3.2); no org_id;
+//  * per key version: an algorithm no observed validated module serves (only when there are observations).
+// Deployment findings shared by several tenants with the same profile are recorded once.
 
 interface IAlgorithmRegistry {                     // MySQL: crypto_algorithm_registry
   get(algorithmId: String) -> AlgorithmEntry?

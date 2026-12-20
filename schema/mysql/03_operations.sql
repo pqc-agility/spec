@@ -123,7 +123,7 @@ CREATE TABLE `crypto_provider_inventory` (
   `provider_version`       varchar(50) NOT NULL,
   `validated_module`       boolean NOT NULL DEFAULT 0,
   `cmvp_certificate`       varchar(20) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
-  `algorithms_json`        json NOT NULL COMMENT 'Registry algorithm_ids this provider serves on this node',
+  `algorithms_json`        json NOT NULL COMMENT 'Algorithms this provider serves on this node: [{algorithm, role (direct | pq_component | classical_component), validated}]',
   `observed_datetime`      datetime(6) NOT NULL,
   `observed_datetime_epoch` bigint NOT NULL,
   PRIMARY KEY (`observation_id`),
