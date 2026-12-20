@@ -82,6 +82,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 73 | **Rotation batch reads:** `IRotationSource` reads values of one field still under an older key version in record-key order (keyset paging, normally on a read replica); the engine's `rotateBatch` verifies, decrypts, re-protects under the active target version, checks the new value opens to the same plaintext, and writes to the target binding; failures (erased subjects, altered values) are reported per record; inline tables with a row version counter return the row's current counter. | 10, 11 |
 | 74 | **Rotation validation:** the engine validates a rotated field in batches—every target value under the target version, verifying, and opening to the source plaintext (SHA-256 digests compared in memory), and stored blind indexes consistent with a lookup on both sides (a cleared index stays cleared)—and counts values on both sides; the report yields the `rotation_validation_results` rows; rotation keeps blind indexes cleared on erasure cleared. | 9.8, 11 |
 | 75 | **Validated-module findings:** each node records what each provider serves after the startup capability check (`crypto_provider_inventory.algorithms_json`: algorithm, role—direct, post-quantum component, classical component—and whether it runs inside a validated module); for profiles with `require_validated_module`, the policy evaluator reports services serving algorithms (or post-quantum components) outside a validated module and key versions using algorithms no observed validated module serves (`validated_module_required`, severity violation). | 6.2, 7.5 |
+| 76 | **Identifier generation and representation:** generation is database-independent and storage representation is chosen per adapter (`CHAR(36)`, native `uuid`, `BINARY(16)` in RFC 9562 byte order, BSON `Binary` subtype 4), while every signed and derived input uses the canonical lowercase string; the monotonic UUIDv7 algorithm (RFC 9562 Method 1 counter, overflow and clock-regression rules); what UUIDv7/UUIDv8 reveal; range-sharded databases use database-side hashing or a bucketed UUIDv8 layout, never UUIDv4. | 8.1 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -407,7 +408,7 @@ The key metadata tables (Section 8.2) reference algorithms by registry `algorith
 
 ## 8. Cryptographic Metadata Store & Physical Data Model
 
-### 8.1 Application-Layer Primary Key Generation (`UUIDv7` & `UUIDv8` in `CHAR(36)`)
+### 8.1 Application-Layer Primary Key Generation (`UUIDv7` & `UUIDv8`)
 
 Although modern databases such as **PostgreSQL 18+** offer native `uuidv7()`, generating `UUIDv7` or `UUIDv8` identifiers **inside the application / microservice layer** prior to executing `INSERT` queries provides decisive architectural and operational advantages:
 
@@ -419,15 +420,37 @@ Although modern databases such as **PostgreSQL 18+** offer native `uuidv7()`, ge
 6. **Database Agnosticism & Portability:** Keeps schemas portable across MySQL 8.x, MariaDB, and PostgreSQL versions without relying on vendor-specific functions or slow user-defined functions (UDFs).
 7. **True Event Creation Timestamps:** The embedded timestamp reflects when the business event actually occurred in the application rather than when a queued database transaction committed.
 
-* **Operational Guardrails:** Enforce strict **NTP synchronization** across application nodes against clock skew; use RFC 9562-compliant per-process **monotonic counters** to prevent intra-millisecond collisions; and optionally configure a database `DEFAULT` fallback for manual/ETL SQL scripts.
-* **Storage Format (`CHAR(36)`):** Stored as human-readable `CHAR(36)` across all databases to prioritize developer readability, log triage, and operational debugging while preserving sequential B-tree insert locality.
+* **Operational Guardrails:** Enforce strict **NTP synchronization** across application nodes against clock skew, and generate identifiers monotonically within each process (below). Manual or ETL scripts that insert rows obtain identifiers from the same generator (for example, through a small command-line tool); the database never generates them.
+* **Generation versus storage representation:** generation is application-level and database-independent (`IIdGenerator`); each storage adapter chooses how to store the value:
+
+  | Store | Representation |
+  | :--- | :--- |
+  | MySQL, MariaDB (reference schema) | `CHAR(36) CHARACTER SET ascii COLLATE ascii_bin`, lowercase |
+  | PostgreSQL | native `uuid` |
+  | SQL Server | `CHAR(36)` with a binary collation (`uniqueidentifier` sorts by a different byte order and loses insert locality) |
+  | MySQL alternative | `BINARY(16)` in RFC 9562 byte order (never with a byte swap, which breaks ordering) |
+  | MongoDB | BSON `Binary` subtype 4, with every driver set to `uuidRepresentation=standard` |
+
+  Whatever the representation, **signed inputs, derived inputs, wire envelopes, logs, and the sidecar `record_pk` always use the canonical lowercase 36-character string** (Section 9.1). An adapter converts at its boundary, and values read back must compare equal to the canonical string. The reference schema keeps `CHAR(36)` for readability in logs, consoles, and triage.
 * **`UUIDv7` vs. `UUIDv8` Selection:**
   * **`UUIDv7`:** Standard 48-bit millisecond timestamp + randomness for general entities.
   * **`UUIDv8`:** Custom 122-bit layout tailored per application data model for ultra-high-throughput multi-tenant systems, combining:
     1. **Microsecond / sub-millisecond timestamp** (high-frequency ordering)
     2. **Tenant ID (`org_id`) & Application/Service ID** (enabling shard routing and tenant-key resolution directly from the PK)
     3. **Node/Worker ID + Monotonic Sequence Counter** (guaranteeing zero collisions within the same microsecond across distributed workers)
-* **Pluggable Identifier Generation:** the library generates every identifier it creates (history snapshots, audit and erasure events, key rows) through an `IIdGenerator` port. **UUIDv7 is the default.** A deployment may plug in a UUIDv8 generator with its own documented layout; every binding in that deployment must then implement the same layout. The library itself depends only on the canonical lowercase 36-character form, so data created under either version is processed identically. The database never generates identifiers.
+* **Pluggable Identifier Generation:** the library generates every identifier it creates (history snapshots, audit and erasure events, key rows) through an `IIdGenerator` port. **UUIDv7 is the default.** A deployment may plug in a UUIDv8 generator with its own documented layout; every binding in that deployment must then implement the same layout. The library itself depends only on the canonical lowercase 36-character form, so data created under either version is processed identically. The database never generates identifiers. **UUIDv4 is not used**: it has no time order, so it scatters inserts across B-tree indexes.
+* **Monotonic UUIDv7 generation (RFC 9562 Section 6.2, Method 1):** within one process, every new identifier is greater than the previous one.
+  * The 12-bit `rand_a` field is a counter. When the millisecond advances, the counter restarts at a random value below `0x800`, which leaves at least 2,048 increments per millisecond before overflow while staying unpredictable; within the same millisecond, it increments by one.
+  * On counter overflow, the generator advances its timestamp by one millisecond ahead of the clock and restarts the counter; it never repeats or decreases a value.
+  * If the system clock moves backwards, the generator keeps its last timestamp and continues counting until the clock catches up.
+  * The 62-bit `rand_b` field is filled from a CSPRNG for every identifier.
+  * The generator's state (last timestamp, counter) is shared by all threads of the process under a lock or an atomic update.
+  * Ordering across processes and nodes is only approximate (clock skew, independent counters). **No correctness property depends on identifier order:** ordering uses `record_version`, timestamps, and the audit hash chain; uniqueness rests on the random bits and unique constraints.
+* **What identifiers reveal:** a UUIDv7 reveals its creation time to the millisecond, and a UUIDv8 layout may also reveal a tenant, bucket, node, or service. Identifiers exposed outside the trust boundary—URLs, partner-facing `data_subject_id` values, wire envelopes—must not be relied on to hide when a record was created or which tenant or node created it. Where that matters, expose a separate, unrelated identifier at the boundary and keep the mapping in the application.
+* **Distributed (range-sharded) databases:** time-ordered keys concentrate new inserts on the newest key range. Single-primary databases (MySQL, PostgreSQL, SQL Server) benefit from this locality and use UUIDv7 as is. Range-sharded systems (CockroachDB, Spanner, TiDB, YugabyteDB, MongoDB sharded on `_id`) would route every insert to one shard, so one of two options applies; UUIDv4 is not one of them:
+  * **(a) Database-side hashing (preferred):** keep UUIDv7 and let the database distribute by a hash of the key—a hashed shard key, a hash-sharded index, or hash partitioning. Identifiers, signatures, and canonical forms are unchanged.
+  * **(b) A bucketed UUIDv8 layout:** a documented layout that places a small bucket number (for example, 8 bits derived from a hash of `org_id`) before a timestamp of at least millisecond resolution, with the version and variant bits at their RFC 9562 positions and at least 48 CSPRNG bits; identifiers are ordered within each bucket and spread across buckets. Every binding in the deployment implements the same layout, and the bucket is visible in the identifier (see above).
+  * Large tables are distributed by the identifier they are looked up by: `crypto_envelopes` by `record_pk`, `data_subject_keys` by `data_subject_id`, the replay guard by `message_id` (Section 10, 9.5).
 
 ### 8.2 Cryptographic Metadata Store Design (Three-Table Isolation)
 
