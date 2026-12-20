@@ -394,6 +394,8 @@ interface ICbomExporter {
 
 ## 4. Ports (Adapters)
 
+Every storage adapter—SQL or NoSQL, in any language—must pass the adapter scenarios in [`conformance/adapters`](../conformance/adapters/adapter-scenarios-v1.json): port scenarios through these interfaces, and store scenarios for the schema and provisioning service.
+
 ### 4.1 Keys and Secrets
 
 ```text

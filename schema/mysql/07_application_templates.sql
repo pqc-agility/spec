@@ -73,7 +73,8 @@ CREATE TABLE `wire_sequence_state` (
 -- -----------------------------------------------------------------------------
 -- Inline binding example (Pattern A, Section 8.3, 10): a customers table where `email` is
 -- sensitive and searchable, and `date_of_birth` is sensitive and erasable per data subject.
--- `email_bi` is nullable so a data subject's blind index can be cleared on erasure (Section 9.8);
+-- The protected columns are nullable so a value can be deleted, and `email_bi` so a data subject's
+-- blind index can be cleared on erasure (Section 9.8);
 -- `date_of_birth` has its own key columns because its (Mode C) key label differs from the row's.
 -- -----------------------------------------------------------------------------
 CREATE TABLE `customers_example` (
@@ -81,8 +82,8 @@ CREATE TABLE `customers_example` (
   `org_id`                 char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `data_subject_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Mode C fields',
   `display_name`           varchar(200) NOT NULL COMMENT 'Not sensitive: plaintext',
-  `email`                  text CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'encode(IV || ciphertext)',
-  `email_ds`               text CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `email`                  text CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'encode(IV || ciphertext); nullable so a value can be deleted',
+  `email_ds`               text CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `email_bi`               varchar(150) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Cleared on data-subject erasure',
   `date_of_birth`          text CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Mode C: encrypted with the subject key',
   `date_of_birth_ds`       text CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,

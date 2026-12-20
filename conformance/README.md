@@ -31,12 +31,23 @@ Each field is encoded as `uint32_be(byte_length) || bytes`, and fields are conca
 * **Randomized algorithms** (ML-DSA and SLH-DSA signatures, ML-KEM encapsulation, random IVs) cannot be checked byte for byte. Implementations verify them through round trips and rely on their providers' NIST ACVP known-answer tests; the vectors fix every input that is deterministic, including the derivation step after encapsulation (`kem-dek-001`).
 * Ciphertexts in the vectors are opaque test bytes: the vectors check framing, binding, and authentication, not AES itself.
 
+## Adapter scenarios
+
+[`adapters/adapter-scenarios-v1.json`](adapters/adapter-scenarios-v1.json) lists the behaviour every storage adapter must show, for SQL and NoSQL databases and in any language. The vectors above fix bytes; the scenarios fix behaviour.
+
+| Level | Scenarios | How they run |
+| :--- | :--- | :--- |
+| `port` | Key metadata (KM), field policies (FP), replay protection (RG, including concurrent receivers), data-subject keys (DS, including concurrent first writes, rewrap compare-and-set, legal holds, tombstones), storage bindings (SB), rotation reads (RS) | A generic runner drives the adapter through the port interfaces only. The adapter supplies a fixture for setup (provisioning key versions, statuses, field policies, business rows for inline binding) and, where it splits privileges, one port implementation per database role, so the scenarios run as deployed. Every scenario uses fresh identifiers and can run repeatedly against a shared database. |
+| `store` | Lock-step key versions, history snapshots, the audit hash chain, least-privilege roles, policy-pack import, uniqueness and identifier rules, retention-aware erasure, rotation jobs | Schema and provisioning-service behaviour; each database adapter re-implements these checks. The catalogue lists the MySQL evidence for each. |
+
+The Rust runner is the crate `pqc-agility-adapter-conformance` in [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust); it runs against the in-memory reference adapters and against MySQL 8.4, includes a test that a deliberately faulty adapter fails, and fails if a `port` scenario in this catalogue has no implementation.
+
 ## Tools
 
 | Tool | Purpose |
 | :--- | :--- |
 | [`tools/generate_vectors.py`](tools/generate_vectors.py) | Generates every suite from first principles (policy vectors from the current policy pack) |
-| [`tools/verify_vectors.py`](tools/verify_vectors.py) | A separate implementation that recomputes every vector, cross-checks the values printed in Appendix B, and validates the wire-envelope cases when `jsonschema` is installed |
+| [`tools/verify_vectors.py`](tools/verify_vectors.py) | A separate implementation that recomputes every vector, cross-checks the values printed in Appendix B, validates the wire-envelope cases when `jsonschema` is installed, and checks the structure of the adapter scenario catalogue |
 
 ```bash
 python conformance/tools/generate_vectors.py .     # regenerate (output must not change unless the spec changes)

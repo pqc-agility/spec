@@ -170,6 +170,17 @@ for c in ids['key_label']['cases']:
     ok = bool(re.fullmatch(r'[a-z0-9][a-z0-9._:-]*', c['input'])) and len(c['input'].encode()) <= 200
     check(f"key_label {c['input'][:40]!r} ({len(c['input'])} bytes)", ok == c['valid'])
 
+# ----------------------------------------------------------------------------- adapter scenarios
+adapters = json.load(open(os.path.join(ROOT, 'conformance', 'adapters', 'adapter-scenarios-v1.json'), encoding='utf-8'))
+scen = adapters['scenarios']
+ids_seen = [s['id'] for s in scen]
+check('adapter scenarios: identifiers unique', len(ids_seen) == len(set(ids_seen)))
+check('adapter scenarios: identifier form', all(re.fullmatch(r'[A-Z]{2}-\d{2}', i) for i in ids_seen))
+check('adapter scenarios: known levels', all(s['level'] in adapters['levels'] for s in scen))
+check('adapter scenarios: port scenarios name their port', all(s.get('port', '').startswith('I') for s in scen if s['level'] == 'port'))
+check('adapter scenarios: store scenarios list MySQL evidence', all(s.get('mysql_evidence') for s in scen if s['level'] == 'store'))
+check('adapter scenarios: every scenario states a requirement and references', all(s['requirement'] and s['refs'] for s in scen))
+
 # ----------------------------------------------------------------------------- wire envelopes
 wire = json.load(open(os.path.join(VEC, 'wire-envelope-v1.json'), encoding='utf-8'))
 try:

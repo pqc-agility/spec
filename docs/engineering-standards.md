@@ -113,6 +113,7 @@ Opinionated where security depends on it (denylist, verify-before-decrypt, key i
 * Cross-provider tests: deterministic outputs match, keys are portable, and data protected by one backend opens with another.
 * End-to-end tests for every protect/open flow, including tampering of every stored field and a check that nothing is decrypted after a failed verification.
 * Behavioural database tests (smoke tests, grant checks, pack imports on fresh and upgrade paths, each repeated for idempotency).
+* The adapter conformance suite (`conformance/adapters`) for every storage adapter, including concurrent-writer scenarios and a check that a faulty adapter fails it.
 * A mutation check for critical guards (for example, removing verification must make the end-to-end tests fail).
 * Coverage-guided fuzzing of every parser and decoder that handles untrusted bytes (wire envelopes, files, stored values and their text, policy packs, stored key material), with short runs on every change and longer runs weekly; size limits (Blueprint Section 9.9) are checked before any parsing.
 
