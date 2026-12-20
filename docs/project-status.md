@@ -1,6 +1,6 @@
 # Project Status and Roadmap
 
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-20
 **Purpose:** a single place to resume work: what is complete, what is next, what is planned, and the decisions already taken. Update this file in the same commit as any change that completes, adds, or re-orders an item.
 
 ## Repositories
@@ -79,51 +79,51 @@
 
 ## Next (in order)
 
-1. **Next:** the backlog below (C ABI and bindings, adapter conformance suite, security tooling). Google Cloud KMS / Azure Key Vault adapters and Azure Blob / Google Cloud Storage readers when a deployment needs them.
-2. **Track upstream safe APIs** in the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`. Status on 2026-12-19: ML-KEM bindings and high-level API (rust-openssl #2405, #2636, #2648, #2649) open since 2025–2026; `EVP_MAC` wrappers (#2512) open since October 2025; nothing yet for message signing with a context string or SLH-DSA. Policy: `ffi.rs` stays the implementation until a *released* `openssl` version provides an equivalent API; switch one function at a time, only after the full suite (KATs, ACVP, RFC 10073, FIPS mode, Valgrind) passes against that release. Supporting those PRs (review, tests, or a new PR) is optional and posted only with the maintainer's approval of this project.
+Reviewed on 2026-12-20. Done items moved to "Completed" above (runtime engine, sans-I/O core with asynchronous ports, Transit and AWS KMS key wrapping, MySQL store crate, storage binding, policy evaluator, retention-aware erasure, rotation batches and validation, validated-module findings).
+
+1. **Security baseline:** `SECURITY.md` in both repositories (reporting channel, supported versions, scope); `cargo audit` and `cargo deny` (advisories, licenses, sources, duplicate versions) in CI; a CycloneDX SBOM generated per release.
+2. **Identifier-generation spec updates** (documentation only; details in "Specification and data" below): generation versus storage representation, what UUIDv7/UUIDv8 reveal, distributed-database guidance, and the monotonic UUIDv7 generator.
+3. **Hardening:**
+   * Explicit maximum sizes for fields, files, envelopes, contexts, and lookup lists, enforced in the core and listed in the contracts.
+   * Fuzzing (`cargo fuzz`) of every parser and decoder: wire envelopes, the file format and its footer, stored-value text decoding, record keys, stored-key import, and policy pack JSON; a short fuzz run in CI.
+   * Structured logging interface in the Rust core (events and reason codes only, never key material or plaintext).
+4. **Adapter conformance suite:** language-neutral behavioural scenarios that every SQL and NoSQL adapter must pass, in any language: lock-step key-version insert, history snapshot per version, audit-chain head lock, uniqueness on business keys, append-only grants, pack import idempotency, erasure and retention, tombstones, storage binding, and rotation reads. The MySQL crate is the first to run it.
+5. **PostgreSQL adapter:** schema port (per the [porting guide](../schema/mysql/README.md#collation-and-porting-guide)), role grants, and a Rust store crate that passes the conformance suite, with its own CI job.
+6. **C ABI crate and the first language binding** (`unsafe` permitted only there and in `provider-openssl/src/ffi.rs`); the first language is chosen when the work starts. Includes the two storage roles in the contracts (below) and the binding's packaging.
+
+**Standing item — track upstream safe APIs** in the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`. Status on 2026-12-19: ML-KEM bindings and high-level API (rust-openssl #2405, #2636, #2648, #2649) open since 2025–2026; `EVP_MAC` wrappers (#2512) open since October 2025; nothing yet for message signing with a context string or SLH-DSA. Policy: `ffi.rs` stays the implementation until a *released* `openssl` version provides an equivalent API; switch one function at a time, only after the full suite (KATs, ACVP, RFC 10073, FIPS mode, Valgrind) passes against that release. Supporting those PRs (review, tests, or a new PR) is optional and posted only with the maintainer's approval of this project.
 
 ## Planned (backlog)
 
-### Library
-* **Runtime engine** (`ICryptoAgilityEngine`): field, blind-index, file, log-field, and wire-envelope operations over the provider chain and metadata store; held to the existing end-to-end tests and the `wire-envelope-v1.json` suite.
-* **KMS-held KEK adapters** (`IKeyWrapper`) for Mode C: Transit done (blocking); next AWS KMS, then Google Cloud KMS and Azure Key Vault, each as a separate crate with the same tests (live or emulated service, fault injection). Asynchronous variants with the asynchronous ports.
-* **Policy evaluator** verified by `policy-resolution-v1.json`; transition actions.
-* **C ABI crate** and first language bindings (`unsafe` permitted under the same rules).
+### When a deployment needs them
+* **Key wrapping:** Google Cloud KMS and Azure Key Vault adapters (`IKeyWrapper`), each a separate crate tested against a live or emulated service with fault injection, like the Transit and AWS KMS crates.
+* **Object storage readers:** Azure Blob Storage and Google Cloud Storage (`RangeReader`), pinned to the object version as the S3 reader is.
+* **Further databases:** SQL Server, MariaDB, then MongoDB, each passing the conformance suite.
 * **Native implementations** where the runtime offers the needed algorithms (for example, Java, Go); PHP can use `sodium_compat` ML-KEM-768 natively but needs the Rust core for ML-DSA-65/87 and SLH-DSA.
+* **`XCHACHA20` files:** the provider port needs a block-counter parameter (draft-irtf-cfrg-xchacha counter at `byte_offset / 64`); until then `FILE:v1` supports `AES-256-CTR` only. `XCHACHA20` stays disabled in every preloaded profile.
+
+### Release process (with the first release)
+* Signed releases and signed policy data packs.
+* Policy packs may move to a dedicated repository.
+
+### Scheduled by external dates
 * **Seed-based ML-KEM storage** (64-byte `d ‖ z`) once every supported provider can import seeds (`aws-lc-rs` 1.20 cannot; OpenSSL 3.5 can); a new `metadata_schema_version`.
 * **Remove deprecated algorithms** per the registry lifecycle when the followed publications' milestones pass (NIST IR 8547: deprecated after 2030, disallowed after 2035).
 
-### Storage adapters (database ports)
-* **Two storage roles, decided per deployment model** (to be written into the contracts):
-  1. *Metadata, policy, and audit store* (`security_keys`, `security_subject_keys`): accessed through the repository ports by the library itself—native implementations or the Rust core—with the library's own least-privilege credentials.
-  2. *Protected business data* (inline columns or sidecar): written by the host application in its own transaction, because inline storage must commit atomically with the business row. Through FFI, the Rust core returns protected values and the host persists them with its own connection, driver, or ORM.
-* **Rust store crates**, one per database, MySQL first; prepared statements always (S13), whether through explicit SQL or an ORM, chosen per adapter by weighing database reach against latency and locking control.
-* **Implement the sans-I/O design** (decided; contracts Execution Model): `ICryptoCore` started (fields, blind indexes, log fields); `IKeyResolver`, wire, and files next; synchronous and asynchronous storage adapters; per-binding guidance for running long calls on worker threads.
-* **Adapter conformance suite** (language-neutral behavioural scenarios: lock-step key-version insert, history snapshot per version, audit-chain head lock, uniqueness on business keys, append-only grants, pack import idempotency) that every SQL and NoSQL adapter must pass, in any language.
-* **Further adapters after the MySQL schema is final:** PostgreSQL, SQL Server, MariaDB, then MongoDB (the [porting guide](../schema/mysql/README.md#collation-and-porting-guide) already covers types, collations, transactions on replica sets, conditional updates in place of `SELECT … FOR UPDATE`, and UUID byte order).
-* **Native and Rust-core capability validation:** each implementation publishes a capability manifest and validates its dependencies at startup (library and module versions, FIPS module and certificate) before enabling an algorithm; results go to the provider inventory (CBOM).
-
-### Identifier generation (spec updates to review)
-* State in Blueprint 8.1 that generation and storage representation are separate: the generator (`IIdGenerator`, application level) is database-independent; each adapter chooses the representation (`CHAR(36)`, native `uuid`, `BINARY(16)`, BSON `Binary` subtype 4), while signed inputs always use the canonical lowercase 36-character string.
-* Document that UUIDv7 and UUIDv8 reveal creation time (and the UUIDv8 layout may reveal tenant and node); identifiers exposed outside the trust boundary (URLs, partner-facing `data_subject_id`) should not be relied on to hide it.
-* Document distributed-database guidance while keeping UUIDv7/UUIDv8 everywhere (no UUIDv4): time-ordered keys concentrate inserts on one range in range-sharded systems (CockroachDB, Spanner, TiDB, YugabyteDB, MongoDB sharded on `_id`). Two options: (a) let the database distribute by a hash of the key (hashed shard key, hash-sharded index, hash partitioning)—the stored identifier stays UUIDv7; (b) a UUIDv8 layout that starts with a bucket (for example, derived from `org_id`) followed by the timestamp, ordered within each bucket and spread across buckets. Single-primary databases (MySQL, PostgreSQL, SQL Server) use UUIDv7 as is.
-* Specify the UUIDv7 generator as monotonic within a millisecond (RFC 9562 Section 6.2, counter or extra timestamp precision) using a CSPRNG for the random bits; document that ordering across nodes is approximate and that no correctness property depends on identifier order (ordering uses `record_version`, timestamps, and the audit hash chain).
-
-### Engineering standards gaps
-* `cargo audit` / `cargo deny` in CI; SBOM per release.
-* Fuzzing of parsers and decoders (wire envelope, file format, stored-key import).
-* Explicit maximum sizes for fields, files, envelopes, and contexts.
-* Signed policy data packs and signed releases.
-* `XCHACHA20` files: the provider port needs a block-counter parameter (draft-irtf-cfrg-xchacha counter at `byte_offset / 64`); until then `FILE:v1` supports `AES-256-CTR` only. `XCHACHA20` is disabled in every preloaded profile.
-* `SECURITY.md` in each repository.
-* Structured logging interface in the Rust core.
-
 ### Specification and data
+* **Two storage roles, written into the contracts:**
+  1. *Metadata, policy, and audit store* (`security_keys`, `security_subject_keys`): accessed through the repository ports by the library itself—native implementations or the Rust core—with the library's own least-privilege credentials.
+  2. *Protected business data* (inline columns or sidecar): written by the host application in its own transaction, because inline storage must commit atomically with the business row. The Rust storage binding adapters already join the caller's transaction; through FFI, the Rust core returns protected values in stored text form and the host persists them with its own connection, driver, or ORM.
+* **Capability validation at startup:** each implementation publishes a capability manifest and validates its dependencies (library and module versions, FIPS module and CMVP certificate) before enabling an algorithm. Recording what each provider serves (`record_inventory`) is done; version and certificate checks remain.
+* **Identifier generation** (item 2 above):
+  * State in Blueprint 8.1 that generation and storage representation are separate: the generator (`IIdGenerator`, application level) is database-independent; each adapter chooses the representation (`CHAR(36)`, native `uuid`, `BINARY(16)`, BSON `Binary` subtype 4), while signed inputs always use the canonical lowercase 36-character string.
+  * Document that UUIDv7 and UUIDv8 reveal creation time (and the UUIDv8 layout may reveal tenant and node); identifiers exposed outside the trust boundary (URLs, partner-facing `data_subject_id`) should not be relied on to hide it.
+  * Document distributed-database guidance while keeping UUIDv7/UUIDv8 everywhere (no UUIDv4): time-ordered keys concentrate inserts on one range in range-sharded systems (CockroachDB, Spanner, TiDB, YugabyteDB, MongoDB sharded on `_id`). Two options: (a) let the database distribute by a hash of the key (hashed shard key, hash-sharded index, hash partitioning)—the stored identifier stays UUIDv7; (b) a UUIDv8 layout that starts with a bucket (for example, derived from `org_id`) followed by the timestamp, ordered within each bucket and spread across buckets. Single-primary databases (MySQL, PostgreSQL, SQL Server) use UUIDv7 as is.
+  * Specify the UUIDv7 generator as monotonic within a millisecond (RFC 9562 Section 6.2, counter or extra timestamp precision) using a CSPRNG for the random bits; document that ordering across nodes is approximate and that no correctness property depends on identifier order (ordering uses `record_version`, timestamps, and the audit hash chain).
 * **Policy pack verification to-do** (from the [2026.12.0 README](../policy-packs/core/2026.12.0/README.md)): BSI TR-02102-1 hybrid wording and rules; UK NCSC dates and milestones; CSA 2028 milestone and advisory date; FIPS 203/204/205 approvals against the standards; OMB M-26-15 and EO 14412 deadlines; RBI Q-SAFE title, date, December 2027 milestone, recommendation numbers; CERT-In BOM Guidelines v2.0 legal force; MAS consultation title and date.
-* Storage sizing and performance guide, including data volumes per library table (small: key metadata, policy, history, audit; large: `crypto_envelopes` sidecar, `data_subject_keys`, replay guard), where distribution in sharded databases follows the host identifier each large table is looked up by (`record_pk`, `data_subject_id`, `message_id`), and the bucketed UUIDv8 layout as an option alongside database-side hashing.
-* Caching guidance for future storage and cache adapters: shared caches hold protected values or key references only, never plaintext; decrypted data stays in process memory under a bounded lifetime.
-* Architecture diagram refresh (three key tables, provider chain, policy layer).
-* Policy packs may move to a dedicated repository once library releases begin.
+* **Storage sizing and performance guide,** including data volumes per library table (small: key metadata, policy, history, audit; large: `crypto_envelopes` sidecar, `data_subject_keys`, replay guard, provider inventory), where distribution in sharded databases follows the host identifier each large table is looked up by (`record_pk`, `data_subject_id`, `message_id`), and the bucketed UUIDv8 layout as an option alongside database-side hashing.
+* **Caching guidance** for future storage and cache adapters: shared caches hold protected values or key references only, never plaintext; decrypted data stays in process memory under a bounded lifetime.
+* **Architecture diagram refresh** (three key tables, provider chain, policy layer, storage binding, erasure and rotation flows).
 
 ### Outside the repositories
 * Live article updates (manual, WordPress).
