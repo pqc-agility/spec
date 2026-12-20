@@ -88,6 +88,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 79 | **MariaDB 12.3 LTS:** a schema variant generated from the MySQL reference (format checks with `REGEXP`, `SET DEFAULT ROLE … FOR`), the same smoke tests, grant checks, and pack imports; the MySQL store adapter passes all of its tests, including the adapter conformance scenarios, on MariaDB; explicit collations required because MariaDB 12 defaults to `utf8mb4_uca1400_ai_ci`. | 8 |
 | 80 | **PostgreSQL 19:** a schema generated from the MySQL reference (schemas for databases, native `uuid`, `COLLATE "C"` and an ICU case- and accent-insensitive collation, `jsonb`, `UNIQUE NULLS NOT DISTINCT` for application-scope keys), policy-pack imports with typed literals, ported smoke tests, grant checks, and pack checks; a Rust store adapter (prepared statements only, `INSERT … ON CONFLICT` for first writers and sequence advances, TLS with the hybrid X25519MLKEM768 key exchange preferred) passing the adapter conformance scenarios. | 8, 10 |
 | 81 | **Adoption paths:** a comparison of the transport baseline (TLS), the storage baseline (TDE, storage and backup encryption), and application-layer protection—what each protects and does not, post-quantum relevance, integrity, erasure, application changes, effort, and owner—and a phased path from configuration-only short-gap measures to long-term protection within modernization programs; TLS 1.2 as a time-limited fallback without post-quantum key exchange. | 1.1, 5 |
+| 82 | **Industry practice and readiness levels:** where practice stands (TLS 1.2 legacy without post-quantum key exchange; hybrid TLS 1.3 key exchange as the first step; certificates later; data at rest keeps AES-256; hybrid versus pure by jurisdiction), how this blueprint relates (same algorithms and direction, adds the data layer), and readiness levels 0–4 with completion criteria from configuration-only baselines to long-term agility. | 1.1 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -127,16 +128,32 @@ Infrastructure controls and application-layer protection solve different problem
 | **Typical effort** | Days to weeks per environment | Days to weeks per database or storage service | Weeks per service for the first fields and channels; full coverage within modernization programs |
 | **Owner** | Platform, network, security operations | Database and platform operations | Application teams with security architecture |
 
-**Phased adoption:**
-1. **Inventory (weeks):** discover existing cryptography and sensitive data with current-state CBOM tooling (Section 4.3); record where personal and regulated data lives and which partner channels carry it.
-2. **Baseline hardening—short-gap measures (weeks to a few months, configuration only):**
-   * TLS 1.3 on every hop, including database connections, with the hybrid `X25519MLKEM768` key exchange wherever terminators, clients, and drivers support it (Section 5).
-   * **TLS 1.2 only as a time-limited fallback** for clients that cannot negotiate TLS 1.3, restricted to forward-secret AEAD cipher suites. TLS 1.2 offers no post-quantum key exchange, so traffic that falls back remains exposed to harvest-now-decrypt-later; inventory those clients, give them a retirement date, and monitor how much traffic still falls back.
-   * TDE or storage encryption on every database, volume, and backup, with keys in a KMS or HSM and access to decryption limited to the database service.
-3. **Targeted application-layer protection (months, per service):** the most sensitive fields first (identity numbers, financial and health data, credentials), using the sidecar binding where schemas cannot change; payload envelopes for partner channels enabled by configuration (Section 9.5); the live CBOM from the metadata store (Section 4.3).
-4. **Long-term measures within modernization programs:** inline binding for new and rebuilt services, per-data-subject keys and retention-aware erasure, replica-based key rotation (Section 11), policy-driven transitions (Section 7.5), and validated modules where required (Section 6.2).
+**Where industry practice stands (December 2026):**
+* **TLS 1.2 is legacy, not yet removed.** Providers are retiring TLS 1.0 and 1.1; TLS 1.2 remains widely accepted, but it receives no new features, so post-quantum key exchange will never reach it. TLS 1.3 carries most traffic, and government direction points to TLS 1.3 everywhere (Executive Order 14306: by January 2030, Section 12). Treat every TLS 1.2 connection as exposed to harvest-now-decrypt-later.
+* **Hybrid key exchange in TLS 1.3 is the common first step.** `X25519MLKEM768` is enabled by default in major browsers, TLS libraries (OpenSSL 3.5 and later, Go, rustls with aws-lc-rs), CDNs, and cloud edges. It works with the existing RSA or ECDSA certificates, so it needs no PKI change.
+* **Certificates and signatures move later.** Post-quantum certificate chains (pure ML-DSA, or composite ML-DSA with a classical algorithm) are standardized or in progress, but most deployments keep classical certificates for now; authentication is not exposed to recorded-traffic attacks, so it is scheduled after key exchange.
+* **Data at rest keeps AES-256; the work is in the key hierarchy.** Bulk encryption (TDE, storage, backups) stays symmetric. Cloud key-management services are adding ML-DSA signing and ML-KEM key encapsulation at different speeds.
+* **Hybrid or pure is a jurisdictional choice.** NSA CNSA 2.0 (US national security systems) expects pure ML-KEM-1024 and ML-DSA-87 by 2033 and tolerates hybrids during the transition; BSI (Germany) and ANSSI (France) require or strongly recommend hybrid key establishment; NIST permits both. Hash-based signatures (SLH-DSA) need no hybrid partner.
+* **Cryptographic agility is the stated long-term goal.** Large vendors and industry alliances aim for algorithm changes through configuration rather than code rewrites—the model of this blueprint.
 
-Each step reduces risk on its own and does not need the next one to be useful; later steps add to earlier ones and never remove them.
+**How this blueprint relates to that practice.** It uses the same algorithms, the same hybrid group (`X25519MLKEM768`), and RFC 10073 composite signatures, and it selects hybrid or pure per key through policy profiles (`EU_BSI_HYBRID` hybrid; `NIST_FIPS` either; a pure ML-KEM-1024 / ML-DSA-87 profile for CNSA 2.0 is planned for the policy packs). It does not take a different direction: it adds the layer that transport and storage hardening leave uncovered—sensitive data inside running systems and everywhere it is copied—and makes later algorithm changes a matter of configuration and controlled rotation.
+
+| Common short-term practice | What it leaves open | What this blueprint adds |
+| :--- | :--- | :--- |
+| Hybrid TLS 1.3 at edges and between services | TLS 1.2 fallbacks; data at endpoints, in logs, queues, exports | TLS 1.2 retirement plan; field, file, log, and payload protection that travels with the data |
+| TDE and storage encryption with KMS keys | Insiders and stolen credentials querying the live database; copies outside the database | Field-level encryption with verify-before-decrypt; DBAs see ciphertext |
+| Inventory and CBOM scans | Inventory goes stale | Runtime CBOM from the metadata store; policy evaluator raising dated transition actions (Section 7.5) |
+| One-time algorithm migration | The next migration is as hard as this one | Algorithm selection by metadata; replica-based rotation with validation (Section 11) |
+
+**Readiness levels.** Each level reduces risk on its own and does not need the next one; later levels add to earlier ones and never remove them. Many organizations will stop at level 2 for now; levels 3 and 4 are best scheduled into modernization programs that are already planned.
+
+| Level | Scope | Done when | Typical time | Covered by |
+| :--- | :--- | :--- | :--- | :--- |
+| **0 — Inventory** | Cryptography and sensitive data | Every protocol endpoint, key, certificate, and sensitive data store is listed with its algorithms and owner (current-state CBOM, Section 4.3) | Weeks | CBOM tooling |
+| **1 — Transport baseline** | All network hops, including database and broker connections | TLS 1.3 everywhere with `X25519MLKEM768` wherever both sides support it; TLS 1.2 only as a fallback with forward-secret AEAD suites, its remaining clients listed with retirement dates, and fallback traffic measured (Section 5) | Weeks to a few months | Configuration |
+| **2 — Storage baseline** | Databases, volumes, object stores, backups | TDE or storage encryption on every store and backup; keys in a KMS or HSM; decryption limited to the owning service | Weeks to a few months | Configuration |
+| **3 — Targeted application-layer protection** | Most sensitive fields and partner channels | High-sensitivity fields encrypted and signed in the application (sidecar binding where schemas cannot change, Section 10); payload envelopes on partner channels (Section 9.5); runtime CBOM from the metadata store | Months, service by service | This library |
+| **4 — Long-term agility** | New and modernized services | Inline binding by default; per-data-subject keys and retention-aware erasure (Section 9.8); rotation with validation (Section 11); policy-driven transitions (Section 7.5); validated modules where required (Section 6.2); TLS 1.2 retired | Within modernization programs | This library |
 
 ## 2. Core Architectural Principles
 
