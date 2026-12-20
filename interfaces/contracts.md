@@ -327,7 +327,8 @@ interface IErasureService {
   // wrapped key, writes a tombstone and an event), and defers the rest. The subject's blind
   // indexes are cleared via IStorageBindingAdapter.
   requestErasure(orgId?: Uuid, dataSubjectId: Uuid, keyLabel?: String, requestRef: String, actor: ActorContext) -> ErasureDecision
-  processDueErasures(today: Date, limit: UInt32, actor: ActorContext) -> UInt64   // scheduled job
+  processDueErasures(today: Date, limit: UInt32, actor: ActorContext) -> List<ErasedLabel>   // scheduled job; the application
+                                                   // then clears those blind indexes and its own mapping data
   cancelErasureRequest(requestId: Uuid, reason: String, actor: ActorContext)
   reinstate(orgId?: Uuid, dataSubjectId: Uuid, keyLabel: String, actor: ActorContext)   // lifts a tombstone
   // Re-applies erasure events recorded after a backup was taken; run after any restore.
@@ -335,6 +336,7 @@ interface IErasureService {
 }
 union RetentionRule { until(date: Date) | afterTrigger(triggerName: String, days: UInt32) }
 record ErasureDecision { requestId: Uuid; erased: List<String>; deferred: List<Deferral> }
+record ErasedLabel { requestId: Uuid; orgId?: Uuid; dataSubjectId: Uuid; keyLabel: String }
 record Deferral { keyLabel: String; until?: Date; bases: List<String>; legalHold: Boolean }   // until absent: trigger or hold outstanding
 // A label is erasable on day D when no legal hold applies and every active constraint covering it
 // has ended: retain_until < D, or trigger_occurred_on + days < D. A constraint whose trigger has
@@ -516,12 +518,18 @@ interface IAlgorithmRegistry {                     // MySQL: crypto_algorithm_re
 ### 4.3 Storage, Policy, Replay, Audit
 
 ```text
-interface IStorageBindingAdapter {                 // inline columns or crypto_envelopes sidecar (Section 10)
-  write(ctx: FieldContext, value: ProtectedValue)  // same transaction as the business row when co-located
-  read(ctx: FieldContext) -> ProtectedValue?
-  findByBlindIndex(serviceName: String, tableName: String, columnName: String, blindIndexes: List<Bytes>) -> List<RecordPk>
-  clearBlindIndexesForSubject(dataSubjectId: Uuid) -> UInt64
+interface IStorageBindingAdapter {                 // inline columns or crypto_envelopes sidecar (Section 10); one per service
+  write(ctx: FieldContext, value: StoredValue, dataSubjectId?: Uuid)  // same transaction as the business row when co-located
+  read(ctx: FieldContext) -> StoredValue?           // missing or incomplete values fail closed
+  delete(ctx: FieldContext) -> UInt64
+  findByBlindIndex(tableName: String, columnName: String, blindIndexes: List<String>) -> List<RecordPk>   // at most 64
+  clearBlindIndexesForSubject(orgId?: Uuid, dataSubjectId: Uuid, keyLabels?: List<String>) -> UInt64      // erased labels only
 }
+// StoredValue { binding; ciphertext: String; signature: String; blindIndex?: String; rowVersion? }: the stored text form,
+// encoded per the key version's output_encoding / ds_output_encoding / bi_output_encoding (raw bytes inside, encoding at the
+// edge). The engine converts: toStored(ProtectedValue), fromStored(StoredValue) (invalid text fails closed), and
+// blindIndexQueryValues(table, column, value, orgId?) -> List<String> (every usable key version, encoded per version).
+// dataSubjectId names the person the row belongs to (any mode), so that person's blind indexes can be cleared on erasure.
 
 interface IFieldPolicyRepository { find(serviceName: String, tableName: String, columnName: String) -> FieldPolicy? }
 interface IWireChannelPolicyRepository { find(orgId?: Uuid, counterpartyId?: Uuid, channel: WireChannel) -> WireChannelPolicy? }

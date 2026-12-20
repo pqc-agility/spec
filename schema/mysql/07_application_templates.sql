@@ -69,6 +69,8 @@ CREATE TABLE `wire_sequence_state` (
 -- -----------------------------------------------------------------------------
 -- Inline binding example (Pattern A, Section 8.3, 10): a customers table where `email` is
 -- sensitive and searchable, and `date_of_birth` is sensitive and erasable per data subject.
+-- `email_bi` is nullable so a data subject's blind index can be cleared on erasure (Section 9.8);
+-- `date_of_birth` has its own key columns because its (Mode C) key label differs from the row's.
 -- -----------------------------------------------------------------------------
 CREATE TABLE `customers_example` (
   `customer_id`            char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'UUIDv7 generated in the application; record_pk for signatures',
@@ -77,9 +79,11 @@ CREATE TABLE `customers_example` (
   `display_name`           varchar(200) NOT NULL COMMENT 'Not sensitive: plaintext',
   `email`                  text CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'encode(IV || ciphertext)',
   `email_ds`               text CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `email_bi`               varchar(150) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `email_bi`               varchar(150) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Cleared on data-subject erasure',
   `date_of_birth`          text CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Mode C: encrypted with the subject key',
   `date_of_birth_ds`       text CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `date_of_birth_key_label` varchar(200) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `date_of_birth_key_version` int UNSIGNED DEFAULT NULL,
   `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `key_version`            int UNSIGNED NOT NULL,
   `row_version`            int UNSIGNED NOT NULL DEFAULT 1,
