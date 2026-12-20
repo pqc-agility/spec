@@ -6,7 +6,7 @@
   "description": "Behaviour every storage adapter (SQL or NoSQL, any language) must show. Port scenarios are run by a generic runner against the adapter's implementation of the port; store scenarios concern the schema and the provisioning service and are re-implemented per database. Every scenario uses fresh identifiers, so it can run repeatedly against a shared database.",
   "levels": {
     "port": "Run through the port interface by the generic runner (Rust: crate pqc-agility-adapter-conformance).",
-    "store": "Schema and provisioning-service behaviour; each database adapter re-implements the check (MySQL evidence listed)."
+    "store": "Schema and provisioning-service behaviour; each database adapter re-implements the check (MySQL and PostgreSQL evidence listed; the MySQL evidence also runs on MariaDB)."
   },
   "scenarios": [
     {"id": "KM-01", "level": "port", "port": "IKeyMetadataRepository", "title": "Current version",
@@ -80,27 +80,35 @@
      "refs": ["contracts 4.3", "Blueprint Section 11"]},
     {"id": "ST-01", "level": "store", "title": "Lock-step key versions",
      "requirement": "A key version is inserted into the encryption, signature, and blind-index tables in one transaction with the same org_id, key_label, and key_version, or not at all.",
-     "refs": ["Blueprint Section 8.2"], "mysql_evidence": ["schema/mysql/tests/smoke_tests.sql", "core-rust tests/provisioning.rs key_versions_history_audit_and_runtime_use"]},
+     "refs": ["Blueprint Section 8.2"], "mysql_evidence": ["schema/mysql/tests/smoke_tests.sql", "core-rust tests/provisioning.rs key_versions_history_audit_and_runtime_use"],
+     "postgresql_evidence": ["schema/postgresql/tests/smoke_tests.sql", "core-rust store-postgres tests/provisioning.rs key_versions_history_audit_and_runtime_use"]},
     {"id": "ST-02", "level": "store", "title": "History snapshots",
      "requirement": "Every insert and update of a key or configuration row writes an append-only history snapshot in the same transaction.",
-     "refs": ["Blueprint Section 8.2"], "mysql_evidence": ["schema/mysql/tests/smoke_tests.sql", "core-rust tests/provisioning.rs"]},
+     "refs": ["Blueprint Section 8.2"], "mysql_evidence": ["schema/mysql/tests/smoke_tests.sql", "core-rust tests/provisioning.rs"],
+     "postgresql_evidence": ["schema/postgresql/tests/smoke_tests.sql", "core-rust store-postgres tests/provisioning.rs"]},
     {"id": "ST-03", "level": "store", "title": "Audit hash chain",
      "requirement": "Audit events are appended under a lock on the chain head, each hashing the previous one (AUDIT_EVENT:v1, details in RFC 8785 form), and verification detects an altered event.",
-     "refs": ["contracts 4.4"], "mysql_evidence": ["core-rust tests/provisioning.rs counterparties_and_tampered_audit_chain", "canonical-v1.json audit_chain_v1"]},
+     "refs": ["contracts 4.4"], "mysql_evidence": ["core-rust tests/provisioning.rs counterparties_and_tampered_audit_chain", "canonical-v1.json audit_chain_v1"],
+     "postgresql_evidence": ["core-rust store-postgres tests/provisioning.rs counterparties_and_tampered_audit_chain"]},
     {"id": "ST-04", "level": "store", "title": "Least-privilege roles",
      "requirement": "Roles have exactly the documented privileges; append-only tables cannot be updated or deleted by any role.",
-     "refs": ["schema/mysql 09"], "mysql_evidence": ["schema/mysql/tests/grant_checks.sh"]},
+     "refs": ["schema/mysql 09"], "mysql_evidence": ["schema/mysql/tests/grant_checks.sh"],
+     "postgresql_evidence": ["schema/postgresql/tests/grant_checks.sh"]},
     {"id": "ST-05", "level": "store", "title": "Policy pack import",
      "requirement": "Importing a pack is idempotent and upgrades from every earlier pack version without losing history.",
-     "refs": ["Blueprint Section 7"], "mysql_evidence": ["schema/mysql/tests/run_all.sh (pack-fresh, pack-upgrade)"]},
+     "refs": ["Blueprint Section 7"], "mysql_evidence": ["schema/mysql/tests/run_all.sh (pack-fresh, pack-upgrade)"],
+     "postgresql_evidence": ["schema/postgresql/tests/run_all.sh (pack-fresh, pack-upgrade)"]},
     {"id": "ST-06", "level": "store", "title": "Uniqueness and identifier rules",
      "requirement": "Business keys are unique (one key version per org_id, key_label, key_version; one subject key per subject and label; one envelope per field); identifiers are lowercase canonical UUIDs.",
-     "refs": ["Blueprint Section 8.1", "Blueprint Section 10"], "mysql_evidence": ["schema/mysql/tests/smoke_tests.sql"]},
+     "refs": ["Blueprint Section 8.1", "Blueprint Section 10"], "mysql_evidence": ["schema/mysql/tests/smoke_tests.sql"],
+     "postgresql_evidence": ["schema/postgresql/tests/smoke_tests.sql"]},
     {"id": "ST-07", "level": "store", "title": "Retention-aware erasure",
      "requirement": "Retention constraints hold either a date or a trigger; a request erases each label once every constraint has passed and no legal hold applies; tombstones and erasure events are written in the same transaction.",
-     "refs": ["Blueprint Section 9.8"], "mysql_evidence": ["schema/mysql/tests/smoke_tests.sql", "core-rust tests/erasure.rs retention_aware_erasure"]},
+     "refs": ["Blueprint Section 9.8"], "mysql_evidence": ["schema/mysql/tests/smoke_tests.sql", "core-rust tests/erasure.rs retention_aware_erasure"],
+     "postgresql_evidence": ["schema/postgresql/tests/smoke_tests.sql", "core-rust store-postgres tests/erasure.rs retention_aware_erasure"]},
     {"id": "ST-08", "level": "store", "title": "Rotation jobs",
      "requirement": "A rotation job is approved by a second person, validation results are recorded while running or validating, and cutover requires every check to pass.",
-     "refs": ["Blueprint Section 11"], "mysql_evidence": ["core-rust tests/provisioning.rs rotation_requires_a_second_person", "core-rust tests/binding.rs storage_binding_adapters"]}
+     "refs": ["Blueprint Section 11"], "mysql_evidence": ["core-rust tests/provisioning.rs rotation_requires_a_second_person", "core-rust tests/binding.rs storage_binding_adapters"],
+     "postgresql_evidence": ["core-rust store-postgres tests/provisioning.rs rotation_requires_a_second_person", "core-rust store-postgres tests/binding.rs storage_binding_adapters"]}
   ]
 }

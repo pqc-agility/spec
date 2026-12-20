@@ -179,6 +179,7 @@ check('adapter scenarios: identifier form', all(re.fullmatch(r'[A-Z]{2}-\d{2}', 
 check('adapter scenarios: known levels', all(s['level'] in adapters['levels'] for s in scen))
 check('adapter scenarios: port scenarios name their port', all(s.get('port', '').startswith('I') for s in scen if s['level'] == 'port'))
 check('adapter scenarios: store scenarios list MySQL evidence', all(s.get('mysql_evidence') for s in scen if s['level'] == 'store'))
+check('adapter scenarios: store scenarios list PostgreSQL evidence', all(s.get('postgresql_evidence') for s in scen if s['level'] == 'store'))
 check('adapter scenarios: every scenario states a requirement and references', all(s['requirement'] and s['refs'] for s in scen))
 
 # ----------------------------------------------------------------------------- wire envelopes
