@@ -11,20 +11,23 @@
 # The script DROPS and recreates the schema databases.
 # =============================================================================
 set -u -o pipefail
-EXEC=${MYSQL_EXEC-}; ARGS=${MYSQL_ARGS-}; PW=${ROOT_PW:?set ROOT_PW}
+EXEC=${MYSQL_EXEC-}; ARGS=${MYSQL_ARGS-}
+# DIALECT=mariadb runs the same suite against MariaDB 12.3 (schema/mariadb, generated from schema/mysql).
+DIALECT=${DIALECT:-mysql}
+if [ "$DIALECT" = mariadb ]; then CLIENT=mariadb; SCHEMA=schema/mariadb; ROLE_TO=FOR; else CLIENT=mysql; SCHEMA=schema/mysql; ROLE_TO=TO; fi; PW=${ROOT_PW:?set ROOT_PW}
 CURRENT_PACK=${CURRENT_PACK:-2026.12.3}
 UPGRADE_PATH=${UPGRADE_PATH:-"2026.12.0 2026.12.1 2026.12.2 2026.12.3"}
-root() { $EXEC mysql $ARGS -uroot -p"$PW" "$@" 2>&1 | grep -v "Using a password"; }
-pol()  { $EXEC mysql $ARGS -upol -ppol-test "$@" 2>&1 | grep -v "Using a password"; }
+root() { $EXEC $CLIENT $ARGS -uroot -p"$PW" "$@" 2>&1 | grep -v "Using a password"; }
+pol()  { $EXEC $CLIENT $ARGS -upol -ppol-test "$@" 2>&1 | grep -v "Using a password"; }
 status=0
 fail() { echo "FAILED: $1"; status=1; }
 
 build() {
   root -e "DROP DATABASE IF EXISTS security_keys; DROP DATABASE IF EXISTS security_subject_keys; DROP DATABASE IF EXISTS security_keys_dev; DROP DATABASE IF EXISTS app_service_example; DROP ROLE IF EXISTS pqca_runtime, pqca_provisioning, pqca_policy_admin, pqca_auditor, pqca_erasure_operator;"
-  for f in schema/mysql/0*.sql; do
+  for f in $SCHEMA/0*.sql; do
     out=$(root --show-warnings < "$f"); [ -n "$out" ] && fail "$f: $out"
   done
-  root -e "DROP USER IF EXISTS 'pol'@'%'; CREATE USER 'pol'@'%' IDENTIFIED BY 'pol-test'; GRANT 'pqca_policy_admin' TO 'pol'@'%'; SET DEFAULT ROLE 'pqca_policy_admin' TO 'pol'@'%';" > /dev/null
+  root -e "DROP USER IF EXISTS 'pol'@'%'; CREATE USER 'pol'@'%' IDENTIFIED BY 'pol-test'; GRANT 'pqca_policy_admin' TO 'pol'@'%'; SET DEFAULT ROLE 'pqca_policy_admin' $ROLE_TO 'pol'@'%';" > /dev/null
 }
 run_checks() { # name, file
   out=$(root -N < "$2"); echo "$out" | sed "s/^/  [$1] /"
@@ -36,7 +39,7 @@ import() { out=$(pol --show-warnings < "policy-packs/core/$1/pack.mysql.sql"); [
 echo "== Schema, smoke tests, grant checks"
 build
 run_checks smoke schema/mysql/tests/smoke_tests.sql
-MYSQL_EXEC="$EXEC" MYSQL_ARGS="$ARGS" ROOT_PW="$PW" bash schema/mysql/tests/grant_checks.sh | tail -1 | sed 's/^/  /' || fail "grant checks"
+DIALECT="$DIALECT" MYSQL_EXEC="$EXEC" MYSQL_ARGS="$ARGS" ROOT_PW="$PW" bash schema/mysql/tests/grant_checks.sh | tail -1 | sed 's/^/  /' || fail "grant checks"
 
 echo "== Fresh import of $CURRENT_PACK (twice)"
 build; import "$CURRENT_PACK"; import "$CURRENT_PACK"

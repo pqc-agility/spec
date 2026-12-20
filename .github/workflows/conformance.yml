@@ -77,6 +77,11 @@ jobs:
           python schema/mysql/tools/gen_history.py schema/mysql
           git diff --exit-code -- schema/mysql/08_history.sql
 
+      - name: Generated MariaDB schema is up to date
+        run: |
+          python schema/mysql/tools/gen_mariadb.py schema/mysql schema/mariadb
+          git diff --exit-code -- schema/mariadb
+
   mysql:
     name: MySQL 8.4 schema, roles, and policy packs
     runs-on: ubuntu-latest
@@ -96,5 +101,22 @@ jobs:
         env:
           MYSQL_EXEC: ''
           MYSQL_ARGS: '-h127.0.0.1 -P3306'
+          ROOT_PW: ci-test-only
+        run: bash schema/mysql/tests/run_all.sh
+
+  mariadb:
+    name: MariaDB 12.3 LTS schema, roles, and policy packs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start MariaDB 12.3
+        run: |
+          docker run -d --name pqca-mariadb -e MARIADB_ROOT_PASSWORD=ci-test-only mariadb:12.3.3
+          for i in $(seq 1 90); do docker exec pqca-mariadb mariadb -h127.0.0.1 -uroot -pci-test-only -e "SELECT 1" >/dev/null 2>&1 && break; sleep 2; done
+      - name: Run the full suite (generated MariaDB schema)
+        env:
+          DIALECT: mariadb
+          MYSQL_EXEC: docker exec -i pqca-mariadb
+          MYSQL_ARGS: '-h127.0.0.1'
           ROOT_PW: ci-test-only
         run: bash schema/mysql/tests/run_all.sh

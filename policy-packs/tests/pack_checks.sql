@@ -5,7 +5,10 @@
 -- Every row must show 'passed'.
 -- =============================================================================
 DROP DATABASE IF EXISTS `pqca_pack_tests`;
-CREATE DATABASE `pqca_pack_tests`;
+-- Explicit collations: the schema's tables use utf8mb4_0900_ai_ci, while MariaDB 12 defaults to
+-- utf8mb4_uca1400_ai_ci for the server and the connection (comparing the two fails).
+SET NAMES utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE DATABASE `pqca_pack_tests` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE `pqca_pack_tests`;
 CREATE TABLE `results` (`test_name` varchar(200), `outcome` varchar(10));
 DELIMITER //
@@ -68,7 +71,8 @@ CALL expect_true('No component-only, verify-only, or non-supported algorithm is 
 CALL expect_true('Standalone Ed25519 and RSA-4096 are verify-only',
   (SELECT COUNT(*) FROM security_keys.crypto_algorithm_registry WHERE algorithm_name IN ('Ed25519', 'RSA-4096') AND legacy_verify_only = 1) = 2);
 CALL expect_true('Identifiers are lowercase UUIDv8',
-  (SELECT COUNT(*) FROM security_keys.policy_publications WHERE NOT REGEXP_LIKE(publication_id, '^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$', 'c')) = 0);
+  (SELECT COUNT(*) FROM security_keys.policy_publications WHERE NOT (publication_id REGEXP '^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')) = 0);
+-- (publication_id is ascii_bin, so REGEXP is case-sensitive on MySQL and MariaDB alike.)
 CALL expect_true('Every publication records provenance', (SELECT COUNT(*) FROM security_keys.policy_publications WHERE verification_status IS NULL) = 0);
 
 -- Rule resolution over time (NIST IR 8547, Table 2)

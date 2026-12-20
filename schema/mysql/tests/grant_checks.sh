@@ -8,9 +8,12 @@
 # access model allows. Append-only and no-delete rules depend on these grants.
 # =============================================================================
 set -u
-EXEC=${MYSQL_EXEC-}; ARGS=${MYSQL_ARGS-}; PW=${ROOT_PW:?set ROOT_PW}
-root() { $EXEC mysql $ARGS -uroot -p"$PW" -N -e "$1" 2>&1 | grep -v "Using a password"; }
-as()   { $EXEC mysql $ARGS -u"$1" -p"$1-test" -N -e "$2" 2>&1 | grep -v "Using a password"; }
+EXEC=${MYSQL_EXEC-}; ARGS=${MYSQL_ARGS-}
+# DIALECT=mariadb runs the same suite against MariaDB 12.3 (schema/mariadb, generated from schema/mysql).
+DIALECT=${DIALECT:-mysql}
+if [ "$DIALECT" = mariadb ]; then CLIENT=mariadb; SCHEMA=schema/mariadb; ROLE_TO=FOR; else CLIENT=mysql; SCHEMA=schema/mysql; ROLE_TO=TO; fi; PW=${ROOT_PW:?set ROOT_PW}
+root() { $EXEC $CLIENT $ARGS -uroot -p"$PW" -N -e "$1" 2>&1 | grep -v "Using a password"; }
+as()   { $EXEC $CLIENT $ARGS -u"$1" -p"$1-test" -N -e "$2" 2>&1 | grep -v "Using a password"; }
 pass=0; fail=0
 check() { # name, user, sql, expect(ok|denied)
   out=$(as "$2" "$3"); if echo "$out" | grep -q "denied"; then got=denied; elif echo "$out" | grep -q "ERROR"; then got="error: $out"; else got=ok; fi
@@ -19,7 +22,7 @@ check() { # name, user, sql, expect(ok|denied)
 
 for r in rt:pqca_runtime prov:pqca_provisioning pol:pqca_policy_admin aud:pqca_auditor era:pqca_erasure_operator; do
   u=${r%%:*}; role=${r##*:}
-  root "DROP USER IF EXISTS '$u'@'%'; CREATE USER '$u'@'%' IDENTIFIED BY '$u-test'; GRANT '$role' TO '$u'@'%'; SET DEFAULT ROLE '$role' TO '$u'@'%';"
+  root "DROP USER IF EXISTS '$u'@'%'; CREATE USER '$u'@'%' IDENTIFIED BY '$u-test'; GRANT '$role' TO '$u'@'%'; SET DEFAULT ROLE '$role' $ROLE_TO '$u'@'%';"
 done
 H="history_id, change_type, changed_datetime, changed_datetime_epoch, changed_by_sm_memb_id, mek_id, key_label, key_version, encryption_algorithm_id, secret_store_provider, secret_key_ref, is_active_status, record_version, created_datetime, created_datetime_epoch, created_by_sm_memb_id"
 AES=$(root "SELECT algorithm_id FROM security_keys.crypto_algorithm_registry WHERE algorithm_name='AES-256-CTR'")

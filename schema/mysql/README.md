@@ -20,7 +20,8 @@ This is the reference **MySQL adapter** for the repository ports defined in the 
 | `09_roles_and_grants.sql` | — | Roles: `pqca_runtime`, `pqca_provisioning`, `pqca_policy_admin`, `pqca_erasure_operator`, `pqca_auditor` |
 | `tests/smoke_tests.sql` | `pqca_tests` | 66 behavioural tests: constraints, foreign keys, collations, views, history versioning, audit chain |
 | `tests/grant_checks.sh` | — | 16 role checks: append-only and no-delete rules enforced by grants |
-| `tests/run_all.sh` | — | The full suite used by CI: schema build, smoke tests, grant checks, and policy-pack imports (fresh and upgrade paths) with pack checks |
+| `tests/run_all.sh` | — | The full suite used by CI: schema build, smoke tests, grant checks, and policy-pack imports (fresh and upgrade paths) with pack checks; `DIALECT=mariadb` runs it against MariaDB |
+| `tools/gen_mariadb.py` | — | Generates the [MariaDB 12.3 variant](../mariadb/README.md) in `schema/mariadb` |
 
 **Application tables (`07`):** `app_service_example` stands in for an application's own database. The library owns none of its tables; each application creates the templates it uses in its own database, with its own names, and describes them to the storage binding adapters in configuration.
 * `crypto_envelopes` (sidecar) and the wire replay tables are templates to copy as they are.

@@ -17,6 +17,7 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 | [Conformance vectors](conformance/README.md) | Machine-readable vectors every implementation must reproduce: canonical encodings, identifiers, wire envelopes, policy resolution; independent verifier and CI. |
 | [Policy data packs](policy-packs/README.md) | Versioned policy reference data with provenance; current pack `pqca-core` 2026.12.3 with five preloaded profiles. |
 | [Reference MySQL schema](schema/mysql/README.md) | MySQL 8.4 reference adapter with behavioural smoke tests, and the re-validation of the v8.1 key tables. |
+| [MariaDB schema](schema/mariadb/README.md) | MariaDB 12.3 LTS variant, generated from the MySQL schema; the same suite runs against it. |
 | [Runtime & provider compatibility matrix](docs/compatibility/runtime-and-provider-matrix.md) | Dated reference data: PQC support across Java, .NET, Node.js, Python, Go, Rust, PHP, Ruby, Swift, C/C++, and cryptographic libraries. |
 | [FIPS 140-3 validated modules](docs/compatibility/fips-modules.md) | Dated reference data: validated modules that include post-quantum algorithms. |
 | [Architecture diagram](docs/assets/Topology-Agnostic-Post-Quantum-Cryptographic_Agility-Architecture.jpeg) | Overview of topologies, the wrapper library, three-way key isolation, and storage adapters. |
