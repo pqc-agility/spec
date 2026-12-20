@@ -648,12 +648,24 @@ record CryptoError {
   correlationId: Uuid                       // also written to logs
 }
 
-enum InternalReason {                       // logged, never returned to callers
-  signature_invalid | mac_invalid | decryption_failed | unknown_key_version | key_status_not_usable
-  | algorithm_not_enabled | algorithm_mismatch | policy_rejected | replay_detected | stale_timestamp
-  | sequence_not_increasing | envelope_malformed | provider_unavailable | secret_store_unavailable
-  | fingerprint_mismatch | legal_hold_active
+enum InternalReason {                       // logged, never returned to callers; stable codes
+  signature_invalid | mac_invalid | decryption_failed | key_status_not_usable | binding_mismatch
+  | algorithm_mismatch | value_malformed | provider_unavailable | invalid_input | provider_failure
+  | envelope_malformed | context_mismatch | stale_timestamp | sequence_not_increasing | replay_detected
+  | key_not_found | store_unavailable | fingerprint_mismatch | policy_not_found | policy_not_supported
+  | io_failed | subject_erased
 }
+
+interface IEventSink {                      // structured security events (Blueprint Section 9.6)
+  record(event: SecurityEvent)              // must not block for long; a failed write never fails the operation
+}
+record SecurityEvent {
+  timeMs: UInt64; service: String; operation: String   // e.g. "open_field"
+  outcome: success | failure; reason?: InternalReason; correlationId?: Uuid
+}
+// Every failure is recorded, and the same correlationId is returned with the CryptoError. Successes are recorded for
+// erase_data_subject, reinstate_data_subject, set_legal_hold, release_legal_hold, rewrap_subject_keys, rotate_batch,
+// and validate_batch. Events never carry plaintext, key material, ciphertext, signatures, blind indexes, or record keys.
 ```
 
 * Inputs beyond the size limits of Blueprint Section 9.9 fail before any decoding, parsing, or cryptographic work.

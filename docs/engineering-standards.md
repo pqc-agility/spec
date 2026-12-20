@@ -119,5 +119,3 @@ Opinionated where security depends on it (denylist, verify-before-decrypt, key i
 ## 9. Gaps
 Tracked in the [project status and roadmap](project-status.md):
 * Signed policy data packs and signed library releases.
-* Memory-error detection in CI for crates that use `unsafe` (required before those crates are merged).
-* A structured logging interface in the Rust core.
