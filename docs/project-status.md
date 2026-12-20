@@ -135,6 +135,7 @@ Reviewed on 2026-12-20. Done items moved to "Completed" above (runtime engine, s
 | Three key tables (encryption, signature, blind index) in lock-step versions | Three-way key isolation | Blueprint 8.2; schema 01 |
 | Current-state tables plus append-only history tables written by the application; no triggers | Application owns logic and identifiers | Schema 08; Blueprint 8 |
 | Application-generated UUIDs in `CHAR(36)`, pluggable UUIDv7/UUIDv8 | Application controls identifiers | Blueprint 8.1; contracts |
+| UUIDv7 counter fixed at 26 bits, not configurable (2026-12-20) | One process cannot exhaust it (≥ 33.5 million per millisecond against a generation cost of tens of nanoseconds); pipelines such as Kafka scale by adding producers, each with its own counter; 42 bits would cut random bits from 48 to 32 and double the layouts every binding must implement; a setting can be added later on measured need without data migration | Blueprint 8.1 |
 | Manual, replica-based key rotation with a short planned cutover | Controlled change | Blueprint 11 |
 | Composite signatures per RFC 10073, assembled in the core | Components may come from different providers; PQ part inside a validated module | Blueprint 6.2, 9.2; contracts 4.2 |
 | Classical algorithms only as hybrid components; Ed25519 and RSA-4096 standalone verify-only; ECDSA composite opt-in | New keys are post-quantum; EdDSA preferred | Blueprint 7.2; pack 2026.12.3 |

@@ -456,6 +456,12 @@ Although modern databases such as **PostgreSQL 18+** offer native `uuidv7()`, ge
     | 42 bits (RFC maximum) | ≥ 2.2 × 10^12 | ≈ 2.2 × 10^15 | 32 |
 
     The counter restarts at a random value in the lower half of its range each millisecond, so the guarantee is half the range. A single process cannot use more than a small fraction of the 26-bit range: generating an identifier (lock, counter, random bytes, formatting) costs tens of nanoseconds, which caps one process at tens of millions per second—tens of thousands per millisecond, about 15 counter bits. Event pipelines such as Kafka producers scale by adding producers, and each process has its own counter. A longer counter would only remove random bits.
+
+    **Why the counter length is fixed at 26 bits (not configurable):**
+    1. *Throughput:* a process cannot exhaust it (above); the limits of event pipelines and databases lie elsewhere (brokers, network, inserts).
+    2. *Uniqueness margin:* a 42-bit counter leaves 32 random bits instead of 48.
+    3. *Portability:* one layout keeps every language binding and the conformance vectors single and simple.
+    4. *Reversible if ever needed:* a longer counter fits the same 128 bits with the same ordering and storage, so a counter-length setting can be added later, on measured need, without migrating data. Custom layouts remain available through UUIDv8.
   * Throughput beyond millions of identifiers per second is a matter of the counter length, not of finer timestamps: clocks are synchronized across nodes only to about a millisecond, so nanosecond timestamps (for example, in a UUIDv8 layout) would order identifiers within one process—which the counter already does—but not across nodes.
   * The generator's state (last timestamp, counter) is shared by all threads of the process under a lock or an atomic update.
   * Ordering across processes and nodes is only approximate (clock skew, independent counters). **No correctness property depends on identifier order:** ordering uses `record_version`, timestamps, and the audit hash chain; uniqueness rests on the random bits and unique constraints.
