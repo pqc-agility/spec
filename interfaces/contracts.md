@@ -318,12 +318,27 @@ enum Encoding { BASE64 | HEX }
 interface IErasureService {
   setLegalHold(orgId?: Uuid, dataSubjectId: Uuid, reason: String, actor: ActorContext)
   releaseLegalHold(orgId?: Uuid, dataSubjectId: Uuid, actor: ActorContext)
-  // Deletes the wrapped subject keys, evicts caches, clears the subject's blind indexes via
-  // IStorageBindingAdapter, and appends an erasure event. Deferred while a legal hold applies.
-  eraseDataSubject(orgId?: Uuid, dataSubjectId: Uuid, requestRef: String, actor: ActorContext) -> ErasureOutcome
+  // Retention constraints come from the application (the library interprets no regulation).
+  // keyLabel absent = every label of the subject. Upsert by (orgId, dataSubjectId, keyLabel, basisRef).
+  setRetention(orgId?: Uuid, dataSubjectId: Uuid, keyLabel?: String, basisRef: String, rule: RetentionRule, actor: ActorContext) -> Uuid
+  recordTrigger(orgId?: Uuid, dataSubjectId: Uuid, triggerName: String, occurredOn: Date, actor: ActorContext) -> UInt64
+  releaseRetention(orgId?: Uuid, dataSubjectId: Uuid, keyLabel?: String, basisRef: String, actor: ActorContext)
+  // Records the request, erases every label in scope whose constraints have passed (deletes the
+  // wrapped key, writes a tombstone and an event), and defers the rest. The subject's blind
+  // indexes are cleared via IStorageBindingAdapter.
+  requestErasure(orgId?: Uuid, dataSubjectId: Uuid, keyLabel?: String, requestRef: String, actor: ActorContext) -> ErasureDecision
+  processDueErasures(today: Date, limit: UInt32, actor: ActorContext) -> UInt64   // scheduled job
+  cancelErasureRequest(requestId: Uuid, reason: String, actor: ActorContext)
+  reinstate(orgId?: Uuid, dataSubjectId: Uuid, keyLabel: String, actor: ActorContext)   // lifts a tombstone
   // Re-applies erasure events recorded after a backup was taken; run after any restore.
   replayErasureEvents(since: Instant, actor: ActorContext) -> UInt64
 }
+union RetentionRule { until(date: Date) | afterTrigger(triggerName: String, days: UInt32) }
+record ErasureDecision { requestId: Uuid; erased: List<String>; deferred: List<Deferral> }
+record Deferral { keyLabel: String; until?: Date; bases: List<String>; legalHold: Boolean }   // until absent: trigger or hold outstanding
+// A label is erasable on day D when no legal hold applies and every active constraint covering it
+// has ended: retain_until < D, or trigger_occurred_on + days < D. A constraint whose trigger has
+// not occurred blocks indefinitely.
 enum ErasureOutcome { executed | deferred_legal_hold }
 ```
 

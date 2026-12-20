@@ -42,7 +42,7 @@ CREATE TABLE `data_subject_erasure_events` (
   `org_id`                 char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `data_subject_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL = all subject keys of this data subject',
-  `outcome`                enum('executed','deferred_legal_hold','hold_released') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `outcome`                enum('executed','deferred_legal_hold','hold_released','requested','deferred_retention','retention_set','retention_released','trigger_recorded','cancelled','reinstated') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `request_ref`            varchar(200) NOT NULL COMMENT 'Authorizing request reference; no personal data',
   `actor_sm_memb_id`       char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `event_datetime`         datetime(6) NOT NULL,
@@ -52,3 +52,74 @@ CREATE TABLE `data_subject_erasure_events` (
   KEY `idx_dsee_time` (`event_datetime`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only (grants); replayed in UUIDv7 order after any restore of security_subject_keys';
 
+-- -----------------------------------------------------------------------------
+-- Retention-aware erasure (Section 9.8). The library enforces retention constraints that the
+-- application supplies (it ships no industry rules); requests wait until every constraint has
+-- passed. These tables hold surrogate identifiers, dates, and references only, and live in
+-- security_keys so that a restore of security_subject_keys cannot lose them.
+-- -----------------------------------------------------------------------------
+CREATE TABLE `data_subject_retention` (
+  `retention_id`           char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `org_id`                 char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `data_subject_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL = every label of the data subject',
+  `basis_ref`              varchar(200) NOT NULL COMMENT 'Legal basis or retention rule reference supplied by the application; never personal data',
+  `retain_until`           date DEFAULT NULL COMMENT 'Fixed end date (inclusive)',
+  `trigger_name`           varchar(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Application event that starts the retention period, e.g. loan_settled',
+  `retain_days_after_trigger` int UNSIGNED DEFAULT NULL,
+  `trigger_occurred_on`    date DEFAULT NULL COMMENT 'Reported by the application; NULL while obligations are open',
+  `status`                 enum('active','released') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'active',
+  `record_version`         int UNSIGNED NOT NULL DEFAULT 1,
+  `created_datetime`       datetime(6) NOT NULL,
+  `created_datetime_epoch` bigint NOT NULL,
+  `created_by_sm_memb_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `last_updated_datetime`  datetime(6) DEFAULT NULL,
+  `last_updated_datetime_epoch` bigint DEFAULT NULL,
+  `last_updated_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  PRIMARY KEY (`retention_id`),
+  KEY `idx_dsr_subject` (`org_id`, `data_subject_id`),
+  CONSTRAINT `chk_dsr_ids` CHECK (REGEXP_LIKE(`retention_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c') AND REGEXP_LIKE(`data_subject_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c')
+    AND (`org_id` IS NULL OR REGEXP_LIKE(`org_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c'))),
+  CONSTRAINT `chk_dsr_rule` CHECK ((`retain_until` IS NOT NULL AND `trigger_name` IS NULL AND `retain_days_after_trigger` IS NULL AND `trigger_occurred_on` IS NULL)
+    OR (`retain_until` IS NULL AND `trigger_name` IS NOT NULL AND `retain_days_after_trigger` IS NOT NULL)),
+  CONSTRAINT `chk_dsr_trigger` CHECK (`trigger_name` IS NULL OR REGEXP_LIKE(`trigger_name`, '^[a-z][a-z0-9_]*$', 'c'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Retention constraints supplied by the application; changes recorded as erasure events';
+
+CREATE TABLE `data_subject_erasure_requests` (
+  `request_id`             char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `org_id`                 char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `data_subject_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL = every label of the data subject',
+  `request_ref`            varchar(200) NOT NULL COMMENT 'Authorizing request reference; no personal data',
+  `status`                 enum('pending','completed','cancelled') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'pending',
+  `next_due_date`          date DEFAULT NULL COMMENT 'Earliest date the deferral can end; NULL while a trigger or legal hold is outstanding',
+  `completed_datetime`     datetime(6) DEFAULT NULL,
+  `record_version`         int UNSIGNED NOT NULL DEFAULT 1,
+  `created_datetime`       datetime(6) NOT NULL,
+  `created_datetime_epoch` bigint NOT NULL,
+  `created_by_sm_memb_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `last_updated_datetime`  datetime(6) DEFAULT NULL,
+  `last_updated_datetime_epoch` bigint DEFAULT NULL,
+  `last_updated_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  PRIMARY KEY (`request_id`),
+  KEY `idx_dser_due` (`status`, `next_due_date`),
+  KEY `idx_dser_subject` (`org_id`, `data_subject_id`),
+  CONSTRAINT `chk_dser_ids` CHECK (REGEXP_LIKE(`request_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c') AND REGEXP_LIKE(`data_subject_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c')
+    AND (`org_id` IS NULL OR REGEXP_LIKE(`org_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Erasure requests; deferred ones are executed when due';
+
+CREATE TABLE `data_subject_tombstones` (
+  `tombstone_id`           char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `org_id`                 char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `data_subject_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Surrogate identifier kept after erasure for follow-up and restore replay',
+  `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `request_id`             char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `erased_datetime`        datetime(6) NOT NULL,
+  `reinstated_datetime`    datetime(6) DEFAULT NULL COMMENT 'Set when the application explicitly reinstates the identifier for this label',
+  `reinstated_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `created_by_sm_memb_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`tombstone_id`),
+  KEY `idx_dst_subject` (`org_id`, `data_subject_id`, `key_label`),
+  CONSTRAINT `chk_dst_ids` CHECK (REGEXP_LIKE(`tombstone_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c') AND REGEXP_LIKE(`data_subject_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c')
+    AND (`org_id` IS NULL OR REGEXP_LIKE(`org_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='New subject keys are refused for a tombstoned identifier and label until reinstated';
