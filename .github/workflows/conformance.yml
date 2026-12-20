@@ -17,8 +17,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Install jsonschema
-        run: pip install jsonschema==4.23.0
+      - name: Install the pinned tool dependencies (hash-checked)
+        run: pip install --require-hashes -r conformance/tools/requirements.txt
 
       - name: Text files are UTF-8 with LF line endings
         run: |
