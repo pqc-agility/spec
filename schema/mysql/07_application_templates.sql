@@ -5,7 +5,11 @@
 -- =============================================================================
 -- These tables live next to the business tables so that a business row and its envelope
 -- rows can be written in one transaction (Section 10). `app_service_example` stands in for
--- the service's own database.
+-- the service's own database. None of these tables belongs to the library schema:
+-- * crypto_envelopes, wire_replay_guard, wire_sequence_state: templates an application copies
+--   into its own database when it uses the sidecar binding or wire replay protection;
+-- * customers_example: an ILLUSTRATIVE business table (Pattern A); its column names stand for
+--   any application's sensitive fields and are not required by the library.
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS `app_service_example`

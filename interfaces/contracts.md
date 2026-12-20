@@ -530,6 +530,19 @@ interface IStorageBindingAdapter {                 // inline columns or crypto_e
 // edge). The engine converts: toStored(ProtectedValue), fromStored(StoredValue) (invalid text fails closed), and
 // blindIndexQueryValues(table, column, value, orgId?) -> List<String> (every usable key version, encoded per version).
 // dataSubjectId names the person the row belongs to (any mode), so that person's blind indexes can be cleared on erasure.
+// Inline tables with a row version counter return the row's current counter as rowVersion; values are signed under it.
+
+interface IRotationSource {                        // read side of rotation workers, normally a read replica (Section 11)
+  scanForRotation(tableName: String, columnName: String, orgId?: Uuid, keyLabel: String, belowVersion: UInt32,
+                  after?: RecordPk, limit: UInt32) -> List<RotationRow>   // keyset paging in record-key order; limit <= 10000
+}
+record RotationRow { recordPk: RecordPk; value: StoredValue; dataSubjectId?: Uuid }
+// Engine: rotateBatch(source: IRotationSource, target: IStorageBindingAdapter, batch: RotationBatch) -> RotationProgress
+//   batch { tableName; columnName; orgId?; targetVersion (must be the label's active version); after?; limit }
+//   each value: verify and decrypt (old version) -> re-protect under targetVersion -> open the new value and compare
+//   plaintexts -> write to target; failures are reported per record (e.g., erased subject, altered value) and left unchanged.
+//   progress { rotated; failed: List<(RecordPk, reason)>; nextAfter?; done }. Compound blind-index fields are not rotated
+//   here (their index needs the other columns' plaintexts).
 
 interface IFieldPolicyRepository { find(serviceName: String, tableName: String, columnName: String) -> FieldPolicy? }
 interface IWireChannelPolicyRepository { find(orgId?: Uuid, counterpartyId?: Uuid, channel: WireChannel) -> WireChannelPolicy? }
