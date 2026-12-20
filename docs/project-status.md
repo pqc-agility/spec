@@ -7,8 +7,8 @@
 
 | Repository | Role | State |
 | :--- | :--- | :--- |
-| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `6597ac7` |
-| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `e0c33ce` (including the OpenSSL job); pins `spec` as a submodule |
+| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `af8fb06` |
+| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `1cce79f` (including the OpenSSL job); pins `spec` as a submodule |
 
 **Working conventions**
 * Specification text is neutral (no first- or second-person narration).
@@ -51,7 +51,7 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
-| 2026-12-20 | (this change) | Structured security events (Blueprint 9.6, change row 78): `logging` module (`EventSink`, no-op, JSON lines, and in-memory sinks); every public engine operation records failures with the reason code under a correlation identifier returned in `CryptoError::correlation_id`, and successes of protection changes; stable `Reason::as_str` codes aligned with the contracts; no plaintext, keys, values, or record keys in events. Hardening complete |
+| 2026-12-20 | `1cce79f` | Structured security events (Blueprint 9.6, change row 78): `logging` module (`EventSink`, no-op, JSON lines, and in-memory sinks); every public engine operation records failures with the reason code under a correlation identifier returned in `CryptoError::correlation_id`, and successes of protection changes; stable `Reason::as_str` codes aligned with the contracts; no plaintext, keys, values, or record keys in events. Hardening complete |
 | 2026-12-20 | `b58b65c`, `0d33cbd` | Fuzzing: six `cargo fuzz` targets (wire envelopes, `FILE:v1` opening in both modes, database/log/Mode C fields from arbitrary bytes and text, text decoders, policy packs, key import into each provider) with round-trip and must-fail assertions; `fuzz` workflow runs each target 60 seconds per change and 10 minutes weekly (AddressSanitizer, dated nightly); the first run found a harness bug only |
 | 2026-12-20 | `e0c33ce` | Size limits (Blueprint 9.9, change row 77): Rust `limits` module checked before decoding, parsing, or cryptographic work—field and log plaintext and query values, stored values and their encoded text, signatures, blind indexes, context names, record keys, `key_label` (also in `identifiers-v1.json`), compound columns, wire envelopes and payloads, policy packs; boundary tests through the public API |
 | 2026-12-20 | `8e927ed` | Monotonic UUIDv7 with a 26-bit counter (RFC 9562 Method 1, Blueprint 8.1): layout vectors `uuid_v7_layout` in `identifiers-v1.json` with an independent byte-wise verifier; Rust process-wide `UuidV7Generator` (state saved only on success, batched CSPRNG bytes, overflow and clock-regression rules) used by every call site through `ProviderChain::new_uuid_v7` |
