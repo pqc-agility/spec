@@ -7,8 +7,8 @@
 
 | Repository | Role | State |
 | :--- | :--- | :--- |
-| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `117faf0` |
-| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `80bb4db` (including the OpenSSL job); pins `spec` as a submodule |
+| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `f954dd2` |
+| [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `8e927ed` (including the OpenSSL job); pins `spec` as a submodule |
 
 **Working conventions**
 * Specification text is neutral (no first- or second-person narration).
@@ -51,7 +51,7 @@
 | 2026-12-19 | `46a0c47` | Follows pack 2026.12.3 (ECDSA composite opt-in) |
 | 2026-12-19 | `f736ed4` | No panics in library code, enforced by Clippy deny lints |
 | 2026-12-19 | `0c1e778` | `unsafe` policy documented; spec pinned at `972a26f` |
-| 2026-12-20 | (this change) | Monotonic UUIDv7 with a 26-bit counter (RFC 9562 Method 1, Blueprint 8.1): layout vectors `uuid_v7_layout` in `identifiers-v1.json` with an independent byte-wise verifier; Rust process-wide `UuidV7Generator` (state saved only on success, batched CSPRNG bytes, overflow and clock-regression rules) used by every call site through `ProviderChain::new_uuid_v7` |
+| 2026-12-20 | `8e927ed` | Monotonic UUIDv7 with a 26-bit counter (RFC 9562 Method 1, Blueprint 8.1): layout vectors `uuid_v7_layout` in `identifiers-v1.json` with an independent byte-wise verifier; Rust process-wide `UuidV7Generator` (state saved only on success, batched CSPRNG bytes, overflow and clock-regression rules) used by every call site through `ProviderChain::new_uuid_v7` |
 | 2026-12-20 | `117faf0` | Identifier generation documented (Blueprint 8.1, change row 76): generation versus per-adapter storage representation with the canonical string in every signed input, the monotonic UUIDv7 algorithm, what UUIDv7/UUIDv8 reveal, range-sharded database options (database-side hashing, bucketed UUIDv8), no UUIDv4; private vulnerability reporting enabled on both repositories |
 | 2026-12-20 | `80bb4db` | Security baseline: `SECURITY.md` in both repositories (private reporting through GitHub, scope, disclosure); `supply-chain` workflow on every change and weekly with `cargo deny` 0.22.3 (advisories, licenses, sources, duplicates; documented exceptions for `rustls-pemfile` unmaintained, `aws-lc-fips-sys` OpenSSL license, `webpki` 0.22.4 license file—all via the `mysql` driver or AWS-LC) and `cargo audit` 0.23.0 `--deny warnings`; CycloneDX 1.6 SBOM per crate as a CI artifact; spec tool dependencies pinned with hashes |
 | 2026-12-20 | `cbbdcf3` | Validated-module findings (Section 6.2): `ProviderChain::observe` (per provider: algorithm, role, validated), runtime `record_inventory`, and policy `evaluate_modules` (services serving algorithms or post-quantum components outside a validated module; key versions using algorithms no observed validated module serves; classical components exempt); `evaluate_policy` reads the latest observation per node, service, and provider within `inventory_window_days` (default 7) and records deployment findings once; change row 75 |
