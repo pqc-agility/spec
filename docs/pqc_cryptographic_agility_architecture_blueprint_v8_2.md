@@ -87,6 +87,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 78 | **Structured security events:** every failure is recorded with its reason code under the correlation ID returned to the caller; successes of protection changes (erasure, legal holds, reinstatement, rewrapping, rotation, validation) are recorded; events never carry plaintext, key material, ciphertext, signatures, blind indexes, or record keys; reason codes aligned across contracts and implementations. | 9.6 |
 | 79 | **MariaDB 12.3 LTS:** a schema variant generated from the MySQL reference (format checks with `REGEXP`, `SET DEFAULT ROLE … FOR`), the same smoke tests, grant checks, and pack imports; the MySQL store adapter passes all of its tests, including the adapter conformance scenarios, on MariaDB; explicit collations required because MariaDB 12 defaults to `utf8mb4_uca1400_ai_ci`. | 8 |
 | 80 | **PostgreSQL 19:** a schema generated from the MySQL reference (schemas for databases, native `uuid`, `COLLATE "C"` and an ICU case- and accent-insensitive collation, `jsonb`, `UNIQUE NULLS NOT DISTINCT` for application-scope keys), policy-pack imports with typed literals, ported smoke tests, grant checks, and pack checks; a Rust store adapter (prepared statements only, `INSERT … ON CONFLICT` for first writers and sequence advances, TLS with the hybrid X25519MLKEM768 key exchange preferred) passing the adapter conformance scenarios. | 8, 10 |
+| 81 | **Adoption paths:** a comparison of the transport baseline (TLS), the storage baseline (TDE, storage and backup encryption), and application-layer protection—what each protects and does not, post-quantum relevance, integrity, erasure, application changes, effort, and owner—and a phased path from configuration-only short-gap measures to long-term protection within modernization programs; TLS 1.2 as a time-limited fallback without post-quantum key exchange. | 1.1, 5 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -110,6 +111,32 @@ Today, organizations face a structural shift: **NIST IR 8547 (October 2026)** (*
 In practice, development and operations teams frequently resist sweeping architectural overhauls—and rightly so when modernization is framed as an all-or-nothing rewrite. Enterprise architects evaluate modernization strategies across multiple dimensions—such as **Domain-Driven Design (DDD)**, **service-oriented or event-driven architectures**, **modularization**, **operational risk reduction**, and **measurable business outcomes**—rather than defaulting to a single architectural style. Organizations need a practical, incremental mechanism to eliminate PQC and data-exposure risks from their **enterprise risk register** *today*, without destabilizing existing core workflows or delaying multi-year modernization programs.
 
 This blueprint defines a **topology-agnostic (Monoliths, Modular Monoliths, Microservices & B2B Gateways), 100% algorithm-agnostic, vendor-agnostic, PQC-ready security architecture** and **reusable polyglot library design** built for seamless adoption from startups and non-profits to regulated global enterprises.
+
+### 1.1 Adoption Paths: Baseline Controls Now, Application-Layer Protection Over Time
+
+Infrastructure controls and application-layer protection solve different problems. The baseline can be raised quickly through configuration; application-layer protection is added service by service, ideally inside modernization programs that are already planned. Neither replaces the other: TLS and storage encryption stay in place after application-layer protection is added.
+
+| | Transport baseline (TLS) | Storage baseline (TDE, storage and backup encryption) | Application-layer protection (this blueprint) |
+| :--- | :--- | :--- | :--- |
+| **Protects** | Data on the wire between hops; with hybrid `X25519MLKEM768` key exchange, against recorded traffic being decrypted later ("harvest now, decrypt later") | Data files, volumes, snapshots, and backup media against theft or loss of the storage itself | Sensitive fields, files, log fields, and partner payloads end to end: ciphertext and signatures wherever the data is copied—tables, replicas, backups, exports, logs, queues, immutable stores |
+| **Does not protect** | Data once it reaches an endpoint: databases, logs, caches, message brokers, terminating proxies | Anyone who can query the running database—DBAs, support consoles, diagnostic tools, stolen credentials, SQL injection—or data exported or copied out of it | Data shown to an authorized user through the application (by design); metadata such as row counts and access patterns |
+| **Post-quantum relevance** | Key exchange is the exposed part: hybrid PQC key exchange exists only in TLS 1.3. TLS 1.2 has no post-quantum key exchange | Bulk encryption is symmetric (AES-256 remains adequate); the protection depends on the key hierarchy and on who can read decrypted data | Post-quantum signatures (ML-DSA, SLH-DSA, RFC 10073 composites) and key encapsulation (ML-KEM, hybrid) per field and channel; algorithms change by configuration and controlled rotation (Sections 7, 11) |
+| **Integrity and accountability** | Per connection only | None for individual records | Every value signed or MACed and verified before decryption; signatures survive copying and prove a record was not altered (Section 9) |
+| **Erasure of one person's data** | Not applicable | Not possible for one person (whole volumes or keys only) | Per-data-subject keys, retention-aware erasure, restore replay (Section 9.8) |
+| **Changes to applications** | None (configuration of terminators, clients, and drivers) | None (database or storage configuration) | Code changes per protected field or channel; schema changes for inline binding, none for sidecar binding (Section 10) |
+| **Typical effort** | Days to weeks per environment | Days to weeks per database or storage service | Weeks per service for the first fields and channels; full coverage within modernization programs |
+| **Owner** | Platform, network, security operations | Database and platform operations | Application teams with security architecture |
+
+**Phased adoption:**
+1. **Inventory (weeks):** discover existing cryptography and sensitive data with current-state CBOM tooling (Section 4.3); record where personal and regulated data lives and which partner channels carry it.
+2. **Baseline hardening—short-gap measures (weeks to a few months, configuration only):**
+   * TLS 1.3 on every hop, including database connections, with the hybrid `X25519MLKEM768` key exchange wherever terminators, clients, and drivers support it (Section 5).
+   * **TLS 1.2 only as a time-limited fallback** for clients that cannot negotiate TLS 1.3, restricted to forward-secret AEAD cipher suites. TLS 1.2 offers no post-quantum key exchange, so traffic that falls back remains exposed to harvest-now-decrypt-later; inventory those clients, give them a retirement date, and monitor how much traffic still falls back.
+   * TDE or storage encryption on every database, volume, and backup, with keys in a KMS or HSM and access to decryption limited to the database service.
+3. **Targeted application-layer protection (months, per service):** the most sensitive fields first (identity numbers, financial and health data, credentials), using the sidecar binding where schemas cannot change; payload envelopes for partner channels enabled by configuration (Section 9.5); the live CBOM from the metadata store (Section 4.3).
+4. **Long-term measures within modernization programs:** inline binding for new and rebuilt services, per-data-subject keys and retention-aware erasure, replica-based key rotation (Section 11), policy-driven transitions (Section 7.5), and validated modules where required (Section 6.2).
+
+Each step reduces risk on its own and does not need the next one to be useful; later steps add to earlier ones and never remove them.
 
 ## 2. Core Architectural Principles
 
@@ -222,6 +249,7 @@ Achieving full cryptographic visibility requires both **discovering legacy crypt
 * **Tier 1 — End-to-End Transport Baseline (All Budgets & Multi-Cloud / On-Premises):**
   * Enforce **TLS 1.3** across CDNs, edge proxies, load balancers (**AWS CloudFront/ALB/NLB/API Gateway, Azure Front Door/Application Gateway, Google Cloud Load Balancing, Cloudflare, Nginx/Envoy**), and database connections (`require_secure_transport=ON` in MySQL, `sslmode=verify-full` in PostgreSQL).
   * Enable **hybrid PQC TLS 1.3 key exchange (`X25519MLKEM768`)** at edge terminators to mitigate HNDL network capture, and enforce TLS re-encryption between load balancers and backend application hosts rather than terminating to plaintext HTTP.
+  * **TLS 1.2 is a time-limited fallback only**, for clients that cannot negotiate TLS 1.3, with forward-secret AEAD cipher suites (ECDHE with AES-GCM or ChaCha20-Poly1305). It has no post-quantum key exchange, so fallen-back traffic stays exposed to HNDL capture; record which clients still use it and retire them on a set date (Section 1.1).
 * **Tier 2 — Service Mesh & Workload Identity (Kubernetes / High-Budget Zero Trust):**
   * Where infrastructure budget supports service meshes (Istio, Linkerd, Consul) or SPIFFE/SPIRE, enforce **mutual TLS (mTLS)** across internal service-to-service hops.
 * **Application-Layer Decryption, RBAC & On-Demand UI Fetching (Avoiding Security Through Obscurity):**
