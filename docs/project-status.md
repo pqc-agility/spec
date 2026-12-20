@@ -75,7 +75,7 @@
 
 ## Next (in order)
 
-1. **Next:** erasure follow-through (blind-index clearing, erasure events) once a storage binding adapter exists; the policy evaluator (profile checks for new key versions).
+1. **Next:** the storage binding adapter (clears a data subject's blind indexes on erasure, and locates protected rows for rotation); `validated_module_required` findings from the provider chain's capability report; then the backlog below (C ABI and bindings, adapter conformance suite, security tooling). Google Cloud KMS / Azure Key Vault adapters and Azure Blob / Google Cloud Storage readers when a deployment needs them.
 2. **Track upstream safe APIs** in the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`. Status on 2026-12-19: ML-KEM bindings and high-level API (rust-openssl #2405, #2636, #2648, #2649) open since 2025–2026; `EVP_MAC` wrappers (#2512) open since October 2025; nothing yet for message signing with a context string or SLH-DSA. Policy: `ffi.rs` stays the implementation until a *released* `openssl` version provides an equivalent API; switch one function at a time, only after the full suite (KATs, ACVP, RFC 10073, FIPS mode, Valgrind) passes against that release. Supporting those PRs (review, tests, or a new PR) is optional and posted only with the maintainer's approval of this project.
 
 ## Planned (backlog)
