@@ -542,7 +542,15 @@ record RotationRow { recordPk: RecordPk; value: StoredValue; dataSubjectId?: Uui
 //   each value: verify and decrypt (old version) -> re-protect under targetVersion -> open the new value and compare
 //   plaintexts -> write to target; failures are reported per record (e.g., erased subject, altered value) and left unchanged.
 //   progress { rotated; failed: List<(RecordPk, reason)>; nextAfter?; done }. Compound blind-index fields are not rotated
-//   here (their index needs the other columns' plaintexts).
+//   here (their index needs the other columns' plaintexts). A blind index cleared on erasure stays cleared.
+// Engine: validateBatch(source: IRotationSource, target: IStorageBindingAdapter, batch) -> ValidationReport   (Section 11 step 4)
+//   per source value: the target value is under targetVersion, verifies, and opens to the same plaintext (SHA-256 digests
+//   compared in memory; plaintext is never logged or stored); for standalone blind indexes both sides' stored indexes are
+//   among the indexes a lookup for that plaintext uses, and a cleared index stays cleared. Source values that cannot be
+//   opened (erased subject, altered value) are reported separately and not compared.
+// Engine: countValues(side: IRotationSource, tableName, columnName, orgId?) -> UInt64      // row_count check, all versions
+// ValidationReport.checks(sourceCount, targetCount) -> List<ValidationCheck>   // row_count, signature_verification,
+//   plaintext_hash_comparison, blind_index_result_set (standalone indexes); recorded with recordValidation per check.
 
 interface IFieldPolicyRepository { find(serviceName: String, tableName: String, columnName: String) -> FieldPolicy? }
 interface IWireChannelPolicyRepository { find(orgId?: Uuid, counterpartyId?: Uuid, channel: WireChannel) -> WireChannelPolicy? }
