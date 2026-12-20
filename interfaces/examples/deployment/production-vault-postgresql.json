@@ -7,7 +7,8 @@
               "required_algorithms": ["AES-256-CTR", "ML-KEM-768", "ML-DSA-65", "HMAC-SHA512"],
               "require_validated_module": true },
   "io": "native",
-  "database": { "kind": "postgresql", "env_prefix": "PQCA_DB", "authentication": "password" },
+  "database": { "kind": "postgresql", "env_prefix": "PQCA_DB", "authentication": "vault_dynamic",
+                "credentials": { "env_prefix": "PQCA_DBCREDS", "mount": "database", "role": "pqca-runtime" } },
   "secrets": { "kind": "vault_kv", "env_prefix": "PQCA_VAULT", "mount": "secret", "path_prefix": "pqc-agility" },
   "key_wrapping": { "kind": "vault_transit", "env_prefix": "PQCA_TRANSIT" },
   "cache": { "key_ttl_seconds": 300 }

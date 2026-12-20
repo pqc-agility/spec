@@ -64,9 +64,23 @@
         },
         "authentication": {
           "enum": ["password", "iam_token", "vault_dynamic"], "default": "password",
-          "description": "password: a password file or variable; iam_token: short-lived cloud database tokens (for example RDS/Aurora IAM authentication); vault_dynamic: short-lived credentials issued by Vault/OpenBao."
+          "description": "password: a password file or variable; iam_token: short-lived cloud database tokens (for example RDS/Aurora IAM authentication); vault_dynamic: short-lived database users issued by the Vault/OpenBao database secrets engine (requires credentials)."
+        },
+        "credentials": {
+          "type": "object", "additionalProperties": false, "required": ["env_prefix", "role"],
+          "description": "For vault_dynamic: the secrets engine issuing the database users. Server and token settings from {env_prefix}_ADDR, _TOKEN_FILE, _TOKEN, or Kubernetes authentication (_K8S_ROLE), _CA_FILE.",
+          "properties": {
+            "env_prefix": { "$ref": "#/$defs/env_prefix" },
+            "mount": { "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_/-]{0,127}$", "default": "database" },
+            "role": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,128}$" }
+          }
         }
-      }
+      },
+      "allOf": [
+        { "if": { "properties": { "authentication": { "const": "vault_dynamic" } }, "required": ["authentication"] },
+          "then": { "required": ["credentials"] },
+          "else": { "not": { "required": ["credentials"] } } }
+      ]
     },
     "secrets": {
       "description": "Where key material is stored and read.",
