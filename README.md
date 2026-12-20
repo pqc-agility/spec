@@ -35,12 +35,10 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 ## Background Reading
 
 - Article (companion to this blueprint): [Extending HTTPS and TDE — Application-Managed Authenticated Encryption and Cryptographic Agility for the Post-Quantum Era](https://www.raghuveer.page/extending-https-and-tde-application-managed-authenticated-encryption-and-cryptographic-agility-for-the-post-quantum-era/)
-- Foundational patterns: 
-
-[How Asymmetric Cryptographic approaches enhance Security and Accountability of Data in Web Applications / REST Web Services?](https://www.raghuveer.page/how-asymmetric-cryptographic-approaches-enhance-security-and-accountability-of-data-in-web-applications-rest-web-services/)
-
-[How Authenticated Encryption using Asymmetric Keypairs Secures Transaction Workflow between a Payment Gateway and a Merchant](https://www.raghuveer.page/how-authenticated-encryption-using-asymmetric-keypairs-secures-transaction-workflow-between-a-payment-gateway-and-a-merchant/)
-
+- Foundational patterns:
+  - [How Asymmetric Cryptographic approaches enhance Security and Accountability of Data in Web Applications / REST Web Services?](https://www.raghuveer.page/how-asymmetric-cryptographic-approaches-enhance-security-and-accountability-of-data-in-web-applications-rest-web-services/)
+  - [How Authenticated Encryption using Asymmetric Keypairs Secures Transaction Workflow between a Payment Gateway and a Merchant](https://www.raghuveer.page/how-authenticated-encryption-using-asymmetric-keypairs-secures-transaction-workflow-between-a-payment-gateway-and-a-merchant/)
+  - [How SQL / NoSQL databases enable Blockchain Applications to become GDPR Compliant?](https://www.raghuveer.page/how-sql-nosql-databases-enable-blockchain-applications-to-become-gdpr-compliant/) — personal data in mutable SQL/NoSQL stores, with only signatures and references in the immutable layer. The blueprint's erasure design (Section 9.8) builds on this: immutable stores hold only ciphertext, signatures, and key references; per-data-subject keys make an individual's data unreadable wherever it was copied; retention constraints, tombstones, and restore replay complete the lifecycle.
 
 
 ## Status
