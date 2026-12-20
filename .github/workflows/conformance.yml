@@ -82,6 +82,15 @@ jobs:
           python schema/mysql/tools/gen_mariadb.py schema/mysql schema/mariadb
           git diff --exit-code -- schema/mariadb
 
+      - name: Generated PostgreSQL schema, pack imports, and pack checks are up to date
+        run: |
+          python schema/mysql/tools/gen_postgresql.py schema/mysql schema/postgresql
+          for p in policy-packs/core/*/; do
+            python policy-packs/tools/pack_to_mysql.py "${p}pack.json" --registry schema/mysql/05_seed_algorithm_registry.sql --dialect postgresql > "${p}pack.postgresql.sql" 2>/dev/null
+          done
+          python policy-packs/tools/pack_checks_to_postgresql.py policy-packs/tests/pack_checks.sql > policy-packs/tests/pack_checks.postgresql.sql
+          git diff --exit-code -- schema/postgresql policy-packs
+
   mysql:
     name: MySQL 8.4 schema, roles, and policy packs
     runs-on: ubuntu-latest
@@ -120,3 +129,19 @@ jobs:
           MYSQL_ARGS: '-h127.0.0.1'
           ROOT_PW: ci-test-only
         run: bash schema/mysql/tests/run_all.sh
+
+  postgresql:
+    name: PostgreSQL 19 schema, roles, and policy packs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start PostgreSQL 19
+        run: |
+          docker run -d --name pqca-postgres -e POSTGRES_PASSWORD=ci-test-only postgres:19.0
+          for i in $(seq 1 90); do docker exec pqca-postgres env PGPASSWORD=ci-test-only psql -h127.0.0.1 -U postgres -c "SELECT 1" >/dev/null 2>&1 && break; sleep 2; done
+      - name: Run the full suite (generated PostgreSQL schema)
+        env:
+          PG_EXEC: docker exec -i pqca-postgres
+          PG_ARGS: '-h127.0.0.1'
+          ROOT_PW: ci-test-only
+        run: bash schema/postgresql/tests/run_all.sh

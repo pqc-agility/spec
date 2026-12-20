@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# =============================================================================
+# PQC Agility — role and grant checks for PostgreSQL (run after 01-09 and tests/smoke_tests.sql)
+# Usage: PG_EXEC="docker exec -i pqca-postgres" PG_ARGS="-h127.0.0.1" ROOT_PW=... ./grant_checks.sh
+# The same 16 checks as schema/mysql/tests/grant_checks.sh.
+# =============================================================================
+set -u -o pipefail
+EXEC=${PG_EXEC-}; ARGS=${PG_ARGS-}; PW=${ROOT_PW:?set ROOT_PW}; DB=${PG_DATABASE:-pqca}
+root() { $EXEC env PGPASSWORD="$PW" psql $ARGS -U postgres -d "$DB" -tA -v ON_ERROR_STOP=1 -c "$1" 2>&1; }
+as()   { $EXEC env PGPASSWORD="$1-test" psql $ARGS -U "$1" -d "$DB" -tA -v ON_ERROR_STOP=1 -c "$2" 2>&1; }
+
+pass=0; fail=0
+check() { # name, user, sql, expect(ok|denied)
+  out=$(as "$2" "$3"); if echo "$out" | grep -q "permission denied"; then got=denied; elif echo "$out" | grep -q "ERROR"; then got="error: $out"; else got=ok; fi
+  if [ "$got" = "$4" ]; then pass=$((pass+1)); echo "passed  $1"; else fail=$((fail+1)); echo "FAILED  $1 (expected $4, got $got)"; fi
+}
+
+for r in rt:pqca_runtime prov:pqca_provisioning pol:pqca_policy_admin aud:pqca_auditor era:pqca_erasure_operator; do
+  u=${r%%:*}; role=${r##*:}
+  root "DROP USER IF EXISTS $u; CREATE USER $u PASSWORD '$u-test' IN ROLE $role;" > /dev/null
+done
+H="history_id, change_type, changed_datetime, changed_datetime_epoch, changed_by_sm_memb_id, mek_id, key_label, key_version, encryption_algorithm_id, secret_store_provider, secret_key_ref, is_active_status, record_version, created_datetime, created_datetime_epoch, created_by_sm_memb_id"
+AES=$(root "SELECT algorithm_id FROM security_keys.crypto_algorithm_registry WHERE algorithm_name='AES-256-CTR'")
+NOW="(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"
+V="'0190f1a2-0000-7000-8000-000000000c01','update',$NOW,0,'0190f1a2-0000-7000-8000-000000000001','0190f1a2-0000-7000-8000-000000000101','customer-pii',1,'$AES','hashicorp_vault','r','disabled',3,$NOW,0,'0190f1a2-0000-7000-8000-000000000001'"
+
+check "runtime reads key metadata"                 rt   "SELECT COUNT(*) FROM security_keys.message_encryption_keys" ok
+check "runtime cannot update key metadata"         rt   "UPDATE security_keys.message_encryption_keys SET record_version = record_version" denied
+check "runtime cannot write history"               rt   "INSERT INTO security_keys.message_encryption_keys_history ($H) VALUES ($V)" denied
+check "provisioning updates key metadata"          prov "UPDATE security_keys.message_encryption_keys SET record_version = 3 WHERE mek_id = '0190f1a2-0000-7000-8000-000000000101'" ok
+check "provisioning writes history snapshot"       prov "INSERT INTO security_keys.message_encryption_keys_history ($H) VALUES ($V)" ok
+check "provisioning cannot update history"         prov "UPDATE security_keys.message_encryption_keys_history SET key_label = 'x'" denied
+check "provisioning cannot delete history"         prov "DELETE FROM security_keys.message_encryption_keys_history" denied
+check "provisioning cannot delete key metadata"    prov "DELETE FROM security_keys.message_encryption_keys WHERE mek_id = '0190f1a2-0000-7000-8000-000000000101'" denied
+check "provisioning cannot update audit log"       prov "UPDATE security_keys.key_lifecycle_audit_log SET new_value = 'x'" denied
+check "provisioning advances audit chain head"     prov "UPDATE security_keys.audit_chain_head SET updated_datetime = $NOW" ok
+check "policy admin cannot update rules"           pol  "UPDATE security_keys.publication_algorithm_rules SET rule_status = 'approved'" denied
+check "policy admin cannot delete rules"           pol  "DELETE FROM security_keys.publication_algorithm_rules" denied
+check "policy admin cannot change key metadata"    pol  "UPDATE security_keys.message_encryption_keys SET record_version = record_version" denied
+check "auditor reads audit log"                    aud  "SELECT COUNT(*) FROM security_keys.key_lifecycle_audit_log" ok
+check "auditor cannot read subject keys"           aud  "SELECT COUNT(*) FROM security_subject_keys.data_subject_keys" denied
+check "erasure operator cannot delete events"      era  "DELETE FROM security_keys.data_subject_erasure_events" denied
+
+for u in rt prov pol aud era; do root "DROP USER IF EXISTS $u;" > /dev/null; done
+echo "grant checks: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

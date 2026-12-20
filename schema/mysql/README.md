@@ -22,6 +22,7 @@ This is the reference **MySQL adapter** for the repository ports defined in the 
 | `tests/grant_checks.sh` | — | 16 role checks: append-only and no-delete rules enforced by grants |
 | `tests/run_all.sh` | — | The full suite used by CI: schema build, smoke tests, grant checks, and policy-pack imports (fresh and upgrade paths) with pack checks; `DIALECT=mariadb` runs it against MariaDB |
 | `tools/gen_mariadb.py` | — | Generates the [MariaDB 12.3 variant](../mariadb/README.md) in `schema/mariadb` |
+| `tools/gen_postgresql.py` | — | Generates the [PostgreSQL 19 variant](../postgresql/README.md) in `schema/postgresql` |
 
 **Application tables (`07`):** `app_service_example` stands in for an application's own database. The library owns none of its tables; each application creates the templates it uses in its own database, with its own names, and describes them to the storage binding adapters in configuration.
 * `crypto_envelopes` (sidecar) and the wire replay tables are templates to copy as they are.
