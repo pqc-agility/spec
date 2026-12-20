@@ -89,6 +89,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 80 | **PostgreSQL 19:** a schema generated from the MySQL reference (schemas for databases, native `uuid`, `COLLATE "C"` and an ICU case- and accent-insensitive collation, `jsonb`, `UNIQUE NULLS NOT DISTINCT` for application-scope keys), policy-pack imports with typed literals, ported smoke tests, grant checks, and pack checks; a Rust store adapter (prepared statements only, `INSERT … ON CONFLICT` for first writers and sequence advances, TLS with the hybrid X25519MLKEM768 key exchange preferred) passing the adapter conformance scenarios. | 8, 10 |
 | 81 | **Adoption paths:** a comparison of the transport baseline (TLS), the storage baseline (TDE, storage and backup encryption), and application-layer protection—what each protects and does not, post-quantum relevance, integrity, erasure, application changes, effort, and owner—and a phased path from configuration-only short-gap measures to long-term protection within modernization programs; TLS 1.2 as a time-limited fallback without post-quantum key exchange. | 1.1, 5 |
 | 82 | **Industry practice and readiness levels:** where practice stands (TLS 1.2 legacy without post-quantum key exchange; hybrid TLS 1.3 key exchange as the first step; certificates later; data at rest keeps AES-256; hybrid versus pure by jurisdiction), how this blueprint relates (same algorithms and direction, adds the data layer), and readiness levels 0–4 with completion criteria from configuration-only baselines to long-term agility. | 1.1 |
+| 83 | **Industry practice sources and planning:** Section 1.1 statements checked against primary sources and cited in the new Section 12.1 (RFC 9851, RFC 10024, RFC 9954, NSA CNSA 2.0, BSI TR-02102-1, ANSSI, CISA, Microsoft, AWS, Cloudflare, Google Cloud); provider timelines (AWS March 2027, Cloudflare mid-2027 and 2029, Microsoft end of 2027); client-side hybrid support; post-quantum keys in cloud KMS; quarter-by-quarter plans for mid-2027 and end-of-2027 targets; scope by organization size; systems that cannot be upgraded in time; Section 5 names the RFC 10024 groups. | 1.1, 5, 12.1 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -128,19 +129,20 @@ Infrastructure controls and application-layer protection solve different problem
 | **Typical effort** | Days to weeks per environment | Days to weeks per database or storage service | Weeks per service for the first fields and channels; full coverage within modernization programs |
 | **Owner** | Platform, network, security operations | Database and platform operations | Application teams with security architecture |
 
-**Where industry practice stands (December 2026):**
-* **TLS 1.2 is legacy, not yet removed.** Providers are retiring TLS 1.0 and 1.1; TLS 1.2 remains widely accepted, but it receives no new features, so post-quantum key exchange will never reach it. TLS 1.3 carries most traffic, and government direction points to TLS 1.3 everywhere (Executive Order 14306: by January 2030, Section 12). Treat every TLS 1.2 connection as exposed to harvest-now-decrypt-later.
-* **Hybrid key exchange in TLS 1.3 is the common first step.** `X25519MLKEM768` is enabled by default in major browsers, TLS libraries (OpenSSL 3.5 and later, Go, rustls with aws-lc-rs), CDNs, and cloud edges. It works with the existing RSA or ECDSA certificates, so it needs no PKI change.
-* **Certificates and signatures move later.** Post-quantum certificate chains (pure ML-DSA, or composite ML-DSA with a classical algorithm) are standardized or in progress, but most deployments keep classical certificates for now; authentication is not exposed to recorded-traffic attacks, so it is scheduled after key exchange.
-* **Data at rest keeps AES-256; the work is in the key hierarchy.** Bulk encryption (TDE, storage, backups) stays symmetric. Cloud key-management services are adding ML-DSA signing and ML-KEM key encapsulation at different speeds.
-* **Hybrid or pure is a jurisdictional choice.** NSA CNSA 2.0 (US national security systems) expects pure ML-KEM-1024 and ML-DSA-87 by 2033 and tolerates hybrids during the transition; BSI (Germany) and ANSSI (France) require or strongly recommend hybrid key establishment; NIST permits both. Hash-based signatures (SLH-DSA) need no hybrid partner.
-* **Cryptographic agility is the stated long-term goal.** Large vendors and industry alliances aim for algorithm changes through configuration rather than code rewrites—the model of this blueprint.
+**Where industry practice stands (December 2026).** Sources are listed in Section 12.1; provider and government dates change, so check the linked originals before planning against them.
+* **TLS 1.2 is legacy, not yet removed.** RFC 9851 (July 2026) puts TLS 1.2 in feature freeze and states that post-quantum cryptography will not be specified for it. TLS 1.2 is not formally deprecated and no major browser or cloud provider has announced a shutdown date; providers are retiring TLS 1.0 and 1.1. US federal direction is TLS 1.3 everywhere (Executive Order 14306: by January 2, 2030; NIST SP 800-52 Rev. 2, with Rev. 3 in preparation). Treat every TLS 1.2 connection as exposed to harvest-now-decrypt-later.
+* **Hybrid key exchange in TLS 1.3 is the common first step.** RFC 10024 (August 2026, Proposed Standard) defines `X25519MLKEM768`, `SecP256r1MLKEM768`, and `SecP384r1MLKEM1024`; RFC 9954 describes the hybrid design. `X25519MLKEM768` is the default in major browsers and current TLS libraries, and it works with existing RSA or ECDSA certificates, so it needs no PKI change. Cloud edges and services support it (AWS reports about 90% of services on public endpoints; Cloudflare reports roughly two-thirds of browser traffic, but only a minority of origin servers). Clients must also offer it: an up-to-date server does not help a client or SDK that only offers classical groups.
+* **Certificates and signatures move later.** Authentication cannot be broken retroactively by recording traffic, so providers schedule it after key exchange: Cloudflare plans post-quantum authentication for visitor connections in mid-2027 (Merkle Tree Certificates) and full post-quantum security by 2029; AWS plans to show post-quantum certificate authentication interoperating in the first half of 2027. CISA lists cloud services, browsers and web servers, collaboration software, and disk encryption as product categories where post-quantum key establishment is widely available, and signatures as not yet widely available.
+* **Data at rest keeps AES-256; the work is in the key hierarchy.** Bulk encryption (TDE, storage, backups) stays symmetric. Cloud key-management services now offer post-quantum keys: AWS KMS has ML-DSA-44/65/87 and ML-KEM-512/768/1024 (since October 2026) in FIPS 140-3 Level 3 HSMs; Google Cloud KMS has ML-DSA, SLH-DSA, ML-KEM-768/1024, and the X-Wing hybrid KEM (check its release notes for preview or general availability). Azure is enabling hybrid TLS 1.3 at Azure Front Door; check Azure Key Vault documentation for post-quantum key types.
+* **Hybrid or pure is a jurisdictional choice.** NSA CNSA 2.0 (US national security systems) specifies ML-KEM-1024 and ML-DSA-87, does not require hybrids, accepts them during the transition, and requires exclusive CNSA 2.0 use for web, cloud, and most other categories by 2033. BSI TR-02102-1 (Germany, version 2026-01) recommends post-quantum key establishment only in hybrid mode and classical signatures only until the end of 2035. ANSSI (France) requires hybridation in its first two transition phases, with standalone post-quantum use optional only from about 2030; hash-based signatures (SLH-DSA, XMSS, LMS) are exempt from hybridation for both. NIST permits pure and hybrid. NIST IR 8547 deprecates quantum-vulnerable public-key algorithms after 2030 and disallows them after 2035.
+* **Timelines are accelerating, citing AI-assisted cryptanalysis as well as quantum progress.** Microsoft moved its target for critical products and services to hybrid cryptography from 2029 to the end of 2027 (December 18, 2026), with a roadmap promised for late January 2027. AWS expects post-quantum key exchange on all public service endpoints, across all protocols, by March 2027.
+* **Cryptographic agility is the stated long-term goal.** Microsoft and the Linux Foundation's Post-Quantum Cryptography Alliance aim for algorithm changes through configuration rather than application rewrites—the model of this blueprint.
 
 **How this blueprint relates to that practice.** It uses the same algorithms, the same hybrid group (`X25519MLKEM768`), and RFC 10073 composite signatures, and it selects hybrid or pure per key through policy profiles (`EU_BSI_HYBRID` hybrid; `NIST_FIPS` either; a pure ML-KEM-1024 / ML-DSA-87 profile for CNSA 2.0 is planned for the policy packs). It does not take a different direction: it adds the layer that transport and storage hardening leave uncovered—sensitive data inside running systems and everywhere it is copied—and makes later algorithm changes a matter of configuration and controlled rotation.
 
 | Common short-term practice | What it leaves open | What this blueprint adds |
 | :--- | :--- | :--- |
-| Hybrid TLS 1.3 at edges and between services | TLS 1.2 fallbacks; data at endpoints, in logs, queues, exports | TLS 1.2 retirement plan; field, file, log, and payload protection that travels with the data |
+| Hybrid TLS 1.3 at edges and between services | TLS 1.2 fallbacks; clients and SDKs that do not offer hybrid groups; data at endpoints, in logs, queues, exports | TLS 1.2 retirement plan; field, file, log, and payload protection that travels with the data |
 | TDE and storage encryption with KMS keys | Insiders and stolen credentials querying the live database; copies outside the database | Field-level encryption with verify-before-decrypt; DBAs see ciphertext |
 | Inventory and CBOM scans | Inventory goes stale | Runtime CBOM from the metadata store; policy evaluator raising dated transition actions (Section 7.5) |
 | One-time algorithm migration | The next migration is as hard as this one | Algorithm selection by metadata; replica-based rotation with validation (Section 11) |
@@ -149,11 +151,28 @@ Infrastructure controls and application-layer protection solve different problem
 
 | Level | Scope | Done when | Typical time | Covered by |
 | :--- | :--- | :--- | :--- | :--- |
-| **0 — Inventory** | Cryptography and sensitive data | Every protocol endpoint, key, certificate, and sensitive data store is listed with its algorithms and owner (current-state CBOM, Section 4.3) | Weeks | CBOM tooling |
-| **1 — Transport baseline** | All network hops, including database and broker connections | TLS 1.3 everywhere with `X25519MLKEM768` wherever both sides support it; TLS 1.2 only as a fallback with forward-secret AEAD suites, its remaining clients listed with retirement dates, and fallback traffic measured (Section 5) | Weeks to a few months | Configuration |
+| **0 — Inventory** | Cryptography and sensitive data | Every protocol endpoint, key, certificate, and sensitive data store is listed with its algorithms and owner, including partners' and suppliers' dependencies (current-state CBOM, Section 4.3) | Weeks | CBOM tooling |
+| **1 — Transport baseline** | All network hops, including database and broker connections | TLS 1.3 everywhere with a hybrid group (`X25519MLKEM768`, or `SecP256r1MLKEM768` / `SecP384r1MLKEM1024` where a profile requires NIST curves) wherever both sides support it; clients and SDKs updated to offer it; TLS 1.2 only as a fallback with forward-secret AEAD suites, its remaining clients listed with retirement dates, and fallback traffic measured (Section 5) | Weeks to a few months | Configuration and client updates |
 | **2 — Storage baseline** | Databases, volumes, object stores, backups | TDE or storage encryption on every store and backup; keys in a KMS or HSM; decryption limited to the owning service | Weeks to a few months | Configuration |
 | **3 — Targeted application-layer protection** | Most sensitive fields and partner channels | High-sensitivity fields encrypted and signed in the application (sidecar binding where schemas cannot change, Section 10); payload envelopes on partner channels (Section 9.5); runtime CBOM from the metadata store | Months, service by service | This library |
-| **4 — Long-term agility** | New and modernized services | Inline binding by default; per-data-subject keys and retention-aware erasure (Section 9.8); rotation with validation (Section 11); policy-driven transitions (Section 7.5); validated modules where required (Section 6.2); TLS 1.2 retired | Within modernization programs | This library |
+| **4 — Long-term agility** | New and modernized services | Inline binding by default; per-data-subject keys and retention-aware erasure (Section 9.8); rotation with validation (Section 11); policy-driven transitions (Section 7.5); validated modules where required (Section 6.2); post-quantum certificates as providers support them; TLS 1.2 retired | Within modernization programs | This library |
+
+Systems that cannot be upgraded, replaced, or retired in time are segmented, given restricted access, and monitored closely, and are listed in the inventory with an owner and an exit date.
+
+**Planning for mid-2027 or end of 2027.** Two common targets, starting in January 2027. Both keep levels 0–2 as the minimum; the difference is how far level 3 reaches.
+
+| Quarter | Target mid-2027 (about six months) | Target end of 2027 (about twelve months) |
+| :--- | :--- | :--- |
+| **Q1 2027** | Level 0 inventory; hybrid TLS 1.3 at internet-facing edges; TLS 1.2 fallback measured; TDE and backup encryption gaps listed | Level 0 inventory, including partners; hybrid TLS 1.3 at edges; priorities for level 3 agreed (data classes, partner channels) |
+| **Q2 2027** | Level 1 on internal hops and database connections; level 2 complete; level 3 for the few most sensitive fields of one service (sidecar binding, no schema change) | Levels 1 and 2 complete; level 3 pilot on one service and one partner channel; TLS 1.2 client retirement dates set |
+| **Q3 2027** | — | Level 3 extended to every high-sensitivity field and partner channel; runtime CBOM from the metadata store |
+| **Q4 2027** | — | Rotation with validation exercised once; level 4 written into the modernization roadmap; TLS 1.2 fallback reduced to listed exceptions |
+
+| Organization | Realistic scope by end of 2027 |
+| :--- | :--- |
+| **Startup or small team** (managed cloud, few services) | Levels 0–2 through provider settings (managed TLS at the edge, managed database encryption, KMS keys); level 3 for the most sensitive fields, often across the whole product because it is small; inline binding from the start for new tables |
+| **Mid-size organization** | Levels 0–2 across all environments; level 3 for regulated data and partner channels in the main services |
+| **Large or regulated enterprise** | Levels 0–2 across all environments, with documented exceptions; level 3 for the highest-risk services and partner channels; level 4 tied to modernization programs; profiles chosen per jurisdiction (hybrid for BSI or ANSSI, CNSA 2.0 levels for US national security systems) |
 
 ## 2. Core Architectural Principles
 
@@ -265,7 +284,7 @@ Achieving full cryptographic visibility requires both **discovering legacy crypt
 
 * **Tier 1 — End-to-End Transport Baseline (All Budgets & Multi-Cloud / On-Premises):**
   * Enforce **TLS 1.3** across CDNs, edge proxies, load balancers (**AWS CloudFront/ALB/NLB/API Gateway, Azure Front Door/Application Gateway, Google Cloud Load Balancing, Cloudflare, Nginx/Envoy**), and database connections (`require_secure_transport=ON` in MySQL, `sslmode=verify-full` in PostgreSQL).
-  * Enable **hybrid PQC TLS 1.3 key exchange (`X25519MLKEM768`)** at edge terminators to mitigate HNDL network capture, and enforce TLS re-encryption between load balancers and backend application hosts rather than terminating to plaintext HTTP.
+  * Enable **hybrid PQC TLS 1.3 key exchange (`X25519MLKEM768`; `SecP256r1MLKEM768` or `SecP384r1MLKEM1024` where a profile requires NIST curves; RFC 10024)** at edge terminators, and in clients and SDKs that connect out, to mitigate HNDL network capture, and enforce TLS re-encryption between load balancers and backend application hosts rather than terminating to plaintext HTTP.
   * **TLS 1.2 is a time-limited fallback only**, for clients that cannot negotiate TLS 1.3, with forward-secret AEAD cipher suites (ECDHE with AES-GCM or ChaCha20-Poly1305). It has no post-quantum key exchange, so fallen-back traffic stays exposed to HNDL capture; record which clients still use it and retire them on a set date (Section 1.1).
 * **Tier 2 — Service Mesh & Workload Identity (Kubernetes / High-Budget Zero Trust):**
   * Where infrastructure budget supports service meshes (Istio, Linkerd, Consul) or SPIFFE/SPIRE, enforce **mutual TLS (mTLS)** across internal service-to-service hops.
@@ -939,6 +958,36 @@ Rotation is **manually triggered** by an authorized administrator through the li
 * **India Digital Personal Data Protection Act, 2023**
 * **Foundational GDPR Reference:** Raghuveer Dendukuri, *How SQL & NoSQL Databases Enable Blockchain Applications to Become GDPR Compliant* (LinkedIn, 22 October 2018) — https://www.linkedin.com/pulse/how-sql-nosql-databases-enable-blockchain-become-gdpr-dendukuri/ (republished at https://www.raghuveer.page/how-sql-nosql-databases-enable-blockchain-applications-to-become-gdpr-compliant/ and https://linuxsecurity.com/features/how-sql-nosql-databases-enable-blockchain-applications-to-become-gdpr-compliant)
 * **Foundational B2B Reference:** Raghuveer Dendukuri, *How Authenticated Encryption using Asymmetric Keypairs, Secures Transaction Workflow between a Payment Gateway and a Merchant?* — https://www.raghuveer.page/how-authenticated-encryption-using-asymmetric-keypairs-secures-transaction-workflow-between-a-payment-gateway-and-a-merchant/
+
+### 12.1 Industry Practice and Transition Sources (Section 1.1)
+
+Retrieved December 2026. Provider plans change; the originals are authoritative.
+
+**Standards and protocol status**
+* **RFC 9851 (July 2026):** *TLS 1.2 is in Feature Freeze* — https://www.rfc-editor.org/rfc/rfc9851.html
+* **RFC 10024 (August 2026):** *Post-Quantum Traditional (PQ/T) Hybrid Key Agreement Mechanisms for TLS 1.3* (`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) — https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/
+* **RFC 9954 (July 2026):** *Hybrid Key Exchange in TLS 1.3* (Informational) — https://datatracker.ietf.org/doc/draft-ietf-tls-hybrid-design/
+* **NIST SP 800-52 Rev. 2:** *Guidelines for the Selection, Configuration, and Use of TLS Implementations* — https://csrc.nist.gov/pubs/sp/800/52/r2/final
+
+**Government guidance**
+* **NSA:** *Announcing the Commercial National Security Algorithm Suite 2.0* — https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSA_CNSA_2.0_ALGORITHMS_.PDF
+* **NSA:** *The Commercial National Security Algorithm Suite 2.0 and Quantum Computing FAQ* — https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0_FAQ_.PDF
+* **BSI TR-02102-1 (version 2026-01):** *Cryptographic Mechanisms: Recommendations and Key Lengths* — https://www.bsi.bund.de/EN/Themen/Unternehmen-und-Organisationen/Standards-und-Zertifizierung/Technische-Richtlinien/TR-nach-Thema-sortiert/tr02102/tr02102_node.html
+* **ANSSI (2022):** *ANSSI views on the Post-Quantum Cryptography transition* — https://messervices.cyber.gouv.fr/documents-guides/EN_Position.pdf
+* **ANSSI (2023):** *ANSSI views on the Post-Quantum Cryptography transition (2023 follow up)* — https://messervices.cyber.gouv.fr/documents-guides/follow_up_position_paper_on_post_quantum_cryptography.pdf
+* **ANSSI:** *Transition post-quantique de TLS 1.3* (technical sheet, French) — https://messervices.cyber.gouv.fr/documents-guides/transition_post_quantique_tls_1_3.pdf
+* **CISA (January 23, 2026):** *Product Categories for Technologies That Use Post-Quantum Cryptography Standards* — https://www.cisa.gov/resources-tools/resources/product-categories-technologies-use-post-quantum-cryptography-standards
+
+**Provider plans and capabilities**
+* **Microsoft (December 18, 2026):** *Accelerating the transition to stronger cryptography* — https://www.microsoft.com/en-us/security/blog/2026/12/18/accelerating-the-transition-to-stronger-cryptography/
+* **Microsoft (June 30, 2026):** *Microsoft advances quantum-safe security as the risk timeline shifts* — https://www.microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts/
+* **Microsoft:** *Azure Front Door now supports post-quantum resilient hybrid TLS 1.3* — https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/azure-front-door-now-supports-post-quantum-resilient-hybrid-tls-1-3/4571081
+* **AWS:** *Accelerating PQC migration on AWS* — https://aws.amazon.com/blogs/security/accelerating-pqc-migration-on-aws/
+* **AWS:** *Post-quantum keys in AWS KMS* (ML-DSA, ML-KEM) — https://docs.aws.amazon.com/kms/latest/developerguide/pqkeys.html
+* **Cloudflare (April 2026, updated July 2026):** *Cloudflare targets 2029 for full post-quantum security* — https://blog.cloudflare.com/post-quantum-roadmap/
+* **Cloudflare Radar:** *Post-Quantum Encryption Worldwide* (adoption data) — https://radar.cloudflare.com/post-quantum
+* **Google Cloud KMS:** *Key purposes and algorithms* — https://docs.cloud.google.com/kms/docs/algorithms ; *Key encapsulation mechanisms* — https://docs.cloud.google.com/kms/docs/key-encapsulation-mechanisms ; release notes — https://docs.cloud.google.com/kms/docs/release-notes
+* **Post-Quantum Cryptography Alliance (Linux Foundation):** https://pqca.org/
 
 ---
 
