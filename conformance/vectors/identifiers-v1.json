@@ -2,6 +2,60 @@
   "format": "pqca-conformance/v1",
   "suite": "identifiers",
   "spec": "Blueprint v8.2, Sections 8.1 and 9.1; schema/mysql README",
+  "uuid_v7_layout": {
+    "rule": "Monotonic UUIDv7 (RFC 9562 Section 6.2, Method 1): unix_ts_ms (48 bits) | version 7 (4) | counter >> 14 (12, rand_a) | variant 0b10 (2) | counter & 0x3FFF (14) | random (48). The counter is below 2^26.",
+    "cases": [
+      {
+        "description": "counter zero",
+        "unix_ms": 1722040875836,
+        "counter": 0,
+        "random_hex": "000000000000",
+        "expected": "0190f1a2-7b3c-7000-8000-000000000000"
+      },
+      {
+        "description": "counter one",
+        "unix_ms": 1722040875836,
+        "counter": 1,
+        "random_hex": "000000000000",
+        "expected": "0190f1a2-7b3c-7000-8001-000000000000"
+      },
+      {
+        "description": "lower 14 counter bits full",
+        "unix_ms": 1722040875836,
+        "counter": 16383,
+        "random_hex": "000000000000",
+        "expected": "0190f1a2-7b3c-7000-bfff-000000000000"
+      },
+      {
+        "description": "first bit of rand_a",
+        "unix_ms": 1722040875836,
+        "counter": 16384,
+        "random_hex": "000000000000",
+        "expected": "0190f1a2-7b3c-7001-8000-000000000000"
+      },
+      {
+        "description": "largest counter (2^26 - 1)",
+        "unix_ms": 1722040875836,
+        "counter": 67108863,
+        "random_hex": "000000000000",
+        "expected": "0190f1a2-7b3c-7fff-bfff-000000000000"
+      },
+      {
+        "description": "random bits all ones",
+        "unix_ms": 1722040875836,
+        "counter": 19088743,
+        "random_hex": "ffffffffffff",
+        "expected": "0190f1a2-7b3c-748d-8567-ffffffffffff"
+      },
+      {
+        "description": "largest 48-bit timestamp",
+        "unix_ms": 281474976710655,
+        "counter": 11259375,
+        "random_hex": "0123456789ab",
+        "expected": "ffffffff-ffff-72af-8def-0123456789ab"
+      }
+    ]
+  },
   "uuid_normalization": {
     "rule": "Accept the 36-character hyphenated form in any case; emit lowercase. Reject every other form.",
     "cases": [

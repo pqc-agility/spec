@@ -269,7 +269,22 @@ pk_cases = [
 ]
 label_cases = [('customer-pii', True), ('app-logs.v2', True), ('tenant:acme:documents', True), ('Customer-PII', False),
                ('customer pii', False), ('-leading-hyphen', False), ('kunde-ä', False), ('', False)]
+def uuid_v7_counter(ms, counter, random_hex):
+    value = (ms << 80) | (0x7 << 76) | ((counter >> 14) << 64) | (0b10 << 62) | ((counter & 0x3FFF) << 48) | int(random_hex, 16)
+    h = f'{value:032x}'
+    return f'{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}'
+layout_cases = [
+    ('counter zero', 0x0190F1A27B3C, 0x0000000, '000000000000'),
+    ('counter one', 0x0190F1A27B3C, 0x0000001, '000000000000'),
+    ('lower 14 counter bits full', 0x0190F1A27B3C, 0x0003FFF, '000000000000'),
+    ('first bit of rand_a', 0x0190F1A27B3C, 0x0004000, '000000000000'),
+    ('largest counter (2^26 - 1)', 0x0190F1A27B3C, 0x3FFFFFF, '000000000000'),
+    ('random bits all ones', 0x0190F1A27B3C, 0x1234567, 'ffffffffffff'),
+    ('largest 48-bit timestamp', 0xFFFFFFFFFFFF, 0x0ABCDEF, '0123456789ab'),
+]
 write('identifiers-v1.json', {'format': FORMAT, 'suite': 'identifiers', 'spec': 'Blueprint v8.2, Sections 8.1 and 9.1; schema/mysql README',
+    'uuid_v7_layout': {'rule': 'Monotonic UUIDv7 (RFC 9562 Section 6.2, Method 1): unix_ts_ms (48 bits) | version 7 (4) | counter >> 14 (12, rand_a) | variant 0b10 (2) | counter & 0x3FFF (14) | random (48). The counter is below 2^26.',
+                       'cases': [{'description': d, 'unix_ms': ms, 'counter': c, 'random_hex': r, 'expected': uuid_v7_counter(ms, c, r)} for d, ms, c, r in layout_cases]},
     'uuid_normalization': {'rule': 'Accept the 36-character hyphenated form in any case; emit lowercase. Reject every other form.',
                            'cases': [{'description': d, 'input': i, 'expected': e} for d, i, e in uuid_cases]},
     'record_pk': {'rule': 'UUID: lowercase string. Integer: decimal string without leading zeros. Composite: one part per key column in declared order; sidecar storage is a JSON array of the parts without whitespace.',

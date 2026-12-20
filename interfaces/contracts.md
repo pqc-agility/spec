@@ -604,8 +604,9 @@ interface IRotationJobRepository {
 interface IClock { now() -> Instant }              // injectable for tests and replay windows
 
 interface IIdGenerator {                          // UUIDv7 by default; UUIDv8 pluggable per deployment; never UUIDv4
-  newId() -> Uuid                                 // lowercase canonical 36-character form; monotonic within a millisecond
-                                                  // (RFC 9562 Section 6.2); random bits from a CSPRNG
+  newId() -> Uuid                                 // lowercase canonical 36-character form; monotonic within a process
+                                                  // (RFC 9562 Section 6.2, Method 1: 26-bit counter in rand_a and the
+                                                  // top of rand_b, 48 CSPRNG bits; layout per identifiers-v1.json)
   version() -> UInt32                             // 7 or 8
 }
 

@@ -150,6 +150,22 @@ for c in ids['record_pk']['cases']:
     parts = pk_parts(c['columns'])
     stored = parts[0] if len(parts) == 1 else json.dumps(parts, separators=(',', ':'))
     check('record_pk: ' + c['description'], parts == c['expected']['parts'] and stored == c['expected']['sidecar_record_pk'])
+def uuid_v7_layout(ms, counter, random_hex):
+    # Byte-wise construction, independent of the generator's integer arithmetic.
+    b = bytearray(ms.to_bytes(6, 'big'))
+    rand_a = counter >> 14
+    b += bytes([0x70 | (rand_a >> 8), rand_a & 0xFF])
+    low = counter & 0x3FFF
+    b += bytes([0x80 | (low >> 8), low & 0xFF])
+    b += bytes.fromhex(random_hex)
+    h = b.hex()
+    return f'{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}'
+layout = ids['uuid_v7_layout']['cases']
+for c in layout:
+    got = uuid_v7_layout(c['unix_ms'], c['counter'], c['random_hex'])
+    check('uuid_v7_layout: ' + c['description'], got == c['expected'] and got[14] == '7' and got[19] in '89ab')
+same_ms = sorted((c for c in layout if c['unix_ms'] == 0x0190F1A27B3C and c['random_hex'] == '000000000000'), key=lambda c: c['counter'])
+check('uuid_v7_layout: identifiers increase with the counter', [c['expected'] for c in same_ms] == sorted(c['expected'] for c in same_ms))
 for c in ids['key_label']['cases']:
     check(f"key_label {c['input']!r}", bool(re.fullmatch(r'[a-z0-9][a-z0-9._:-]*', c['input'])) == c['valid'])
 
