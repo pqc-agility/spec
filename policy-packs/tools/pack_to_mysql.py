@@ -63,13 +63,18 @@ def to_postgresql(sql):
 PURPOSE_TYPES = {'cipher': 'cipher', 'kem': 'kem', 'signature': 'signature', 'mac': 'mac', 'blind_index': 'mac',
                  'kdf': 'kdf', 'key_wrap': 'key_wrap', 'file_hash': 'hash'}
 
+# Algorithm types the profile minimum security category applies to (Blueprint Section 7.7). MACs and
+# KDFs have no NIST IR 8547 category; hashes have one, but their uses are fixed by the formats.
+FLOORED_TYPES = ('cipher', 'kem', 'signature', 'key_wrap')
+
 def rule_key(r):
     rev = r.get('revision', 1)
     return f"{r['publication']}|{r['algorithm_name']}|{r['effective_from']}" + (f'|r{rev}' if rev > 1 else '')
 
-def validate(pack, registry_names, registry_types, registry_flags=None):
+def validate(pack, registry_names, registry_types, registry_flags=None, registry_categories=None):
     errors = []
     registry_flags = registry_flags or {}
+    registry_categories = registry_categories or {}
     auth = {a['short_name'] for a in pack['authorities']}
     pubs = {p['short_ref'] for p in pack['publications']}
     def check_date(d, where):
@@ -109,6 +114,17 @@ def validate(pack, registry_names, registry_types, registry_flags=None):
             if p not in pubs: errors.append(f"profile {pr['profile_name']}: unknown publication {p}")
         if pr['algorithm_settings'] not in pack['algorithm_setting_sets']:
             errors.append(f"profile {pr['profile_name']}: unknown setting set {pr['algorithm_settings']}")
+            continue
+        if 'minimum_security_category' not in pr:
+            continue  # packs before 2026.12.4 declare no floor; the column default applies
+        floor = pr['minimum_security_category']
+        if not isinstance(floor, int) or isinstance(floor, bool) or not 1 <= floor <= 5:
+            errors.append(f"profile {pr['profile_name']}: minimum_security_category must be 1-5")
+            continue
+        for a in pack['algorithm_setting_sets'][pr['algorithm_settings']]['enabled']:
+            cat = registry_categories.get(a)
+            if registry_types.get(a) in FLOORED_TYPES and cat is not None and cat < floor:
+                errors.append(f"profile {pr['profile_name']}: enabled {a} is category {cat}, below the profile minimum {floor}")
     for name, s in pack['algorithm_setting_sets'].items():
         both = set(s['enabled']) & set(s['disabled'])
         if both: errors.append(f'setting set {name}: enabled and disabled {sorted(both)}')
@@ -173,7 +189,11 @@ def main():
     registry_names = set(registry_types)
     registry_flags = {m[0]: (int(m[1]), int(m[2]), m[3]) for m in re.findall(
         r"^\('[0-9a-f-]{36}','([A-Za-z0-9-]+)',.*?'[a-z0-9:-]+',([01]),([01]),'([a-z]+)'", open(a.registry, encoding='utf-8').read(), re.M | re.S)}
-    errors = validate(pack, registry_names, registry_types, registry_flags)
+    registry_categories = {m[0]: (None if m[1] == 'NULL' else int(m[1])) for m in re.findall(
+        r"^\('[0-9a-f-]{36}','([A-Za-z0-9-]+)','[a-z_]+','[a-z_]+','[^']*','[^']*',(NULL|[1-5]),", open(a.registry, encoding='utf-8').read(), re.M)}
+    if set(registry_categories) != registry_names:
+        sys.stderr.write('registry: could not read every nist_security_category\n'); sys.exit(1)
+    errors = validate(pack, registry_names, registry_types, registry_flags, registry_categories)
     warnings = endorsement_warnings(pack) if not errors else []
     if a.strict:
         errors += warnings
@@ -234,10 +254,15 @@ def main():
 
     for x in pack['profiles']:
         i = pid('profile', x['profile_name'])
-        ins('crypto_policy_profiles', ['profile_id', 'profile_name', 'description', 'planning_lead_time_months', 'require_validated_module', 'is_preloaded', 'data_pack_id', 'created_datetime', 'created_datetime_epoch', 'created_by_sm_memb_id'],
-            [q(i), q(x['profile_name']), q(x['description'] + (' ' + x['notes'] if x.get('notes') else '')), q(x['planning_lead_time_months']), q(x['require_validated_module']), q(True), q(pack_id), created], 'profile_id', i)
-        out.append(f"INSERT INTO `crypto_policy_profiles_history` (`history_id`, `change_type`, `changed_datetime`, `changed_datetime_epoch`, `changed_by_sm_memb_id`, `profile_id`, `profile_name`, `description`, `planning_lead_time_months`, `require_validated_module`, `is_preloaded`, `data_pack_id`, `status`, `record_version`, `created_datetime`, `created_datetime_epoch`, `created_by_sm_memb_id`)\n"
-                   f"  SELECT {q(pid('profile-history', x['profile_name'] + '|1'))}, 'insert', {created}, p.`profile_id`, p.`profile_name`, p.`description`, p.`planning_lead_time_months`, p.`require_validated_module`, p.`is_preloaded`, p.`data_pack_id`, p.`status`, p.`record_version`, p.`created_datetime`, p.`created_datetime_epoch`, p.`created_by_sm_memb_id`\n"
+        has_floor = 'minimum_security_category' in x
+        floor_col = ['minimum_security_category'] if has_floor else []
+        floor_val = [q(x['minimum_security_category'])] if has_floor else []
+        hist_col = ' `minimum_security_category`,' if has_floor else ''
+        hist_val = ' p.`minimum_security_category`,' if has_floor else ''
+        ins('crypto_policy_profiles', ['profile_id', 'profile_name', 'description', 'planning_lead_time_months', 'require_validated_module'] + floor_col + ['is_preloaded', 'data_pack_id', 'created_datetime', 'created_datetime_epoch', 'created_by_sm_memb_id'],
+            [q(i), q(x['profile_name']), q(x['description'] + (' ' + x['notes'] if x.get('notes') else '')), q(x['planning_lead_time_months']), q(x['require_validated_module'])] + floor_val + [q(True), q(pack_id), created], 'profile_id', i)
+        out.append(f"INSERT INTO `crypto_policy_profiles_history` (`history_id`, `change_type`, `changed_datetime`, `changed_datetime_epoch`, `changed_by_sm_memb_id`, `profile_id`, `profile_name`, `description`, `planning_lead_time_months`, `require_validated_module`,{hist_col} `is_preloaded`, `data_pack_id`, `status`, `record_version`, `created_datetime`, `created_datetime_epoch`, `created_by_sm_memb_id`)\n"
+                   f"  SELECT {q(pid('profile-history', x['profile_name'] + '|1'))}, 'insert', {created}, p.`profile_id`, p.`profile_name`, p.`description`, p.`planning_lead_time_months`, p.`require_validated_module`,{hist_val} p.`is_preloaded`, p.`data_pack_id`, p.`status`, p.`record_version`, p.`created_datetime`, p.`created_datetime_epoch`, p.`created_by_sm_memb_id`\n"
                    f"  FROM `crypto_policy_profiles` p WHERE p.`profile_id` = {q(i)} AND NOT EXISTS (SELECT 1 FROM `crypto_policy_profiles_history` h WHERE h.`profile_id` = {q(i)} AND h.`record_version` = 1);")
         for pub in x['publications']:
             pubid = pid('publication', pub)

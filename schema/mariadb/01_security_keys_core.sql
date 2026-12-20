@@ -42,7 +42,7 @@ CREATE TABLE `crypto_algorithm_registry` (
   `pqc_mode`                 enum('symmetric','classical','pure_pqc','hybrid') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `display_name`             varchar(200) NOT NULL,
   `standard_reference`       varchar(200) NOT NULL COMMENT 'e.g., FIPS 203; RFC 10073; SP 800-38A',
-  `nist_security_category`   tinyint UNSIGNED DEFAULT NULL COMMENT '1-5 per NIST PQC categories; NULL for classical-only',
+  `nist_security_category`   tinyint UNSIGNED DEFAULT NULL COMMENT 'NIST IR 8547 Tables 1-8 (1-5); hashes: collision category; NULL where NIST assigns none (classical, MAC, KDF, not NIST)',
   `key_bytes`                smallint UNSIGNED DEFAULT NULL,
   `public_key_bytes`         smallint UNSIGNED DEFAULT NULL,
   `ciphertext_bytes`         smallint UNSIGNED DEFAULT NULL COMMENT 'KEM ciphertext length',

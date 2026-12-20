@@ -15,7 +15,7 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 | [Project status and roadmap](docs/project-status.md) | Completed work, next steps, backlog, and the decisions log for resuming work. |
 | [Interface contracts](interfaces/contracts.md) | Language-neutral contracts for runtime, provisioning, erasure, policy, and adapter ports; [JSON Schema for the wire envelope](interfaces/schemas/wire-envelope-v1.schema.json). |
 | [Conformance vectors](conformance/README.md) | Machine-readable vectors every implementation must reproduce: canonical encodings, identifiers, wire envelopes, policy resolution; independent verifier and CI. |
-| [Policy data packs](policy-packs/README.md) | Versioned policy reference data with provenance; current pack `pqca-core` 2026.12.3 with five preloaded profiles. |
+| [Policy data packs](policy-packs/README.md) | Versioned policy reference data with provenance; current pack `pqca-core` 2026.12.4 with five preloaded profiles. |
 | [Reference MySQL schema](schema/mysql/README.md) | MySQL 8.4 reference adapter with behavioural smoke tests, and the re-validation of the v8.1 key tables. |
 | [MariaDB schema](schema/mariadb/README.md) | MariaDB 12.3 LTS variant, generated from the MySQL schema; the same suite runs against it. |
 | [PostgreSQL schema](schema/postgresql/README.md) | PostgreSQL 19 variant, generated from the MySQL schema (native `uuid`, `NULLS NOT DISTINCT`, ICU collation); smoke tests, grant checks, and pack imports. |

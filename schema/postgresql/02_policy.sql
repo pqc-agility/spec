@@ -195,6 +195,7 @@ CREATE TABLE "crypto_policy_profiles" (
   "description" varchar(1000) COLLATE pqca_ci DEFAULT NULL,
   "planning_lead_time_months" integer NOT NULL DEFAULT 18 CHECK ("planning_lead_time_months" >= 0),
   "require_validated_module" boolean NOT NULL DEFAULT FALSE,
+  "minimum_security_category" smallint NOT NULL DEFAULT 3 CHECK ("minimum_security_category" >= 0),
   "is_preloaded" boolean NOT NULL DEFAULT FALSE,
   "data_pack_id" uuid DEFAULT NULL,
   "status" text COLLATE "C" NOT NULL DEFAULT 'active' CHECK ("status" IN ('active','retired')),
@@ -207,10 +208,12 @@ CREATE TABLE "crypto_policy_profiles" (
   "last_updated_by_sm_memb_id" uuid DEFAULT NULL,
   PRIMARY KEY ("profile_id"),
   CONSTRAINT "uk_cpp_name" UNIQUE ("profile_name"),
-  CONSTRAINT "fk_cpp_pack" FOREIGN KEY ("data_pack_id") REFERENCES "crypto_policy_data_packs" ("data_pack_id")
+  CONSTRAINT "fk_cpp_pack" FOREIGN KEY ("data_pack_id") REFERENCES "crypto_policy_data_packs" ("data_pack_id"),
+  CONSTRAINT "chk_cpp_min_category" CHECK ("minimum_security_category" BETWEEN 1 AND 5)
 );
 COMMENT ON COLUMN "security_keys"."crypto_policy_profiles"."profile_name" IS 'e.g., NIST_FIPS, RBI, EU_BSI_HYBRID, UK_NCSC';
 COMMENT ON COLUMN "security_keys"."crypto_policy_profiles"."require_validated_module" IS 'Section 6.2: FIPS-validated deployments';
+COMMENT ON COLUMN "security_keys"."crypto_policy_profiles"."minimum_security_category" IS 'Section 7.7: lowest NIST security category for new key versions (cipher, kem, signature, key_wrap)';
 
 CREATE TABLE "crypto_policy_profile_publications" (
   "profile_id" uuid NOT NULL,
@@ -281,7 +284,7 @@ CREATE TABLE "crypto_transition_actions" (
   "org_id" uuid DEFAULT NULL,
   "key_label" varchar(200) COLLATE "C" DEFAULT NULL,
   "key_version" bigint DEFAULT NULL CHECK ("key_version" >= 0),
-  "finding_type" text COLLATE "C" NOT NULL CHECK ("finding_type" IN ('algorithm_not_permitted','hybrid_required','milestone_due','requirement_due','non_endorsed_algorithm_enabled','validated_module_required','out_of_band_change','other')),
+  "finding_type" text COLLATE "C" NOT NULL CHECK ("finding_type" IN ('algorithm_not_permitted','hybrid_required','milestone_due','requirement_due','non_endorsed_algorithm_enabled','validated_module_required','below_minimum_security_category','out_of_band_change','other')),
   "severity" text COLLATE "C" NOT NULL CHECK ("severity" IN ('violation','non_conformance','advisory','watch')),
   "publication_id" uuid DEFAULT NULL,
   "rule_id" uuid DEFAULT NULL,

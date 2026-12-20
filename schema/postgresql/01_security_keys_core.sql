@@ -71,7 +71,7 @@ COMMENT ON TABLE "security_keys"."crypto_algorithm_registry" IS 'Authority-neutr
 CREATE INDEX "idx_car_type_mode" ON "security_keys"."crypto_algorithm_registry" ("algorithm_type", "pqc_mode");
 COMMENT ON COLUMN "security_keys"."crypto_algorithm_registry"."algorithm_name" IS 'Immutable, e.g., AES-256-CTR, ML-KEM-768, MLDSA65-Ed25519-SHA512';
 COMMENT ON COLUMN "security_keys"."crypto_algorithm_registry"."standard_reference" IS 'e.g., FIPS 203; RFC 10073; SP 800-38A';
-COMMENT ON COLUMN "security_keys"."crypto_algorithm_registry"."nist_security_category" IS '1-5 per NIST PQC categories; NULL for classical-only';
+COMMENT ON COLUMN "security_keys"."crypto_algorithm_registry"."nist_security_category" IS 'NIST IR 8547 Tables 1-8 (1-5); hashes: collision category; NULL where NIST assigns none (classical, MAC, KDF, not NIST)';
 COMMENT ON COLUMN "security_keys"."crypto_algorithm_registry"."ciphertext_bytes" IS 'KEM ciphertext length';
 COMMENT ON COLUMN "security_keys"."crypto_algorithm_registry"."signature_bytes" IS 'Fixed signature length; NULL if variable';
 COMMENT ON COLUMN "security_keys"."crypto_algorithm_registry"."signature_max_bytes" IS 'Upper bound when variable (e.g., ECDSA DER)';

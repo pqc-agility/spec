@@ -74,6 +74,7 @@
         "profile_name": { "type": "string", "pattern": "^[A-Z0-9_]+$" }, "description": { "type": "string" },
         "planning_lead_time_months": { "type": "integer", "minimum": 0, "maximum": 120 },
         "require_validated_module": { "type": "boolean" },
+        "minimum_security_category": { "type": "integer", "minimum": 1, "maximum": 5, "description": "Lowest NIST IR 8547 security category for new key versions (cipher, kem, signature, key_wrap); absent means 3 (Blueprint Section 7.7)" },
         "publications": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
         "algorithm_settings": { "type": "string" }, "notes": { "type": "string" } } } },
     "algorithm_setting_sets": { "type": "object", "additionalProperties": {

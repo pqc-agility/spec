@@ -4,7 +4,8 @@ Versioned, dated reference data for the policy model of [Blueprint v8.2](../docs
 
 | Pack | Version | Published | Notes |
 | :--- | :--- | :--- | :--- |
-| [`pqca-core`](core/2026.12.3/README.md) | **2026.12.3** | 2026-12-18 | Current. `MLDSA87-ECDSA-P384-SHA512` disabled in every preloaded profile (opt-in), applied to existing installations through the new `setting_revisions`; standalone `Ed25519` verify-only in the registry |
+| [`pqca-core`](core/2026.12.4/README.md) | **2026.12.4** | 2026-12-20 | Current. `minimum_security_category` per profile (3 in every preloaded profile, Blueprint Section 7.7); `SLH-DSA-SHA2-128s` (Category 1) disabled by default; hash categories in the registry |
+| [`pqca-core`](core/2026.12.3/README.md) | 2026.12.3 | 2026-12-18 | `MLDSA87-ECDSA-P384-SHA512` disabled in every preloaded profile (opt-in), applied to existing installations through the new `setting_revisions`; standalone `Ed25519` verify-only in the registry |
 | [`pqca-core`](core/2026.12.2/README.md) | 2026.12.2 | 2026-12-18 | `EU_BSI_HYBRID` also follows NIST IR 8547, so every enabled algorithm is permitted by a followed publication |
 | [`pqca-core`](core/2026.12.1/README.md) | 2026.12.1 | 2026-12-18 | Adds authority recommendations (ML-KEM-768 per NIST IR 8547) and default algorithms per purpose for each profile |
 | [`pqca-core`](core/2026.12.0/README.md) | 2026.12.0 | 2026-12-18 | First pack: NIST, US federal mandates, RBI, CERT-In, EU, BSI, UK NCSC, Singapore CSA and MAS; five default profiles. Kept as published |

@@ -175,6 +175,7 @@ CREATE TABLE `crypto_policy_profiles` (
   `description`                varchar(1000) DEFAULT NULL,
   `planning_lead_time_months`  smallint UNSIGNED NOT NULL DEFAULT 18,
   `require_validated_module`   boolean NOT NULL DEFAULT 0 COMMENT 'Section 6.2: FIPS-validated deployments',
+  `minimum_security_category`  tinyint UNSIGNED NOT NULL DEFAULT 3 COMMENT 'Section 7.7: lowest NIST security category for new key versions (cipher, kem, signature, key_wrap)',
   `is_preloaded`               boolean NOT NULL DEFAULT 0,
   `data_pack_id`               char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `status`                     enum('active','retired') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'active',
@@ -187,7 +188,8 @@ CREATE TABLE `crypto_policy_profiles` (
   `last_updated_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   PRIMARY KEY (`profile_id`),
   UNIQUE KEY `uk_cpp_name` (`profile_name`),
-  CONSTRAINT `fk_cpp_pack` FOREIGN KEY (`data_pack_id`) REFERENCES `crypto_policy_data_packs` (`data_pack_id`)
+  CONSTRAINT `fk_cpp_pack` FOREIGN KEY (`data_pack_id`) REFERENCES `crypto_policy_data_packs` (`data_pack_id`),
+  CONSTRAINT `chk_cpp_min_category` CHECK (`minimum_security_category` BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE `crypto_policy_profile_publications` (
@@ -261,7 +263,7 @@ CREATE TABLE `crypto_transition_actions` (
   `org_id`                 char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `key_version`            int UNSIGNED DEFAULT NULL,
-  `finding_type`           enum('algorithm_not_permitted','hybrid_required','milestone_due','requirement_due','non_endorsed_algorithm_enabled','validated_module_required','out_of_band_change','other') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `finding_type`           enum('algorithm_not_permitted','hybrid_required','milestone_due','requirement_due','non_endorsed_algorithm_enabled','validated_module_required','below_minimum_security_category','out_of_band_change','other') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `severity`               enum('violation','non_conformance','advisory','watch') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `publication_id`         char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `rule_id`                char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,

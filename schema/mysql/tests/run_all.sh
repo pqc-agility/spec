@@ -15,8 +15,8 @@ EXEC=${MYSQL_EXEC-}; ARGS=${MYSQL_ARGS-}
 # DIALECT=mariadb runs the same suite against MariaDB 12.3 (schema/mariadb, generated from schema/mysql).
 DIALECT=${DIALECT:-mysql}
 if [ "$DIALECT" = mariadb ]; then CLIENT=mariadb; SCHEMA=schema/mariadb; ROLE_TO=FOR; else CLIENT=mysql; SCHEMA=schema/mysql; ROLE_TO=TO; fi; PW=${ROOT_PW:?set ROOT_PW}
-CURRENT_PACK=${CURRENT_PACK:-2026.12.3}
-UPGRADE_PATH=${UPGRADE_PATH:-"2026.12.0 2026.12.1 2026.12.2 2026.12.3"}
+CURRENT_PACK=${CURRENT_PACK:-2026.12.4}
+UPGRADE_PATH=${UPGRADE_PATH:-"2026.12.0 2026.12.1 2026.12.2 2026.12.3 2026.12.4"}
 root() { $EXEC $CLIENT $ARGS -uroot -p"$PW" "$@" 2>&1 | grep -v "Using a password"; }
 pol()  { $EXEC $CLIENT $ARGS -upol -ppol-test "$@" 2>&1 | grep -v "Using a password"; }
 status=0

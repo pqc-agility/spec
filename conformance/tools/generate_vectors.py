@@ -6,7 +6,7 @@ Every vector is computed from first principles. Byte-format vectors reproduce Ap
 the blueprint exactly; conformance/tools/verify_vectors.py recomputes them independently and
 cross-checks the values printed in Appendix B.
 """
-import base64, datetime, hashlib, hmac, json, os, struct, sys
+import base64, datetime, hashlib, hmac, json, os, re, struct, sys
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else '.'
 OUT = os.path.join(ROOT, 'conformance', 'vectors')
@@ -317,7 +317,7 @@ write('wire-envelope-v1.json', {'format': FORMAT, 'suite': 'wire-envelope', 'spe
                                 'json_schema': 'interfaces/schemas/wire-envelope-v1.schema.json', 'cases': wire_cases})
 
 # ----------------------------------------------------------------------------- policy-resolution-v1.json
-pack_path = os.path.join(ROOT, 'policy-packs', 'core', '2026.12.3', 'pack.json')
+pack_path = os.path.join(ROOT, 'policy-packs', 'core', '2026.12.4', 'pack.json')
 pack = json.load(open(pack_path, encoding='utf-8'))
 ORDER = ['approved', 'acceptable', 'approved_hybrid_only', 'legacy_use', 'deprecated', 'disallowed']
 def rule_key(r):
@@ -344,6 +344,13 @@ cases = [(pr, alg, d) for pr, alg, d in [
     ('NIST_FIPS', 'Ed25519', '2031-01-01'), ('NIST_FIPS', 'Ed25519', '2036-01-01'), ('NIST_FIPS', 'RSA-4096', '2030-12-31'),
     ('NIST_FIPS', 'X25519MLKEM768', '2040-01-01'), ('NIST_FIPS', 'XCHACHA20', '2026-12-18'), ('EU_BSI_HYBRID', 'ML-KEM-768', '2026-12-18'),
     ('EU_BSI_HYBRID', 'X25519MLKEM768', '2026-12-18'), ('EU_BSI_HYBRID', 'MLDSA65-Ed25519-SHA512', '2026-12-18'), ('RBI', 'ML-DSA-65', '2026-12-18')]]
+# Security categories (Blueprint Section 7.6; NIST IR 8547 Tables 1-8), read from the registry seed.
+seed = open(os.path.join(ROOT, 'schema', 'mysql', '05_seed_algorithm_registry.sql'), encoding='utf-8').read()
+registry = [(m[0], m[1], None if m[2] == 'NULL' else int(m[2])) for m in re.findall(
+    r"^\('[0-9a-f-]{36}','([A-Za-z0-9-]+)','([a-z_]+)','[a-z_]+','[^']*','[^']*',(NULL|[1-5]),", seed, re.M)]
+FLOORED = ('cipher', 'kem', 'signature', 'key_wrap')
+def meets(alg_type, cat, floor):
+    return alg_type not in FLOORED or cat is None or cat >= floor
 def earliest(profile, mtype):
     ms = [m for m in pack['milestones'] if m['publication'] in profiles[profile]['publications'] and m['milestone_type'] == mtype]
     m = min(ms, key=lambda m: m['due_date']) if ms else None
@@ -356,5 +363,9 @@ write('policy-resolution-v1.json', {'format': FORMAT, 'suite': 'policy-resolutio
     'algorithm_cases': [{'profile': pr, 'algorithm': alg, 'date': d, 'expected': resolve(pr, alg, d)} for pr, alg, d in cases],
     'milestone_cases': [{'profile': pr, 'milestone_type': t, 'expected_earliest': earliest(pr, t)} for pr, t in [
         ('NIST_FIPS', 'key_establishment_migrated'), ('NIST_FIPS', 'signatures_migrated'), ('RBI', 'migration_completed'),
-        ('EU_BSI_HYBRID', 'migration_completed'), ('SG_CSA_MAS', 'migration_completed'), ('UK_NCSC', 'migration_plan')]]})
+        ('EU_BSI_HYBRID', 'migration_completed'), ('SG_CSA_MAS', 'migration_completed'), ('UK_NCSC', 'migration_plan')]],
+    'security_category_rule': 'A profile minimum_security_category applies to algorithm types ' + ', '.join(FLOORED) + '; an algorithm of those types with a category below the minimum cannot be used for a new key version. Algorithms without a category (classical, MAC, KDF) and hashes are not subject to it.',
+    'profile_minimums': {p['profile_name']: p['minimum_security_category'] for p in pack['profiles']},
+    'security_category_cases': [{'algorithm': n, 'algorithm_type': t, 'nist_security_category': c,
+                                 'meets_minimum': {str(f): meets(t, c, f) for f in (1, 3, 5)}} for n, t, c in registry]})
 print('vectors written to', OUT)

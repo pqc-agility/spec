@@ -4,8 +4,8 @@
   "spec": "Blueprint v8.2, Sections 7.3 and 7.4",
   "pack": {
     "name": "pqca-core",
-    "version": "2026.12.3",
-    "path": "policy-packs/core/2026.12.3/pack.json"
+    "version": "2026.12.4",
+    "path": "policy-packs/core/2026.12.4/pack.json"
   },
   "rules": {
     "rule_over_time": "For each followed publication, the non-superseded rule with the latest effective_from on or before the date.",
@@ -278,6 +278,306 @@
         "key": "ncsc-discovery-plan",
         "publication": "NCSC PQC Migration Timelines",
         "due_date": "2028-12-31"
+      }
+    }
+  ],
+  "security_category_rule": "A profile minimum_security_category applies to algorithm types cipher, kem, signature, key_wrap; an algorithm of those types with a category below the minimum cannot be used for a new key version. Algorithms without a category (classical, MAC, KDF) and hashes are not subject to it.",
+  "profile_minimums": {
+    "NIST_FIPS": 3,
+    "RBI": 3,
+    "EU_BSI_HYBRID": 3,
+    "UK_NCSC": 3,
+    "SG_CSA_MAS": 3
+  },
+  "security_category_cases": [
+    {
+      "algorithm": "AES-256-CTR",
+      "algorithm_type": "cipher",
+      "nist_security_category": 5,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "XCHACHA20",
+      "algorithm_type": "cipher",
+      "nist_security_category": null,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "ML-KEM-768",
+      "algorithm_type": "kem",
+      "nist_security_category": 3,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": false
+      }
+    },
+    {
+      "algorithm": "ML-KEM-1024",
+      "algorithm_type": "kem",
+      "nist_security_category": 5,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "X25519",
+      "algorithm_type": "kem",
+      "nist_security_category": null,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "X25519MLKEM768",
+      "algorithm_type": "kem",
+      "nist_security_category": 3,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": false
+      }
+    },
+    {
+      "algorithm": "X-WING",
+      "algorithm_type": "kem",
+      "nist_security_category": 3,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": false
+      }
+    },
+    {
+      "algorithm": "HQC-KEM",
+      "algorithm_type": "kem",
+      "nist_security_category": null,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "ML-DSA-65",
+      "algorithm_type": "signature",
+      "nist_security_category": 3,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": false
+      }
+    },
+    {
+      "algorithm": "ML-DSA-87",
+      "algorithm_type": "signature",
+      "nist_security_category": 5,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "SLH-DSA-SHA2-128s",
+      "algorithm_type": "signature",
+      "nist_security_category": 1,
+      "meets_minimum": {
+        "1": true,
+        "3": false,
+        "5": false
+      }
+    },
+    {
+      "algorithm": "SLH-DSA-SHA2-192s",
+      "algorithm_type": "signature",
+      "nist_security_category": 3,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": false
+      }
+    },
+    {
+      "algorithm": "SLH-DSA-SHA2-256s",
+      "algorithm_type": "signature",
+      "nist_security_category": 5,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "Ed25519",
+      "algorithm_type": "signature",
+      "nist_security_category": null,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "Ed448",
+      "algorithm_type": "signature",
+      "nist_security_category": null,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "ECDSA-P384",
+      "algorithm_type": "signature",
+      "nist_security_category": null,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "RSA-4096",
+      "algorithm_type": "signature",
+      "nist_security_category": null,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "MLDSA65-Ed25519-SHA512",
+      "algorithm_type": "signature",
+      "nist_security_category": 3,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": false
+      }
+    },
+    {
+      "algorithm": "MLDSA87-ECDSA-P384-SHA512",
+      "algorithm_type": "signature",
+      "nist_security_category": 5,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "MLDSA87-Ed448-SHAKE256",
+      "algorithm_type": "signature",
+      "nist_security_category": 5,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "HMAC-SHA256",
+      "algorithm_type": "mac",
+      "nist_security_category": null,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "HMAC-SHA384",
+      "algorithm_type": "mac",
+      "nist_security_category": null,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "HMAC-SHA512",
+      "algorithm_type": "mac",
+      "nist_security_category": null,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "KMAC256",
+      "algorithm_type": "mac",
+      "nist_security_category": null,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "HKDF-SHA-256",
+      "algorithm_type": "kdf",
+      "nist_security_category": null,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "AES-256-KW",
+      "algorithm_type": "key_wrap",
+      "nist_security_category": 5,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "SHA-512",
+      "algorithm_type": "hash",
+      "nist_security_category": 5,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "SHA-384",
+      "algorithm_type": "hash",
+      "nist_security_category": 4,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
+      }
+    },
+    {
+      "algorithm": "SHA-256",
+      "algorithm_type": "hash",
+      "nist_security_category": 2,
+      "meets_minimum": {
+        "1": true,
+        "3": true,
+        "5": true
       }
     }
   ]

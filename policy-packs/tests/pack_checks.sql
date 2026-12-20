@@ -1,7 +1,7 @@
 -- =============================================================================
--- PQC Agility — policy pack checks for pqca-core (state after 2026.12.3)
--- Run after schema/mysql/01-09 and either (a) 2026.12.3 alone or (b) 2026.12.0, 2026.12.1, 2026.12.2,
--- then 2026.12.3 (upgrade path). Importing any pack twice must not change any count.
+-- PQC Agility — policy pack checks for pqca-core (state after 2026.12.4)
+-- Run after schema/mysql/01-09 and either (a) 2026.12.4 alone or (b) 2026.12.0, 2026.12.1, 2026.12.2,
+-- 2026.12.3, then 2026.12.4 (upgrade path). Importing any pack twice must not change any count.
 -- Every row must show 'passed'.
 -- =============================================================================
 DROP DATABASE IF EXISTS `pqca_pack_tests`;
@@ -34,7 +34,19 @@ BEGIN
 END//
 DELIMITER ;
 
-CALL expect_true('2026.12.3 recorded as a data pack', (SELECT COUNT(*) FROM security_keys.crypto_policy_data_packs WHERE pack_version = '2026.12.3') = 1);
+CALL expect_true('2026.12.4 recorded as a data pack', (SELECT COUNT(*) FROM security_keys.crypto_policy_data_packs WHERE pack_version = '2026.12.4') = 1);
+CALL expect_true('Every preloaded profile has minimum security category 3',
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles WHERE is_preloaded = 1 AND minimum_security_category <> 3) = 0);
+CALL expect_true('No enabled cipher, KEM, signature, or key wrap is below its profile minimum category',
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings s
+     JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id)
+     WHERE s.enabled = 1 AND a.algorithm_type IN ('cipher','kem','signature','key_wrap') AND a.nist_security_category < p.minimum_security_category) = 0);
+CALL expect_true('SLH-DSA-SHA2-128s is disabled in every preloaded profile',
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id)
+     WHERE a.algorithm_name = 'SLH-DSA-SHA2-128s' AND s.enabled = 1) = 0);
+CALL expect_true('Hash categories follow NIST IR 8547 Table 8 (collision)',
+  (SELECT COUNT(*) FROM security_keys.crypto_algorithm_registry WHERE algorithm_type = 'hash'
+     AND ((algorithm_name, nist_security_category) IN (('SHA-256', 2), ('SHA-384', 4), ('SHA-512', 5)))) = 3);
 CALL expect_true('Every enabled algorithm is permitted by a publication its profile follows',
   (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings s
    WHERE s.enabled = 1 AND NOT EXISTS (
