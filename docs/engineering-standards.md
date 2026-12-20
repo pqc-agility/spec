@@ -48,12 +48,12 @@ Workspace Clippy lints (`core-rust/Cargo.toml`, `[workspace.lints.clippy]`) **de
   1. The OpenSSL provider crate (`core-rust/crates/pqc-agility-provider-openssl/src/ffi.rs`, in use), for direct calls to OpenSSL functions not yet exposed safely by the `openssl` crate (KEM encapsulation, message signing with a context string, SLH-DSA keys, KMAC, FIPS status). The crate also denies `clippy::multiple_unsafe_ops_per_block`, so each `unsafe` block holds one operation, and CI runs its tests under Valgrind with the FIPS provider enforced.
   2. The C ABI crate used by language bindings, whose exported functions necessarily accept raw pointers.
 * **Rules for those crates:**
-  - `unsafe` is confined to one module (`ffi.rs`); the crate otherwise denies it.
+  - `unsafe` is confined to one module (`ffi.rs` in the OpenSSL provider, `abi.rs` in the C ABI crate, plus the C ABI crate's own tests, which call its C functions); the crate otherwise denies it. CI fails if `unsafe` code appears anywhere else (`ci/check-unsafe.sh`) and reports the amount.
   - Every `unsafe` block carries a `// SAFETY:` comment stating why it is sound (lint-enforced).
   - Every C object is owned by a Rust wrapper that frees it on drop, including on error paths.
   - Every return code and pointer is checked; buffer lengths come only from Rust slices.
   - The C ABI exposes opaque handles, never Rust types, and catches any unwinding from dependencies at each entry point, returning an error code.
-  - CI runs these crates' tests under a memory-error detector (AddressSanitizer or Valgrind) and reports the amount of `unsafe` code.
+  - CI runs these crates' tests under a memory-error detector (Valgrind): the OpenSSL provider's tests that reach every function in `ffi.rs`, and the C ABI's boundary tests plus an end-to-end test of its functions against PostgreSQL.
   - Safe wrappers are contributed upstream; the local `unsafe` module is removed once they are released.
 
 ### 3.3 Toolchain
