@@ -1,0 +1,6 @@
+{
+  "config_version": 1,
+  "profile": "production",
+  "database": { "kind": "mysql" },
+  "secrets": { "kind": "vault_kv", "env_prefix": "PQCA_VAULT" }
+}

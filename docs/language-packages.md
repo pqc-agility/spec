@@ -73,7 +73,8 @@ The `core` backend gets formats, rules, and cryptography from the Rust core; wit
 
 ## 5. Configuration
 
-* One deployment configuration format for every language (JSON, validated against the published JSON Schema): profile, `crypto`, `io`, database (kind, endpoint, authentication method), secrets store, key wrapping, cache lifetimes.
+* One deployment configuration format for every language: [`deployment-config-v1.schema.json`](../interfaces/schemas/deployment-config-v1.schema.json), with [valid and invalid examples](../interfaces/examples/deployment/) checked in CI: profile, `crypto`, `io`, database (kind, `env_prefix`, authentication method), secrets store, key wrapping, cache, provisioning. The file holds no secrets and nothing environment-specific: hosts, credentials, and tokens come from environment variables named by each `env_prefix`, so one file serves every environment.
+* Options an implementation does not yet provide are refused at startup by name, never ignored.
 * Precedence: library defaults, then the deployment configuration, then a small set of environment variables (`PQCA_CRYPTO_BACKEND`).
 * Credentials never appear in configuration text: password files, environment variables, workload identity (Kubernetes service accounts, cloud instance and workload roles), or short-lived database credentials from a secrets store.
 * The development secrets store requires `"profile": "development"`.

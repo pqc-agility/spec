@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcagility.dev/schemas/deployment-config-v1.schema.json",
+  "title": "PQC Agility deployment configuration, version 1",
+  "description": "One configuration format for the C ABI and every language package (Blueprint v8.2, Section 6.4; docs/language-packages.md, Section 5). The file holds no secrets and nothing environment-specific: hosts, ports, user names, passwords, tokens, and other connection settings come from environment variables named by each env_prefix, so the same file serves development, test, and production. Options an implementation does not provide are refused at startup with a message naming them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["config_version", "profile", "database", "secrets"],
+  "properties": {
+    "config_version": { "const": 1 },
+    "profile": {
+      "enum": ["development", "production"],
+      "description": "production refuses the development secrets store and development-only settings."
+    },
+    "service_name": {
+      "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[\\x21-\\x7e]+$",
+      "description": "The service whose field policies the engine applies (required to open an engine)."
+    },
+    "crypto": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "enum": ["native", "core", "auto"], "default": "auto",
+          "description": "Who performs the cryptography: the language runtime (native), the Rust core through the C ABI (core), or per algorithm in provider_order (auto). Overrides never widen the effective algorithm set (registry, assigned profiles, installed backends)."
+        },
+        "provider_order": {
+          "type": "array", "items": { "enum": ["core", "native"] }, "uniqueItems": true, "minItems": 1,
+          "description": "Order in which auto tries backends. Default: [\"core\", \"native\"] when the core is installed, otherwise [\"native\"]."
+        },
+        "algorithm_backends": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z0-9-]{1,64}$" },
+          "additionalProperties": { "enum": ["core", "native"] },
+          "description": "Pins an algorithm (registry algorithm_name) to one backend; a pinned backend that is not installed fails startup."
+        },
+        "core_providers": {
+          "type": "array", "items": { "enum": ["aws-lc", "rustcrypto", "openssl"] }, "uniqueItems": true, "minItems": 1,
+          "description": "Inside the Rust core: the provider chain, in order. Default: [\"aws-lc\", \"rustcrypto\"]."
+        },
+        "required_algorithms": {
+          "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,64}$" }, "uniqueItems": true,
+          "description": "Algorithms the deployment enables; startup fails if no installed backend serves one of them (capability check, Section 6.1)."
+        },
+        "require_validated_module": {
+          "type": "boolean", "default": false,
+          "description": "Only backends running inside a validated module are eligible (Section 6.2)."
+        }
+      }
+    },
+    "io": {
+      "enum": ["native", "rust"],
+      "description": "Who performs database and secrets-store I/O: the language's own drivers and SDKs (native) or the Rust adapters behind the C ABI (rust). Default: native where the package provides it, otherwise rust."
+    },
+    "database": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "env_prefix"],
+      "properties": {
+        "kind": { "enum": ["postgresql", "mysql", "mariadb"] },
+        "env_prefix": {
+          "$ref": "#/$defs/env_prefix",
+          "description": "Connection settings from {prefix}_HOST, _PORT, _DATABASE, _USER, _PASSWORD_FILE (preferred) or _PASSWORD, _ACTOR_ID, _APP_SCHEMA, _KEYS_SCHEMA, _SUBJECT_SCHEMA, _REQUIRE_TLS, _CA_FILE, _POOL_MAX, _TIMEOUT_MS."
+        },
+        "authentication": {
+          "enum": ["password", "iam_token", "vault_dynamic"], "default": "password",
+          "description": "password: a password file or variable; iam_token: short-lived cloud database tokens (for example RDS/Aurora IAM authentication); vault_dynamic: short-lived credentials issued by Vault/OpenBao."
+        }
+      }
+    },
+    "secrets": {
+      "description": "Where key material is stored and read.",
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind"],
+          "properties": {
+            "kind": { "const": "dev_database" },
+            "schema": { "$ref": "#/$defs/identifier", "default": "security_keys_dev" }
+          },
+          "description": "Development and tests only: key material in a database table. Requires profile development."
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "env_prefix"],
+          "properties": {
+            "kind": { "const": "vault_kv" },
+            "env_prefix": { "$ref": "#/$defs/env_prefix", "description": "{prefix}_ADDR, _TOKEN_FILE or Kubernetes authentication (_K8S_ROLE), _NAMESPACE, _CA_FILE, _TIMEOUT_MS." },
+            "mount": { "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_/-]{0,127}$", "default": "secret" },
+            "path_prefix": { "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_/-]{0,127}$", "default": "pqc-agility" }
+          },
+          "description": "HashiCorp Vault or OpenBao, KV version 2."
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "env_prefix"],
+          "properties": {
+            "kind": { "const": "aws_secrets_manager" },
+            "env_prefix": { "$ref": "#/$defs/env_prefix", "description": "{prefix}_REGION, _ENDPOINT (optional), credentials from the standard AWS sources (environment, web identity, instance or task role)." },
+            "name_prefix": { "type": "string", "pattern": "^[A-Za-z0-9/_+=.@-]{1,128}$", "default": "pqc-agility/" }
+          },
+          "description": "AWS Secrets Manager."
+        }
+      ]
+    },
+    "key_wrapping": {
+      "description": "Key-encryption keys for per-data-subject keys (Mode C, Section 9.8).",
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["kind"], "properties": { "kind": { "const": "local" } },
+          "description": "The KEK is loaded from the secrets store and used in process." },
+        { "type": "object", "additionalProperties": false, "required": ["kind", "env_prefix"],
+          "properties": { "kind": { "enum": ["vault_transit", "aws_kms"] }, "env_prefix": { "$ref": "#/$defs/env_prefix" } },
+          "description": "The KEK never leaves the key service." }
+      ]
+    },
+    "cache": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "key_ttl_seconds": { "type": "integer", "minimum": 0, "maximum": 86400, "default": 300, "description": "Lifetime of resolved keys in process memory; 0 disables the cache." }
+      }
+    },
+    "provisioning": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "enforce_policy": { "type": "boolean", "default": true },
+        "allow_key_destruction": { "type": "boolean", "default": false },
+        "inventory_window_days": { "type": "integer", "minimum": 1, "maximum": 365, "default": 7 }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "secrets": { "properties": { "kind": { "const": "dev_database" } }, "required": ["kind"] } }, "required": ["secrets"] },
+      "then": { "properties": { "profile": { "const": "development" } } }
+    }
+  ],
+  "$defs": {
+    "env_prefix": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,47}$" },
+    "identifier": { "type": "string", "pattern": "^[a-z0-9_]{1,63}$" }
+  }
+}

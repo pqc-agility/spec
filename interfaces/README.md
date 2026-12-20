@@ -8,6 +8,7 @@ These contracts define the library's public surface independently of any program
 | :--- | :--- |
 | [contracts.md](contracts.md) | All interfaces: runtime operations, provisioning, ports (adapters), policy, and the error model |
 | [schemas/wire-envelope-v1.schema.json](schemas/wire-envelope-v1.schema.json) | JSON Schema for the `WIRE:v1` envelope (Blueprint Section 9.5) |
+| [schemas/deployment-config-v1.schema.json](schemas/deployment-config-v1.schema.json) | Deployment configuration shared by the C ABI and every language package: profile, crypto backend and providers, I/O, database, secrets store, key wrapping, cache, provisioning; no secrets in the file ([examples](examples/deployment/)) (Blueprint Section 6.4) |
 | [../schema/mysql/](../schema/mysql/) | Reference MySQL adapter schema backing the repository ports |
 
 ## Notation

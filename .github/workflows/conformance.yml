@@ -60,6 +60,24 @@ jobs:
           raise SystemExit(1 if bad else 0)
           EOF
 
+      - name: Deployment configuration examples against the JSON Schema (valid accepted, invalid rejected)
+        run: |
+          python - <<'EOF'
+          import glob, json, jsonschema
+          schema = json.load(open('interfaces/schemas/deployment-config-v1.schema.json', encoding='utf-8'))
+          jsonschema.Draft202012Validator.check_schema(schema)
+          v = jsonschema.Draft202012Validator(schema)
+          bad = 0
+          for path in sorted(glob.glob('interfaces/examples/deployment/*.json')):
+              errors = list(v.iter_errors(json.load(open(path, encoding='utf-8'))))
+              print(path, 'OK' if not errors else [e.message for e in errors]); bad += len(errors)
+          invalid = sorted(glob.glob('interfaces/examples/deployment/invalid/*.json'))
+          for path in invalid:
+              rejected = any(True for _ in v.iter_errors(json.load(open(path, encoding='utf-8'))))
+              print(path, 'rejected' if rejected else 'ACCEPTED'); bad += 0 if rejected else 1
+          raise SystemExit(1 if bad or not invalid else 0)
+          EOF
+
       - name: Current policy pack passes strict validation and its import is up to date
         run: |
           current=$(ls -d policy-packs/core/*/ | sort -V | tail -1)

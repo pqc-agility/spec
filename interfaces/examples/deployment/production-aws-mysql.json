@@ -1,0 +1,11 @@
+{
+  "config_version": 1,
+  "profile": "production",
+  "service_name": "ledger",
+  "crypto": { "backend": "core" },
+  "io": "rust",
+  "database": { "kind": "mysql", "env_prefix": "PQCA_DB", "authentication": "iam_token" },
+  "secrets": { "kind": "aws_secrets_manager", "env_prefix": "PQCA_AWS", "name_prefix": "pqc-agility/" },
+  "key_wrapping": { "kind": "aws_kms", "env_prefix": "PQCA_KMS" },
+  "provisioning": { "enforce_policy": true, "allow_key_destruction": false }
+}
