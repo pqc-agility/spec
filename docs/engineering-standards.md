@@ -114,11 +114,10 @@ Opinionated where security depends on it (denylist, verify-before-decrypt, key i
 * End-to-end tests for every protect/open flow, including tampering of every stored field and a check that nothing is decrypted after a failed verification.
 * Behavioural database tests (smoke tests, grant checks, pack imports on fresh and upgrade paths, each repeated for idempotency).
 * A mutation check for critical guards (for example, removing verification must make the end-to-end tests fail).
+* Coverage-guided fuzzing of every parser and decoder that handles untrusted bytes (wire envelopes, files, stored values and their text, policy packs, stored key material), with short runs on every change and longer runs weekly; size limits (Blueprint Section 9.9) are checked before any parsing.
 
 ## 9. Gaps
 Tracked in the [project status and roadmap](project-status.md):
-* Fuzzing of parsers and decoders (wire envelope, file format, stored-key import).
-* Explicit maximum sizes for fields, files, envelopes, and contexts.
 * Signed policy data packs and signed library releases.
 * Memory-error detection in CI for crates that use `unsafe` (required before those crates are merged).
 * A structured logging interface in the Rust core.
