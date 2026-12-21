@@ -17,10 +17,10 @@
 
 | # | Release preparation item | Owner | State |
 | :--- | :--- | :--- | :--- |
-| 5.1 | Crate packaging: versions on internal dependencies, README, keywords, categories, documentation link per crate; choose the published crates | Claude Code | In progress |
-| 5.2 | Dry-run publish of every crate in dependency order; docs.rs build check | Claude Code | Pending |
-| 5.3 | Python wheels bundling the native library (Linux, macOS, Windows), each installed and tested on its platform; per-platform pinned test dependencies | Claude Code | Pending |
-| 5.4 | Long fuzzing run (several hours per target) before the beta | Claude Code | Pending |
+| 5.1 | Crate packaging: versions on internal dependencies, README, keywords, categories, documentation link per crate; choose the published crates | Claude Code | Done (pqc-agility-rust `ec800ac`): 14 crates publishable with exact internal versions, READMEs, keywords, categories, docs.rs links; `pqc-agility-ffi` and `pqc-agility-provider-openssl` stay unpublished |
+| 5.2 | Dry-run publish of every crate in dependency order; docs.rs build check | Claude Code | Done locally; CI job `release-readiness` keeps both checked on every push |
+| 5.3 | Python wheels bundling the native library (Linux, macOS, Windows), each installed and tested on its platform; per-platform pinned test dependencies | Claude Code | In progress (pqc-agility-python `93718e0`: `tools/build_wheel.py`, workflow `wheels` for Linux x86_64/aarch64 manylinux_2_28, macOS arm64/x86_64, Windows x64; Windows wheel verified locally) |
+| 5.4 | Long fuzzing run (several hours per target) before the beta | Claude Code | Running: 300 minutes per target, pqc-agility-rust run 50723553375 (started 2026-12-21) |
 | 5.5 | Release workflows with trusted publishing (no stored tokens), provenance, SBOMs; signed policy data packs | Claude Code | Pending |
 | 5.6 | Accounts: crates.io (sign in with GitHub; `pqc-agility` organization owner) and PyPI (two-factor authentication on); trusted publishers configured with the names the release workflows give | Author | Pending (names checked free on 2026-12-21: all 16 crates, `pqc-agility` on PyPI) |
 | 5.7 | Independent review of the C ABI `unsafe` code and the cryptographic constructions | External | Recommended before 1.0, not required for the beta |
