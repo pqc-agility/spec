@@ -1,6 +1,6 @@
 # Project Status and Roadmap
 
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-21
 **Purpose:** a single place to resume work: what is complete, what is next, what is planned, and the decisions already taken. Update this file in the same commit as any change that completes, adds, or re-orders an item.
 
 ## Repositories
@@ -10,6 +10,24 @@
 | [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `a921c10` |
 | [`pqc-agility/pqc-agility-rust`](https://github.com/pqc-agility/pqc-agility-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `ad928fe` (including the OpenSSL job); pins `spec` as a submodule |
 | [`pqc-agility/pqc-agility-python`](https://github.com/pqc-agility/pqc-agility-python) | PQC Agility for Python: `Engine`, `Provisioning`, and `Core` over the C ABI (cffi); pins `pqc-agility-rust` as a submodule | Public, Apache-2.0; CI green at `31f58e0` |
+
+## Resume Here
+
+**Current step:** roadmap step 5, releases (first version `0.1.0-beta.1`, decided 2026-12-21). Steps 1-4 are complete.
+
+| # | Release preparation item | Owner | State |
+| :--- | :--- | :--- | :--- |
+| 5.1 | Crate packaging: versions on internal dependencies, README, keywords, categories, documentation link per crate; choose the published crates | Claude Code | In progress |
+| 5.2 | Dry-run publish of every crate in dependency order; docs.rs build check | Claude Code | Pending |
+| 5.3 | Python wheels bundling the native library (Linux, macOS, Windows), each installed and tested on its platform; per-platform pinned test dependencies | Claude Code | Pending |
+| 5.4 | Long fuzzing run (several hours per target) before the beta | Claude Code | Pending |
+| 5.5 | Release workflows with trusted publishing (no stored tokens), provenance, SBOMs; signed policy data packs | Claude Code | Pending |
+| 5.6 | Accounts: crates.io (sign in with GitHub; `pqc-agility` organization owner) and PyPI (two-factor authentication on); trusted publishers configured with the names the release workflows give | Author | Pending (names checked free on 2026-12-21: all 16 crates, `pqc-agility` on PyPI) |
+| 5.7 | Independent review of the C ABI `unsafe` code and the cryptographic constructions | External | Recommended before 1.0, not required for the beta |
+
+**Local workspace:** checkouts under `D:\personal-github\pqc-agility\`: `spec`, `pqc-agility-python`, and the Rust repository, still in the folder `core-rust` because the running Claude Code session holds it open. Before the next session starts: `Rename-Item D:\personal-github\pqc-agility\core-rust pqc-agility-rust` (PowerShell). Its remote already points to `pqc-agility-rust`.
+
+**CI at the resume point:** `pqc-agility-rust` `c488040` (ci, supply-chain, fuzz green); `pqc-agility-python` `25eeb6e` (green); spec `a50ca31`.
 
 **Working conventions**
 * Specification text is neutral (no first- or second-person narration).
