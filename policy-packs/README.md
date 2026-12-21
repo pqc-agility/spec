@@ -16,6 +16,13 @@ Versioned, dated reference data for the policy model of [Blueprint v8.2](../docs
 * **Provenance:** every publication, rule, milestone, and requirement records `verification_status` (`primary_source`, `secondary_source`, `needs_verification`) and a `source_reference`.
 * **Dates:** ISO 8601; dates known only to the month or year carry a precision and are stored as the last day of that month or year.
 
+## Signatures
+Every pack file (`pack.json`, `pack.mysql.sql`, `pack.postgresql.sql`) carries a keyless Sigstore build-provenance attestation made by the [`policy-packs`](../.github/workflows/policy-packs.yml) workflow on each change to `main`, bound to this repository, the workflow, and the commit. Before importing a pack obtained outside a checkout of this repository, verify it:
+
+```bash
+gh attestation verify pack.json -R pqc-agility/spec
+```
+
 ## Versioning
 * Versions follow `YYYY.MM.N`. A new version is released when an authority publishes or changes a relevant publication.
 * **Facts are never edited in place.** A changed rule, milestone, or requirement is added as a new entry whose `supersedes` names the entry it replaces; importing adds the new rows and preserves history (Blueprint Section 7.3).
