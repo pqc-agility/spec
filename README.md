@@ -54,3 +54,5 @@ In progress: the Rust core in [`pqc-agility/pqc-agility-rust`](https://github.co
 ## License
 
 See [LICENSE](LICENSE).
+
+Built by a person with AI: see [who is behind it](https://pqcagility.dev/about/#who-is-behind-it).
