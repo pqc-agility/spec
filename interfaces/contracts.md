@@ -385,8 +385,10 @@ enum ActionState { proposed | approved | in_progress | done | dismissed }
 enum Purpose { cipher | kem | signature | mac | blind_index | kdf | key_wrap | file_hash }
 
 interface ICbomExporter {
-  // CycloneDX 1.6+ CBOM from the metadata store, the registry, and provider inventory.
-  exportCycloneDx(asOf: Instant) -> String
+  // CycloneDX 1.6+ CBOM of the current state, from the metadata store, the registry, and provider
+  // inventory. No key material or secret-store references. Keep each export to have a history.
+  // includeTenants and includeNodes default to false: keys are then counted over tenants.
+  exportCycloneDx(includeTenants: Boolean, includeNodes: Boolean) -> String
 }
 ```
 
