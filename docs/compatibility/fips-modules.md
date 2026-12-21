@@ -23,7 +23,7 @@ Validation applies to the **module**, not to a programming language. A Rust, Jav
 Certificate numbers and dates above combine primary sources (CMVP security policies) with secondary reports. **Confirm each entry on the [NIST CMVP validated modules search](https://csrc.nist.gov/projects/cryptographic-module-validation-program/validated-modules/search) before relying on it**, including the tested operating environments.
 
 ### Observed in Testing
-Observations from the `core-rust` test suites, which run against these modules; they complement, and never replace, the security policies.
+Observations from the `pqc-agility-rust` test suites, which run against these modules; they complement, and never replace, the security policies.
 
 | Module (build) | Offered with FIPS enforced | Not offered | Notes |
 | :--- | :--- | :--- | :--- |

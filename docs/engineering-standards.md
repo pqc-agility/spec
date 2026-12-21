@@ -1,6 +1,6 @@
 # Engineering Standards
 
-**Applies to:** every implementation of this specification—the Rust core ([`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust)), native implementations in other languages, language bindings, and reference adapters (for example, the MySQL schema).
+**Applies to:** every implementation of this specification—the Rust core ([`pqc-agility/pqc-agility-rust`](https://github.com/pqc-agility/pqc-agility-rust)), native implementations in other languages, language bindings, and reference adapters (for example, the MySQL schema).
 **Status:** normative for new code. Each rule names where it is enforced; rules without automated enforcement are listed under [Gaps](#9-gaps).
 
 The library is a reusable component embedded in other applications. Several widely used guidelines—OWASP ASVS and Top 10, the OWASP Top 10 for LLM Applications, and the Twelve-Factor App methodology—are written for whole applications. This document states what each means at **library scope**: what the library itself guarantees, and what it leaves to the host application.
@@ -13,7 +13,7 @@ The library is a reusable component embedded in other applications. Several wide
 | :--- | :--- | :--- |
 | **Interface-first** | Every capability is defined as a language-neutral contract before any implementation. Implementations conform to the contract, not to each other. | [`interfaces/contracts.md`](../interfaces/contracts.md) |
 | **Adapter pattern at every level** | Cryptographic providers, secrets stores, metadata repositories, storage bindings, audit logs, identifier generators, and replay guards are ports with interchangeable adapters. Hosts choose adapters through configuration. | Contracts Section 4 (ports); `CryptoProvider` and `ProviderChain` in the Rust core |
-| **Portability by conformance** | Byte formats are canonical and versioned. Every implementation must reproduce the published conformance vectors; CI in each repository runs them. | [`conformance/`](../conformance/README.md); `core-rust` pins this repository as a submodule |
+| **Portability by conformance** | Byte formats are canonical and versioned. Every implementation must reproduce the published conformance vectors; CI in each repository runs them. | [`conformance/`](../conformance/README.md); `pqc-agility-rust` pins this repository as a submodule |
 | **Opinionated secure defaults** | Preloaded profiles enable only vetted algorithms; defaults are the recommended choice (for example, `ML-KEM-768`, `ML-DSA-65`, `AES-256-CTR`, `HMAC-SHA512`). Configuration can narrow or extend within the registry, never below it. | Blueprint Section 7.2; policy packs |
 | **No insecure options** | A denylist (`none`, `MD5`, `SHA-1`, `DES`, `3DES`, `RC4`, `AES-ECB`, IV reuse) is fixed in code and cannot be configured. Classical public-key algorithms exist only as hybrid components or for verify-only legacy data. | Blueprint Section 7.2; pack validation rejects enabling component-only or verify-only algorithms |
 | **Agility without downgrade** | Stored data carries key references, never algorithm names; algorithms are resolved from the metadata store. | Blueprint Section 2 (Principle 3) and Section 9 |
@@ -25,7 +25,7 @@ The library is a reusable component embedded in other applications. Several wide
 | :--- | :--- | :--- |
 | S1 | **No crashes across the public API.** Library code never panics, aborts, or lets an exception escape for a condition caused by input or environment; failures are returned as errors. | Rust: Clippy deny lints (Section 3). Other languages: equivalent linters and tests |
 | S2 | **One uniform external error.** Callers see a single generic error for cryptographic failures; the specific internal reason is logged under a correlation identifier (no padding- or MAC-oracle signals). | Blueprint Section 9.6; contracts error model |
-| S3 | **Verify before decrypt.** No plaintext is produced, and no decapsulation is performed, before the signature or MAC verifies. | End-to-end tests with a spy provider (`core-rust`, `tests/end_to_end.rs`) |
+| S3 | **Verify before decrypt.** No plaintext is produced, and no decapsulation is performed, before the signature or MAC verifies. | End-to-end tests with a spy provider (`pqc-agility-rust`, `tests/end_to_end.rs`) |
 | S4 | **Secrets never leave through side channels.** Key material never appears in errors, logs, debug output, or panics; secret buffers are zeroized on drop; keys are held in opaque handles bound to one provider and one algorithm. | `KeyHandle` (no material in `Debug`); `Zeroizing`; key-isolation tests |
 | S5 | **Constant-time comparison** for MACs, tags, and any secret-dependent equality. | Provider `mac_verify`; library primitives only |
 | S6 | **Validate at every boundary.** Lengths, encodings (canonical lowercase UUIDs, `key_label` pattern), algorithm/key binding, and stored-key integrity (for example, the FIPS 203 hash check on ML-KEM keys) are checked before use. | Unit and conformance tests |
@@ -40,12 +40,12 @@ The library is a reusable component embedded in other applications. Several wide
 ## 3. Rust-Specific Rules
 
 ### 3.1 No Panics in Library Code
-Workspace Clippy lints (`core-rust/Cargo.toml`, `[workspace.lints.clippy]`) **deny**: `unwrap_used`, `expect_used`, `panic`, `unreachable`, `todo`, `unimplemented`, `indexing_slicing`, `string_slice`, `arithmetic_side_effects`, `panic_in_result_fn`, `exit`, `mem_forget`, `dbg_macro`, `print_stdout`, `print_stderr`, and `undocumented_unsafe_blocks`. Library code uses `?`, `get(..)`, `split_at_checked`, and `checked_*` arithmetic instead. Tests may panic, because a failed assertion is how a test fails (`clippy.toml` and an `allow` block at the top of each integration test file). Every new crate sets `[lints] workspace = true`.
+Workspace Clippy lints (`pqc-agility-rust/Cargo.toml`, `[workspace.lints.clippy]`) **deny**: `unwrap_used`, `expect_used`, `panic`, `unreachable`, `todo`, `unimplemented`, `indexing_slicing`, `string_slice`, `arithmetic_side_effects`, `panic_in_result_fn`, `exit`, `mem_forget`, `dbg_macro`, `print_stdout`, `print_stderr`, and `undocumented_unsafe_blocks`. Library code uses `?`, `get(..)`, `split_at_checked`, and `checked_*` arithmetic instead. Tests may panic, because a failed assertion is how a test fails (`clippy.toml` and an `allow` block at the top of each integration test file). Every new crate sets `[lints] workspace = true`.
 
 ### 3.2 Unsafe Code
 * **Default:** `unsafe_code = "forbid"` for every crate.
 * **Permitted exceptions (two crates only):**
-  1. The OpenSSL provider crate (`core-rust/crates/pqc-agility-provider-openssl/src/ffi.rs`, in use), for direct calls to OpenSSL functions not yet exposed safely by the `openssl` crate (KEM encapsulation, message signing with a context string, SLH-DSA keys, KMAC, FIPS status). The crate also denies `clippy::multiple_unsafe_ops_per_block`, so each `unsafe` block holds one operation, and CI runs its tests under Valgrind with the FIPS provider enforced.
+  1. The OpenSSL provider crate (`pqc-agility-rust/crates/pqc-agility-provider-openssl/src/ffi.rs`, in use), for direct calls to OpenSSL functions not yet exposed safely by the `openssl` crate (KEM encapsulation, message signing with a context string, SLH-DSA keys, KMAC, FIPS status). The crate also denies `clippy::multiple_unsafe_ops_per_block`, so each `unsafe` block holds one operation, and CI runs its tests under Valgrind with the FIPS provider enforced.
   2. The C ABI crate used by language bindings, whose exported functions necessarily accept raw pointers.
 * **Rules for those crates:**
   - `unsafe` is confined to one module (`ffi.rs` in the OpenSSL provider, `abi.rs` in the C ABI crate, plus the C ABI crate's own tests, which call its C functions); the crate otherwise denies it. CI fails if `unsafe` code appears anywhere else (`ci/check-unsafe.sh`) and reports the amount.
@@ -91,7 +91,7 @@ An agent cannot weaken cryptography through configuration, because insecure opti
 ## 6. Twelve-Factor Methodology at Library Scope
 | Factor | Library-scope rule |
 | :--- | :--- |
-| I. Codebase | One repository per component (`spec`, `core-rust`, future bindings); the specification is pinned by commit |
+| I. Codebase | One repository per component (`spec`, `pqc-agility-rust`, future bindings); the specification is pinned by commit |
 | II. Dependencies | Declared explicitly with committed lockfiles; the only external system dependency is an optional FIPS module |
 | III. Config | Injected by the host (backend, profile, adapters); the library reads no hidden files or environment variables; secrets come from the secrets-store adapter, never from configuration |
 | IV. Backing services | Secrets stores, metadata stores, and audit logs are adapters selected by configuration |

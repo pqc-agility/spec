@@ -41,4 +41,4 @@ PG_EXEC="docker exec -i pqca-postgres" PG_ARGS="-h127.0.0.1" ROOT_PW=... bash sc
 * `tests/grant_checks.sh` makes the same 16 checks as the MySQL version.
 * `policy-packs/tests/pack_checks.postgresql.sql` is generated from the MySQL pack checks by `policy-packs/tools/pack_checks_to_postgresql.py`.
 
-The Rust adapter (`pqc-agility-store-postgres` in `pqc-agility/core-rust`) passes the [adapter conformance scenarios](../../conformance/adapters/adapter-scenarios-v1.json) against this schema in CI.
+The Rust adapter (`pqc-agility-store-postgres` in `pqc-agility/pqc-agility-rust`) passes the [adapter conformance scenarios](../../conformance/adapters/adapter-scenarios-v1.json) against this schema in CI.

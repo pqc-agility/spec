@@ -28,7 +28,7 @@ PQC Agility is delivered as one library per programming language, each with the 
 
 | Ecosystem | Repository | Package | Import / namespace |
 | :--- | :--- | :--- | :--- |
-| Rust | `pqc-agility/pqc-agility-rust` (today `core-rust`; renamed before the first release) | `pqc-agility-core`, `pqc-agility-store-postgres`, … (crates.io) | `pqc_agility_core` |
+| Rust | `pqc-agility/pqc-agility-rust` (renamed from `core-rust` on 2026-12-21) | `pqc-agility-core`, `pqc-agility-store-postgres`, … (crates.io) | `pqc_agility_core` |
 | Python | `pqc-agility/pqc-agility-python` | `pqc-agility` (PyPI); core component `pqc-agility[core]` | `pqc_agility` |
 | Java | `pqc-agility/pqc-agility-java` | `dev.pqcagility:pqc-agility` (Maven Central) | `dev.pqcagility` |
 | .NET | `pqc-agility/pqc-agility-dotnet` | `PqcAgility` (NuGet) | `PqcAgility` |

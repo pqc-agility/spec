@@ -22,4 +22,4 @@ Factual corrections to policy data that carry no security impact (titles, URLs, 
 
 ## Related repositories
 
-Vulnerabilities in the Rust implementation are reported to [`pqc-agility/core-rust`](https://github.com/pqc-agility/core-rust/security).
+Vulnerabilities in the Rust implementation are reported to [`pqc-agility/pqc-agility-rust`](https://github.com/pqc-agility/pqc-agility-rust/security).
