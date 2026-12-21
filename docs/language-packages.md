@@ -69,7 +69,7 @@ The core component never vendors Rust source: it downloads the signed, per-platf
 | I/O | Repository ports of the contracts; prepared statements only; history, audit chain, and locking rules as the reference adapters | `spec/conformance/adapters/adapter-scenarios-v1.json` (port and store scenarios) |
 | Policy | Snapshot loading, resolution, new-key checks (status and minimum security category), findings | `spec/conformance/vectors/policy-resolution-v1.json` |
 
-The `core` backend gets formats, rules, and cryptography from the Rust core; with `io = native` it uses the C ABI's sans-I/O form, with `io = rust` the engine form.
+The `core` backend gets formats, rules, and cryptography from the Rust core; with `io = native` it uses the C ABI's sans-I/O form (`pqca_core_*`), with `io = rust` the engine form (`pqca_engine_*`). A native backend running `auto` delegates individual algorithms through the provider form on the same core handle.
 
 ## 5. Configuration
 
