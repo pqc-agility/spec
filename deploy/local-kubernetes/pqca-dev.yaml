@@ -1,0 +1,127 @@
+# Local development environment for PQC Agility: PostgreSQL 19 and OpenBao, both over TLS with
+# persistent storage. Applied by pqca-dev.sh, which creates the namespace's secrets first.
+# Cluster-internal services only: Rancher Desktop would open a NodePort on every network interface.
+# relay.py gives this computer access on 127.0.0.1 while `pqca-dev.sh run` runs a command.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: openbao-config, namespace: pqca-dev}
+data:
+  config.hcl: |
+    ui = false
+    api_addr = "https://openbao.pqca-dev.svc:8200"
+    cluster_addr = "https://openbao.pqca-dev.svc:8201"
+    listener "tcp" {
+      address = "0.0.0.0:8200"
+      tls_cert_file = "/tls/tls.crt"
+      tls_key_file = "/tls/tls.key"
+    }
+    storage "raft" {
+      path = "/openbao/data"
+      node_id = "openbao-0"
+    }
+---
+apiVersion: v1
+kind: Service
+metadata: {name: openbao, namespace: pqca-dev}
+spec:
+  type: ClusterIP
+  selector: {app: openbao}
+  ports: [{name: api, port: 8200}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: openbao, namespace: pqca-dev}
+spec:
+  serviceName: openbao
+  replicas: 1
+  selector: {matchLabels: {app: openbao}}
+  template:
+    metadata: {labels: {app: openbao}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 100, runAsGroup: 1000, fsGroup: 1000}
+      containers:
+        - name: openbao
+          image: openbao/openbao:2.7.3
+          command: ["bao", "server", "-config=/config/config.hcl"]
+          env:
+            - {name: BAO_ADDR, value: "https://127.0.0.1:8200"}
+            - {name: BAO_CACERT, value: /tls/ca.crt}
+          ports: [{containerPort: 8200}]
+          # Ready means the port answers; pqca-dev.sh initializes and unseals afterwards.
+          readinessProbe: {tcpSocket: {port: 8200}, periodSeconds: 3}
+          resources: {requests: {cpu: 50m, memory: 96Mi}, limits: {cpu: "1", memory: 384Mi}}
+          securityContext: {allowPrivilegeEscalation: false}
+          volumeMounts:
+            - {name: data, mountPath: /openbao/data}
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: tls, mountPath: /tls, readOnly: true}
+      volumes:
+        - {name: config, configMap: {name: openbao-config}}
+        - {name: tls, secret: {secretName: openbao-tls, defaultMode: 0440}}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 1Gi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres, namespace: pqca-dev}
+spec:
+  type: ClusterIP
+  selector: {app: postgres}
+  ports: [{port: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: postgres, namespace: pqca-dev}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, fsGroup: 999}
+      containers:
+        - name: postgres
+          image: postgres:19.0
+          args: ["-c", "ssl=on", "-c", "ssl_cert_file=/tls/tls.crt", "-c", "ssl_key_file=/tls/tls.key",
+                 "-c", "ssl_groups=X25519MLKEM768:X25519:prime256v1", "-c", "shared_buffers=64MB"]
+          env:
+            - {name: POSTGRES_DB, value: pqca}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: postgres-superuser, key: password}}}
+          ports: [{containerPort: 5432}]
+          readinessProbe: {exec: {command: [pg_isready, -h127.0.0.1, -Upostgres, -dpqca]}, periodSeconds: 3}
+          resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}
+          securityContext: {allowPrivilegeEscalation: false}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql}
+            - {name: tls, mountPath: /tls, readOnly: true}
+      volumes:
+        - {name: tls, secret: {secretName: postgres-tls, defaultMode: 0440}}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 2Gi}}}
+---
+# relay.py's tunnels run here, never in the database pod: PostgreSQL restarts itself when a process
+# it did not start ends abnormally in its container.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: relay, namespace: pqca-dev}
+spec:
+  serviceName: relay
+  replicas: 1
+  selector: {matchLabels: {app: relay}}
+  template:
+    metadata: {labels: {app: relay}}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 1
+      securityContext: {runAsNonRoot: true, runAsUser: 100, runAsGroup: 1000}
+      containers:
+        - name: relay
+          image: openbao/openbao:2.7.3   # for its busybox nc; already present for OpenBao
+          command: ["sh", "-c", "while :; do sleep 3600 & wait; done"]
+          resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {cpu: 500m, memory: 64Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
