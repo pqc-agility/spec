@@ -95,6 +95,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 86 | **Language packages:** PQC Agility for \<language\> is a library with one API; *native* and *core* name its backends. Ways to consume (Rust crates directly, language packages, integrations built on them, operating-system distributions). Three layers (formats and rules, cryptography, I/O) and two settings (`crypto.backend` with provider order and per-algorithm pins; `io`). Installation tiers: native-only base install, core as an optional component. Defaults `auto` over what is installed and `io = native`; overrides choose who runs an allowed algorithm and never widen the effective set (registry ∩ profiles ∩ installed backends); fail closed; reported at startup. C ABI forms: engine (available), sans-I/O, provider. Section 6.1 bindings all load the one C ABI; PHP note corrected (X-Wing is in the registry, disabled in preloaded profiles). | 6.1, 6.4 |
 | 88 | **C ABI forms available:** sans-I/O (`pqca_core_*`: key sets imported once under an opaque `keys_id`; fields, blind indexes, log fields, Mode C subject fields with verification before the subject key is unwrapped, wire envelopes) and provider (single primitives at security category 3 or above; classical algorithms only inside hybrids and composites; hybrid shared secret in `KEM_DEK:v1` order). Files in the sans-I/O form (sealing, progressive and ranged opening, stream verification); Mode C subject fields and wire envelopes in the engine form, with `key_wrapping` local, Vault Transit, or AWS KMS. | 6.4; contracts (Execution Model) |
 | 87 | **Deployment configuration schema** (`interfaces/schemas/deployment-config-v1.schema.json`): one format for the C ABI and every language package (profile, crypto backend, provider order and pins, Rust core providers, required algorithms, validated modules, I/O, database kind and authentication, secrets store, key wrapping, cache, provisioning); environment-specific and secret values only from environment variables named by `env_prefix`; the development store only with the development profile; valid and invalid examples checked in CI. | 6.4 |
+| 89 | **CBOM discovery tools re-checked:** language coverage, licensing, and project status of each tool from its own documentation (21 December 2026); scanner validation; the runtime CBOM's scope and what it must not contain. | 4.3 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -274,14 +275,29 @@ The blueprint uses only standardized algorithms that sector regulations themselv
 
 ### 4.3 Current-State CBOM Discovery vs. Target-State Runtime CBOM
 
-Achieving full cryptographic visibility requires both **discovering legacy cryptography in existing codebases** and **maintaining a live runtime inventory when adopting this optional blueprint**:
+Full cryptographic visibility needs both: **discovering** the cryptography in existing systems, and **maintaining a live record** of what the library protects. Neither replaces the other.
 
-1. **Current-State Discovery (Scanning Existing Applications & Containers):**
-   * **PQCA CBOMkit** (originally developed by IBM and maintained under the Linux Foundation's Post-Quantum Cryptography Alliance): Performs AST analysis for **Java** (JCA/Bouncy Castle), **Python** (`pyca/cryptography`), **Go** (`crypto/*`), and **C#** (`System.Security.Cryptography`), while **CBOMkit-theia** scans Docker/OCI container images, certificates, and filesystems.
-   * **Complementary Polyglot Scanners:** For languages outside CBOMkit's AST coverage (**JavaScript/TypeScript, Rust, C/C++, PHP, Ruby**), teams combine **OWASP `cdxgen`** (SBOM + CBOM with strong Node.js/TS and keystore support), **Cryptarium** (Go + Tree-sitter multi-language scanner), **`qelens`** (Rust + Tree-sitter emitting `file:line` CycloneDX 1.6 evidence), **`qScan`**, **Mondoo `xgrep`** (separating production vs. test crypto), and **Cryptagion** (AST + live TLS probing), consolidating outputs via `cyclonedx merge`.
-   * **Cloud Posture Auditing:** Cloud-native posture services such as **AWS Config**, **Azure Policy**, and **GCP Security Command Center** audit KMS key rotation and TLS 1.3 PQC cipher policies.
-2. **Target-State Runtime CBOM (Optional Architectural Adoption):**
-   * When organizations choose to adopt this optional blueprint and migrate sensitive operations onto its **Cryptographic Metadata Store**, the created metadata tables themselves serve as a continuously accurate, real-time **CycloneDX 1.6+ CBOM**—eliminating static-analysis blind spots and dynamic configuration drift.
+1. **Current-State Discovery (scanning existing applications and infrastructure).** Coverage below follows each project's own documentation, checked on 21 December 2026. It changes quickly; check it again before choosing.
+
+   | Tool | Kind | Source languages | Beyond source code |
+   | :--- | :--- | :--- | :--- |
+   | **[CBOMkit](https://github.com/cbomkit/cbomkit)** (Post-Quantum Cryptography Alliance, Linux Foundation; began at IBM) | Open source (Apache-2.0) | Java, Python, C#; Go and C/C++ need a custom build, and C/C++ covers only part of OpenSSL | Container images, certificates, keys, and OpenSSL settings through **[CBOMkit-theia](https://github.com/cbomkit/cbomkit-theia)**, which is moving into the CBOMkit 3 command line |
+   | **[cdxgen](https://cdxgen.github.io/cdxgen/)** (began in OWASP CycloneDX) | Open source (Apache-2.0) | JavaScript/TypeScript, .NET, Go (data flow); for other languages mainly cryptographic libraries | Certificates, keys, keystores; full SBOM |
+   | **[Cryptarium](https://cryptarium.dev/)** | Open source (Apache-2.0), young project | Go, Python, JavaScript/TypeScript, Java, C/C++ | Certificates and keys; nginx, SSH, and JWT configuration |
+   | **[qScan](https://quantakrypto.com/tools/qscan)** | Open source (Apache-2.0), young project | 14 language families, including PHP, Ruby, Rust, Kotlin, Scala, Swift, Dart, and Elixir | TLS, key, and signing configuration; dependency manifests; live TLS and SSH through its companion qProbe |
+   | **[xgrep](https://mondoo.com/xgrep/cbom)** (Mondoo) | Vendor product | 15 languages, including PHP, Ruby, and Rust; separates production from test cryptography | — |
+   | **[Cryptagion](https://www.cryptagion.io/)** (KOR IT) | Commercial, public pricing | Python, JavaScript/TypeScript, Java, Go, C/C++, C# | Certificates, keystores, live TLS, cloud KMS; on-premises or air-gapped |
+   | **[Qelens](https://qelens.com/)** | Commercial | Not published at the time of checking | Keys, certificates, and migration automation, according to the vendor |
+
+   * **Start with what needs no code scan:** public endpoints, certificates, and the key lists of the cloud provider. Cloud posture services (for example AWS Config, Azure Policy, or Google Security Command Center) can report on key rotation and TLS settings; check what each one covers for post-quantum groups.
+   * **Prove the scanner before trusting it.** An empty report may mean "nothing found" or "nothing understood". Scan a file with known cryptography first, use two tools for critical systems, and read the scanner's warnings. Static analysis does not see algorithms chosen by configuration at run time.
+   * **Add what no scanner knows:** the owner, how long the data must stay secret, exposure, and the difficulty of change. The RBI Q-SAFE report's CBOM annex is a useful field list in any sector.
+   * **Combine and repeat:** merge CycloneDX files with `cyclonedx merge`, and run the scans in CI so the inventory stays current.
+
+2. **Target-State Runtime CBOM (for data protected by this library).**
+   * The metadata store already records the algorithms, status, and dates of every key version, and `crypto_provider_inventory` records which cryptographic modules each service uses. `ICbomExporter` (contracts) renders them as a **CycloneDX CBOM** at any time, without scanning.
+   * **It never contains key material**, secret-store references, or tenant and partner names unless the operator asks for them.
+   * **Scope:** it covers only what goes through the library. TLS, other libraries, and purchased products still need discovery as above.
 
 ## 5. Budget-Tiered Zero Trust, On-Demand API Exposure & Data in Transit
 
@@ -1007,11 +1023,11 @@ Rotation is **manually triggered** by an authorized administrator through the li
 * **US Executive Order 14412 (June 22, 2026):** *Securing the Nation Against Advanced Cryptographic Attacks* — https://www.federalregister.gov/documents/2026/06/25/2026-12909/securing-the-nation-against-advanced-cryptographic-attacks
 * **OMB Memorandum M-26-15 (June 24, 2026):** *Execution of the Migration to Post-Quantum Cryptography*
 * **US Executive Order 14306 (June 6, 2025):** *Sustaining Select Efforts to Strengthen the Nation's Cybersecurity* (TLS 1.3 by Jan 2, 2030) — https://www.federalregister.gov/documents/2025/06/11/2025-10804/sustaining-select-efforts-to-strengthen-the-nations-cybersecurity-and-amending-executive-order-13694
-* **Reserve Bank of India (RBI) Q-SAFE Expert Committee Report / SETU Framework (December 9, 2026):** *Quantum-Safe Transition Roadmap for the Indian Financial Sector* — https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64154
+* **Reserve Bank of India (RBI), Report of the Expert Committee on Quantum Secure and Adaptive Financial Ecosystem (Q-SAFE), SETU Framework (published for feedback December 9, 2026):** https://www.rbi.org.in/scripts/PublicationReportDetails.aspx?UrlPage=&ID=1330 (press release: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64154)
 * **CERT-In (July 9, 2025):** *Technical Guidelines on SBOM, QBOM & CBOM, AIBOM, HBOM (Version 2.0)*
 * **European Commission / NIS Cooperation Group (June 23, 2025):** *Coordinated Implementation Roadmap for the Transition to Post-Quantum Cryptography* — https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography & **EU Digital Operational Resilience Act (DORA)**
 * **Cyber Security Agency of Singapore (CSA):** *Advisory on Quantum-Safe Migration for Organisations* — https://www.csa.gov.sg/alerts-and-advisories/advisories/advisory-on-quantum-safe-migration-for-organisations/
-* **PQCA CBOMkit & CycloneDX v1.6+ CBOM Specification:** https://github.com/PQCA/cbomkit & https://cyclonedx.org/capabilities/cbom/
+* **PQCA CBOMkit & CycloneDX v1.6+ CBOM Specification:** https://github.com/cbomkit/cbomkit & https://cyclonedx.org/capabilities/cbom/
 * **RFC 9562 (May 2024):** *Universally Unique IDentifiers (UUIDs) — UUIDv7 and UUIDv8 Specifications*
 * **NIST SP 800-38F / RFC 3394:** *Recommendation for Block Cipher Modes of Operation: Methods for Key Wrapping* / *Advanced Encryption Standard (AES) Key Wrap Algorithm*
 * **PCI DSS v4.x:** *Payment Card Industry Data Security Standard*
