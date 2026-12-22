@@ -15,7 +15,7 @@ The library is a reusable component embedded in other applications. Several wide
 | **Adapter pattern at every level** | Cryptographic providers, secrets stores, metadata repositories, storage bindings, audit logs, identifier generators, and replay guards are ports with interchangeable adapters. Hosts choose adapters through configuration. | Contracts Section 4 (ports); `CryptoProvider` and `ProviderChain` in the Rust core |
 | **Portability by conformance** | Byte formats are canonical and versioned. Every implementation must reproduce the published conformance vectors; CI in each repository runs them. | [`conformance/`](../conformance/README.md); `pqc-agility-rust` pins this repository as a submodule |
 | **Opinionated secure defaults** | Preloaded profiles enable only vetted algorithms; defaults are the recommended choice (for example, `ML-KEM-768`, `ML-DSA-65`, `AES-256-CTR`, `HMAC-SHA512`). Configuration can narrow or extend within the registry, never below it. | Blueprint Section 7.2; policy packs |
-| **No insecure options** | A denylist (`none`, `MD5`, `SHA-1`, `DES`, `3DES`, `RC4`, `AES-ECB`, IV reuse) is fixed in code and cannot be configured. Classical public-key algorithms exist only as hybrid components or for verify-only legacy data. | Blueprint Section 7.2; pack validation rejects enabling component-only or verify-only algorithms |
+| **No insecure options** | A denylist (`none`, `MD5`, `SHA-1`, `DES`, `3DES`, `RC4`, `AES-ECB`, IV reuse) is fixed in code and cannot be configured. Classical public-key algorithms exist only as components of post-quantum hybrids or for verify-only legacy data. | Blueprint Section 7.2; pack validation rejects enabling component-only or verify-only algorithms |
 | **Agility without downgrade** | Stored data carries key references, never algorithm names; algorithms are resolved from the metadata store. | Blueprint Section 2 (Principle 3) and Section 9 |
 | **Policy as data** | Authority rules, deadlines, and defaults ship as versioned data packs; a change in a rule never needs a code change. | Blueprint Section 7; [`policy-packs/`](../policy-packs/README.md) |
 
@@ -105,7 +105,7 @@ An agent cannot weaken cryptography through configuration, because insecure opti
 | XII. Admin processes | Provisioning, rotation, erasure, and pack import are separate one-off operations with their own credentials |
 
 ## 7. Configuration Philosophy
-Opinionated where security depends on it (denylist, verify-before-decrypt, key isolation, canonical encodings, classical algorithms only as hybrid components); configurable where organizations legitimately differ (policy profile, algorithm choice within the registry, key modes, storage binding, secrets store, crypto backend, validated-module requirement). Every configuration change made through provisioning methods records its own reason and is audited.
+Opinionated where security depends on it (denylist, verify-before-decrypt, key isolation, canonical encodings, classical algorithms only as components of post-quantum hybrids); configurable where organizations legitimately differ (policy profile, algorithm choice within the registry, key modes, storage binding, secrets store, crypto backend, validated-module requirement). Every configuration change made through provisioning methods records its own reason and is audited.
 
 ## 8. Testing Standards
 * Known-answer tests from published sources (NIST, RFCs) for every primitive a provider implements.

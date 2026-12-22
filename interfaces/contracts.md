@@ -34,7 +34,7 @@ The library separates computation from input/output so that one design serves sy
 **Blocking and asynchronous forms in practice**
 
 * **Rust hosts:** the engine logic is written once, asynchronously (`AsyncEngine`), against runtime-neutral asynchronous ports (boxed `Send` futures; the core crates depend on no runtime). The blocking `Engine` drives the same logic over blocking ports wrapped as always-ready futures, without a runtime; a future that is not ready fails closed. Both forms therefore take identical decision steps and produce identical bytes. The host chooses the form in code; adapters are chosen by configuration. A blocking adapter serves the asynchronous engine through the `Offload` bridge, which runs each call on the host's blocking pool (`BlockingExecutor`, e.g. `tokio::task::spawn_blocking`); native asynchronous adapters implement the asynchronous ports directly. Files: the blocking engine streams through `Read`/`Write`; asynchronous hosts obtain the keys (`fileKeysForWrite`, `fileKeysForRead`) and drive the core's file sealer and opener with their own I/O.
-* **Other languages:** a language package (PQC Agility for \<language\>, Blueprint Section 6.4) with two settings: `crypto.backend` (`native`, `core`, or `auto` with a provider order and per-algorithm pins) and `io` (`native` drivers and SDKs, or the `rust` adapters). Its native backend is held to the same conformance vectors as the core. The C ABI (`include/pqc_agility.h`) offers three forms, all available: **engine** (`pqca_engine_*`; the Rust adapters do the I/O), **sans-I/O** (`pqca_core_*`; the host's own runtime does the I/O and passes resolved keys to the core: Node.js, Python asyncio, .NET, Java virtual threads, the PHP request model), and **provider** (single primitive operations on the same core handle, so a native implementation running `auto` delegates individual algorithms to the core). In the sans-I/O form, resolved key sets are imported once and named by an opaque `keys_id` (secret material crosses the boundary once; release or close wipes it); fields, blind indexes, log fields, Mode C subject fields, and wire envelopes keep the engine's byte formats, lifecycle rules, and verification order. Mode C opening is two calls (`verify_subject_field` returns a single-use `verified_id`; `decrypt_subject_field` takes it with the subject key), so the host unwraps the subject key only after verification. The provider form serves post-quantum, hybrid, and composite KEMs and signatures at security category 3 or above, AES-256-CTR, the registry's MACs, and SHA-2 hashes; classical algorithms only inside hybrids and composites; the `X25519MLKEM768` shared secret is the ML-KEM secret followed by the X25519 secret (the order `KEM_DEK:v1` uses). Files are sealed, opened (progressively or by range), and verified as a stream with per-file state under an opaque id; chunks are at most 8 MiB through the C ABI. The engine form also offers Mode C subject fields and wire envelopes, with the counterparty, channel-policy, and key-wrapping adapters chosen by configuration. Calls run on worker threads where the host's runtime requires. No Rust async runtime runs inside another language's process.
+* **Other languages:** a language package (PQC Agility for \<language\>, Blueprint Section 6.4) with two settings: `crypto.backend` (`native`, `core`, or `auto` with a provider order and per-algorithm pins) and `io` (`native` drivers and SDKs, or the `rust` adapters). Its native backend is held to the same conformance vectors as the core. The C ABI (`include/pqc_agility.h`) offers three forms, all available: **engine** (`pqca_engine_*`; the Rust adapters do the I/O), **sans-I/O** (`pqca_core_*`; the host's own runtime does the I/O and passes resolved keys to the core: Node.js, Python asyncio, .NET, Java virtual threads, the PHP request model), and **provider** (single primitive operations on the same core handle, so a native implementation running `auto` delegates individual algorithms to the core). In the sans-I/O form, resolved key sets are imported once and named by an opaque `keys_id` (secret material crosses the boundary once; release or close wipes it); fields, blind indexes, log fields, Mode C subject fields, and wire envelopes keep the engine's byte formats, lifecycle rules, and verification order. Mode C opening is two calls (`verify_subject_field` returns a single-use `verified_id`; `decrypt_subject_field` takes it with the subject key), so the host unwraps the subject key only after verification. The provider form serves post-quantum, post-quantum hybrid, and composite KEMs and signatures at security category 3 or above, AES-256-CTR, the registry's MACs, and SHA-2 hashes; classical algorithms only inside post-quantum hybrids and composites; the `X25519MLKEM768` shared secret is the ML-KEM secret followed by the X25519 secret (the order `KEM_DEK:v1` uses). Files are sealed, opened (progressively or by range), and verified as a stream with per-file state under an opaque id; chunks are at most 8 MiB through the C ABI. The engine form also offers Mode C subject fields and wire envelopes, with the counterparty, channel-policy, and key-wrapping adapters chosen by configuration. Calls run on worker threads where the host's runtime requires. No Rust async runtime runs inside another language's process.
 * **Configuration and startup:** each build publishes a capability manifest (compiled-in providers, adapters, engine forms); startup validates the configured adapters and algorithms against it and fails fast.
 * **Non-functional guarantees, verified per form and per binding:** bounded timeouts, retries with backoff, and fail-closed errors in every network adapter; caches with the configured lifetime and explicit invalidation; state recorded only after success (replay store, subject keys, re-wrap compare-and-set), so cancelled or retried calls are safe; blocking work kept off event loops; observability through structured events and metrics that never carry secrets or personal data; the same conformance and behavioural suite, benchmarks with latency budgets, and fault-injection tests (unreachable, slow, or refusing servers) for the blocking form, the asynchronous form, and every binding.
 
@@ -428,7 +428,7 @@ interface KeyHandle {                             // opaque; material stays insi
   destroy()
 }
 // SECRET is the algorithmId of KEM shared secrets and HKDF input keying material.
-// Hybrid and composite private keys are one handle owned by the core, holding one handle per component.
+// Post-quantum hybrid and composite private keys are one handle owned by the core, holding one handle per component.
 
 record WrappedSubjectKey {
   subjectKeyId: Uuid                               // UUIDv7; signed into every value (DB_FIELD_SUBJECT:v1)
@@ -482,7 +482,7 @@ interface ICryptoProvider {                        // one per backend: native ru
   hash(alg: String) -> IncrementalHash             // update(Bytes), finish() -> Bytes; streamed file chunks
   digest(alg: String, message: Bytes) -> Bytes
   hkdf(alg: String, ikm: List<KeyHandle>, salt: Bytes, info: Bytes, outputAlg: String, length: UInt32) -> KeyHandle
-                                                   // ikm parts concatenated in order (hybrid Z' = Z_MLKEM || Z_X25519)
+                                                   // ikm parts concatenated in order (post-quantum hybrid Z' = Z_MLKEM || Z_X25519)
   wrapKey(alg: String, kek: KeyHandle, key: KeyHandle) -> Bytes             // AES-256-KW
   unwrapKey(alg: String, kek: KeyHandle, wrapped: Bytes, keyAlg: String) -> KeyHandle
   encapsulate(alg: String, publicKey: Bytes) -> (sharedSecret: KeyHandle, kemCiphertext: Bytes)
@@ -490,7 +490,7 @@ interface ICryptoProvider {                        // one per backend: native ru
   sign(alg: String, key: KeyHandle, message: Bytes, context: Bytes) -> Bytes          // context empty except inside composites
   verify(alg: String, publicKey: Bytes, message: Bytes, signature: Bytes, context: Bytes) -> Boolean
 }
-// Public keys are not secret and are passed as bytes. Hybrid KEMs and RFC 10073 composite
+// Public keys are not secret and are passed as bytes. Post-quantum hybrid KEMs and RFC 10073 composite
 // signatures are composed in the core from component algorithms, so components may come from
 // different providers (Blueprint Sections 6.2, 9.2).
 
@@ -507,9 +507,9 @@ interface IProviderChain {
   // Built at startup from configuration (crypto_backend = native | core | auto) and the
   // capability check. Fails startup if an enabled algorithm has no eligible provider. When
   // require_validated_module is set, an algorithm is eligible only on a provider that reports it
-  // as validated; for a hybrid or composite, this applies to the post-quantum component, while the
+  // as validated; for a post-quantum hybrid or composite, this applies to the post-quantum component, while the
   // classical component may run outside the validated module (Sections 6.1, 6.2, 6.4).
-  providerFor(algorithmId: String) -> ICryptoProvider   // hybrids and composites resolve to (pq, classical)
+  providerFor(algorithmId: String) -> ICryptoProvider   // post-quantum hybrids and composites resolve to (pq, classical)
   inventory() -> List<ProviderDescriptor>        // persisted to crypto_provider_inventory
   observe(report: CapabilityReport) -> List<ProviderObservation>   // per provider: [{algorithm, role, validated}]
                                                  // role: direct | pq_component | classical_component
@@ -518,7 +518,7 @@ interface IProviderChain {
 // evaluator reads the latest observation per node, service, and provider within a window (default 7 days) and, for
 // profiles with require_validated_module, adds validated_module_required findings (severity violation):
 //  * per service and provider: algorithms served directly, or as the post-quantum component, outside a validated module
-//    (classical components of hybrids and composites may run outside, NIST IR 8547 Section 3.2); no org_id;
+//    (classical components of post-quantum hybrids and composites may run outside, NIST IR 8547 Section 3.2); no org_id;
 //  * per key version: an algorithm no observed validated module serves (only when there are observations).
 // Deployment findings shared by several tenants with the same profile are recorded once.
 

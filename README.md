@@ -2,7 +2,7 @@
 
 A topology-, algorithm-, and vendor-agnostic blueprint for **application-managed, two-step authenticated encryption** (`Encrypt-then-Sign` / `Encrypt-then-MAC`). It extends HTTPS (TLS 1.3) and database Transparent Data Encryption (TDE) for the post-quantum era.
 
-HTTPS protects data on the wire and TDE protects it on disk, but neither stops database consoles, diagnostic queries, backups, or stored procedures from reading sensitive fields in plaintext. This blueprint describes a reusable wrapper library that encrypts and signs sensitive fields, files, and messages at the application layer. It is driven by a central Cryptographic Metadata Store, so algorithms (classical, hybrid, or pure post-quantum) can change through configuration and data migration rather than code changes.
+HTTPS protects data on the wire and TDE protects it on disk, but neither stops database consoles, diagnostic queries, backups, or stored procedures from reading sensitive fields in plaintext. This blueprint describes a reusable wrapper library that encrypts and signs sensitive fields, files, and messages at the application layer. It is driven by a central Cryptographic Metadata Store, so algorithms (classical, post-quantum hybrid, or pure post-quantum) can change through configuration and data migration rather than code changes.
 
 ## Documents
 
@@ -29,7 +29,7 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 - **Two-step authenticated encryption:** encrypt first (`AES-256-CTR`, optionally with an `ML-KEM` data key derived through HKDF), then sign (`ML-DSA`, `SLH-DSA`, or an RFC 10073 composite) or MAC (`HMAC-SHA*`, `KMAC256`). Verification always happens before decryption.
 - **Three-way key isolation:** separate keys for encryption/KEM, signatures (`*_ds`), and blind indexes (`*_bi`).
 - **Agility without downgrade:** data carries only key references (`org_id`, `key_label`, `key_version`); algorithms are resolved from the metadata store, never from the payload.
-- **Pure PQC and hybrid modes** for key establishment and signatures, selectable per key; hybrid signatures follow RFC 10073 (Composite ML-DSA).
+- **Pure PQC and post-quantum hybrid modes** for key establishment and signatures, selectable per key; post-quantum hybrid signatures follow RFC 10073 (Composite ML-DSA).
 - **FIPS-validated deployments** through a profile setting that restricts the library to validated modules.
 - **Regulatory mandates, cryptographic baselines & transition guidance as data:** policy authorities and publications (NIST, RBI, EU, BSI, UK NCSC, Singapore CSA/MAS), dated algorithm rules and deadlines kept as history, preloaded policy profiles, and a policy evaluator that proposes transition actions.
 - **Live CBOM:** the metadata store doubles as a CycloneDX 1.6+ cryptographic bill of materials.
