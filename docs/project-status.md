@@ -1,39 +1,44 @@
 # Project Status and Roadmap
 
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-22
 **Purpose:** a single place to resume work: what is complete, what is next, what is planned, and the decisions already taken. Update this file in the same commit as any change that completes, adds, or re-orders an item.
 
 ## Repositories
 
 | Repository | Role | State |
 | :--- | :--- | :--- |
-| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL schema, engineering standards | Public, Apache-2.0; CI green at `a921c10` |
-| [`pqc-agility/pqc-agility-rust`](https://github.com/pqc-agility/pqc-agility-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends | Public, Apache-2.0; CI green at `ad928fe` (including the OpenSSL job); pins `spec` as a submodule |
-| [`pqc-agility/pqc-agility-python`](https://github.com/pqc-agility/pqc-agility-python) | PQC Agility for Python: `Engine`, `Provisioning`, and `Core` over the C ABI (cffi); pins `pqc-agility-rust` as a submodule | Public, Apache-2.0; CI green at `31f58e0` |
+| [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL, PostgreSQL, and MariaDB schemas, engineering standards | Public, Apache-2.0; CI green at `70d45a1` |
+| [`pqc-agility/pqc-agility-rust`](https://github.com/pqc-agility/pqc-agility-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends, store adapters, C ABI | Public, Apache-2.0; `0.1.0-beta.4` on crates.io (14 crates); CI green at `cf36985`; later commits are documentation and benchmarks only (`98ae149`); pins `spec` as a submodule |
+| [`pqc-agility/pqc-agility-python`](https://github.com/pqc-agility/pqc-agility-python) | PQC Agility for Python: `Engine`, `Provisioning`, and `Core` over the C ABI (cffi); pins `pqc-agility-rust` as a submodule | Public, Apache-2.0; CI green at `583d10d`; not yet on PyPI |
+| [`pqc-agility/pqc-agility-php`](https://github.com/pqc-agility/pqc-agility-php) | PQC Agility for PHP over the C ABI (PHP FFI), PHP 8.3 to 8.6; the signed native library is installed by `vendor/bin/pqca-install` | Public, Apache-2.0; `0.1.0-beta.4` on Packagist; CI green at `96e719c` |
+| [`pqc-agility/website`](https://github.com/pqc-agility/website) | [pqcagility.dev](https://pqcagility.dev): guides, configuration, performance, inventory, and cloud pages; schemas served at their `$id` URLs | Public; deployed from `e6bfdfd` |
+| [`pqc-agility/cbom-tool-tests`](https://github.com/pqc-agility/cbom-tool-tests) | Samples and a workflow that test free CBOM tools; results on the website's inventory page | Public; `34285fd` |
 
 ## Resume Here
 
-**Current step:** roadmap step 5, releases (first version `0.1.0-beta.1`, decided 2026-12-21). Steps 1-4 are complete.
+**Current step:** after the first betas. Rust and PHP are at `0.1.0-beta.4` (four releases on 2026-12-21); Python waits for a PyPI account. Roadmap steps 1-5 are complete for Rust and PHP. The next release is cut only on the author's go; the to-do list is "Next (in order)" below.
 
 | # | Release preparation item | Owner | State |
 | :--- | :--- | :--- | :--- |
 | 5.1 | Crate packaging: versions on internal dependencies, README, keywords, categories, documentation link per crate; choose the published crates | Claude Code | Done (pqc-agility-rust `ec800ac`): 14 crates publishable with exact internal versions, READMEs, keywords, categories, docs.rs links; `pqc-agility-ffi` and `pqc-agility-provider-openssl` stay unpublished |
-| 5.2 | Dry-run publish of every crate in dependency order; docs.rs build check | Claude Code | Done locally; CI job `release-readiness` keeps both checked on every push |
-| 5.3 | Python wheels bundling the native library (Linux, macOS, Windows), each installed and tested on its platform; per-platform pinned test dependencies | Claude Code | Done: all five wheels built and tested on their platforms, manylinux confirmed by auditwheel (pqc-agility-python `93718e0`: `tools/build_wheel.py`, workflow `wheels` for Linux x86_64/aarch64 manylinux_2_28, macOS arm64/x86_64, Windows x64; Windows wheel verified locally) |
-| 5.4 | Long fuzzing run (several hours per target) before the beta | Claude Code | Running: 300 minutes per target, pqc-agility-rust run 50723553375 (started 2026-12-21) |
-| 5.5 | Release workflows with trusted publishing (no stored tokens), provenance, SBOMs; signed policy data packs | Claude Code | Written, not yet run end to end: `release.yml` in pqc-agility-rust (environment `crates-io`) and pqc-agility-python (environment `pypi`); spec `policy-packs.yml` (first run 50724540170 green; all 15 pack files verified with `gh attestation verify`). Python repository's `rust` submodule re-pinned to the 0.1.0-beta.1 core (`2237998`) in `507f83e`. GitHub environments `crates-io` and `pypi` created, each requiring the author's approval. crates.io accepts trusted publishing only for crates that already exist, so the first release uses a short-lived `publish-new` token held as a secret of the `crates-io` environment (pqc-agility-rust `b53e301`; publishing can be resumed, the release adds the C library for five platforms, and a manual run is a rehearsal that signs and publishes nothing). Next: the rehearsal, the `LICENSE` file in every crate, then the tag `v0.1.0-beta.1`; after it, trusted publishers on the 14 crates and the token revoked |
-| 5.6 | Accounts: crates.io (sign in with GitHub; `pqc-agility` organization owner) and PyPI (two-factor authentication on); trusted publishers configured with the names the release workflows give | Author | crates.io account ready and first-release token stored (2026-12-21); PyPI account creation blocked by a sign-up problem reported to PyPI (names checked free on 2026-12-21: all 16 crates, `pqc-agility` on PyPI) |
+| 5.2 | Dry-run publish of every crate in dependency order; docs.rs build check | Claude Code | Done; CI job `release-readiness` keeps both checked on every push |
+| 5.3 | Python wheels bundling the native library (Linux, macOS, Windows), each installed and tested on its platform | Claude Code | Done (pqc-agility-python `93718e0`, workflow `wheels`) |
+| 5.4 | Long fuzzing run (several hours per target) before the beta | Claude Code | Done: 300 minutes per target, run 50723553375 passed with no findings |
+| 5.5 | Release workflows with trusted publishing (no stored tokens), provenance, SBOMs; signed policy data packs | Claude Code | Done for Rust (`0.1.0-beta.1` to `beta.4`; the first with a short-lived token, the rest by trusted publishing on all 14 crates; the token revoked and the environment secret removed), PHP (signed native libraries for five platforms plus Alpine Linux), and policy packs (`a3cf7ee`). Python's workflow is written, not yet run |
+| 5.6 | Accounts: crates.io, PyPI, Packagist | Author | crates.io and Packagist done; PyPI account creation blocked by a sign-up problem reported to PyPI |
 | 5.7 | Independent review of the C ABI `unsafe` code and the cryptographic constructions | External | Recommended before 1.0, not required for the beta |
 
-**Local workspace:** checkouts under `D:\personal-github\pqc-agility\`: `spec`, `pqc-agility-python`, and `pqc-agility-rust` (local folder renamed from `core-rust` on 2026-12-21). PostgreSQL 19 and OpenBao over TLS run on the local Rancher Desktop cluster: `deploy/local-kubernetes/pqca-dev.sh up` after each start of the cluster, `run <command>` for tests.
+**Local workspace:** checkouts under `D:\personal-github\pqc-agility\`: `spec`, `pqc-agility-rust`, `pqc-agility-python`, `pqc-agility-php`, `website`, and `cbom-tool-tests`. Local services run on Rancher Desktop (containerd, `nerdctl`), started only when needed: `deploy/local-kubernetes/pqca-dev.sh up` for PostgreSQL 19 and OpenBao over TLS, `run <command>` for tests; `benchmarks/run.sh` in pqc-agility-rust starts and removes its own database containers.
 
-**CI at the resume point:** `pqc-agility-rust` `2237998` (ci, supply-chain, fuzz green); `pqc-agility-python` `448b807` (ci, wheels green; before the re-pin); spec `026a820` (green).
+**CI at the resume point:** pqc-agility-rust `cf36985` (ci, supply-chain, fuzz green); pqc-agility-python `583d10d` (ci, wheels green); pqc-agility-php `96e719c` (ci, install green); spec `70d45a1` (conformance green); website `e6bfdfd` (deploy green).
 
 **Working conventions**
 * Specification text is neutral (no first- or second-person narration).
 * Every change keeps CI green in both repositories; `pqc-agility-rust` updates its `spec` submodule pin explicitly.
 * Commit messages end with the attribution line used throughout the history.
 * Schema changes are verified on MySQL 8.4 in a disposable environment (`schema/mysql/tests/run_all.sh`).
+* Heavy runs (benchmarks, stress tests, long runs) run on the author's computer, not on GitHub; GitHub CI is kept lean. A commit with no library code is pushed with `[skip ci]`, after the checks GitHub would run (formatting, Clippy, `ci/check-unsafe.sh`) pass locally.
+* Terms follow Blueprint Section 7.1: each algorithm is named by its job, and "post-quantum hybrid" is used in text; configuration values keep their `hybrid` names.
 * The live article (raghuveer.page, WordPress) is updated manually by the author; Blueprint v8.1 stays unchanged because the article references it.
 
 ## Completed
@@ -41,6 +46,11 @@
 ### Specification (`spec`)
 | Date | Commit | Item |
 | :--- | :--- | :--- |
+| 2026-12-22 | `70d45a1` | Section 9.2: key encapsulation and the signature or MAC are independent choices; what each provides (change row 91) |
+| 2026-12-22 | `94fff42` | Terminology: cryptographic terms in Section 7.1; "post-quantum hybrid" in text; Mode B named the public-key envelope (change row 90) |
+| 2026-12-21 | `59d8f4f`, `e4bc1e6` | Section 4.3: CBOM discovery tools re-checked, runtime CBOM scope; contracts for the live CBOM export |
+| 2026-12-21 | `0cfa130` | Local development environment: PostgreSQL 19 and OpenBao over TLS on Kubernetes (`deploy/local-kubernetes/pqca-dev.sh`) |
+| 2026-12-21 | `a3cf7ee` | Signed policy data packs (Sigstore build provenance) |
 | 2026-12-18 | `091ed30` | Blueprint v8.2 and README (v8.1 kept unchanged) |
 | 2026-12-18 | `1b238c4` | Policy model, HKDF `KEM_DEK:v1` derivation, algorithm registry |
 | 2026-12-18 | `01145a4` | RFC 10073 composite signatures, FIPS mode, compatibility documents |
@@ -59,9 +69,27 @@
 | 2026-12-19 | `44eba54` | NIST ACVP vectors (ML-KEM, ML-DSA, SLH-DSA) adopted (change row 61) |
 | 2026-12-19 | `121ff5b` | RFC 10073 vectors adopted; ECDSA P-384 component key stored as DER `ECPrivateKey` (change row 59) |
 
+### Releases
+| Date | Version | Contents |
+| :--- | :--- | :--- |
+| 2026-12-21 | Rust `0.1.0-beta.1` | First publish of 14 crates to crates.io; C libraries for five platforms on the GitHub release |
+| 2026-12-21 | Rust and PHP `0.1.0-beta.2` | Classical-only algorithms refused when protecting new values (`106e61d`); live CBOM export (`7951515`); first PHP release on Packagist |
+| 2026-12-21 | Rust and PHP `0.1.0-beta.3` | C libraries for Alpine Linux (musl); PostgreSQL pool checks idle connections before reuse |
+| 2026-12-21 | Rust and PHP `0.1.0-beta.4` | PostgreSQL: a time limit for every statement, faster detection of a lost server, one round trip per statement, bounded pool waits; MySQL and MariaDB: a pool with bounded waits |
+
 ### Rust core (`pqc-agility-rust`)
 | Date | Commit | Item |
 | :--- | :--- | :--- |
+| 2026-12-22 | `98ae149` | Benchmarks: the two parts of the public-key envelope measured separately (`benchmarks/results-mixed.csv`) |
+| 2026-12-22 | `40651f6`, `0f6edae` | Documentation uses "post-quantum hybrid" and "public-key envelope"; no documentation link to a private item |
+| 2026-12-22 | `c52f0b5`, `d1e9976` | Benchmarks: an 8-hour run (no leak found; PostgreSQL's memory growth comes from glibc malloc arenas) and category 5 results (ML-KEM-1024, ML-DSA-87) |
+| 2026-12-21 | `790561a`, `cf36985` | Benchmark scripts (`benchmarks/run.sh`: PostgreSQL 19.0, MySQL 8.4, MariaDB 12.3.3 in containers) and the results of `0.1.0-beta.4` |
+| 2026-12-21 | `d9a6870` | MySQL: no query for `max_allowed_packet` when connecting (for ProxySQL; not yet released) |
+| 2026-12-21 | `33f7894` – `af563fb` | Database pools: idle check before reuse; PostgreSQL statement time limit and lost-server detection, one round trip per statement, bounded waits and a stress test; MySQL and MariaDB pool with bounded waits |
+| 2026-12-21 | `e537ed0` | C libraries for Alpine Linux (musl), x86-64 and ARM64 |
+| 2026-12-21 | `7951515`, `1a23162` | Live CBOM: key metadata and provider inventory exported as CycloneDX 1.6 |
+| 2026-12-21 | `106e61d` | Classical-only algorithms refused when protecting new values |
+| 2026-12-21 | `ec800ac` – `bd46a42` | Release preparation: crate packaging, release workflow with trusted publishing, SBOMs, and provenance; long fuzzing runs on demand; a `LICENSE` file in every crate |
 | 2026-12-18 | `c21efc0` | Canonical encoding, identifiers, signed inputs, `KEM_DEK:v1`, `FILE:v1`, audit chain; conformance tests |
 | 2026-12-18 | `a4d2902` | Provider port and chain with startup capability check; aws-lc-rs backend (FIPS-capable) |
 | 2026-12-18 | `dc9afc6` | Opaque key handles, incremental hashing, FIPS 203 key check on import |
@@ -122,26 +150,59 @@
 | 2026-12-19 | `9057ecf` | NIST ACVP vectors pass: provider-level on both backends (key import, decapsulation, key checks, verification) and library-level in RustCrypto (key generation from seeds, deterministic encapsulation, deterministic and given-randomness signing) |
 | 2026-12-19 | `bfb7490` | RFC 10073 published vectors pass on both backends; RustCrypto stores the P-384 key as DER `ECPrivateKey` |
 
+### PHP (`pqc-agility-php`)
+| Date | Commit | Item |
+| :--- | :--- | :--- |
+| 2026-12-21 | `25ee7a3`, `90054cf`, `911d4f2` | Package over the Rust core through PHP FFI; tested on PHP 8.3 to 8.6; the signed native library installed and verified by `vendor/bin/pqca-install` |
+| 2026-12-21 | `6ae4f3f`, `722d207` | Tests with nginx and PHP-FPM (parallel requests, worker memory, a database); Alpine Linux |
+| 2026-12-21 | `b2f53b7`, `0109a3a` | Memory growth in long-running workers fixed; Workerman, Swoole, and FrankenPHP tested, with the Engine on PostgreSQL |
+| 2026-12-21 | `5818fe1`, `59f1e49`, `96e719c` | Releases `0.1.0-beta.2` to `beta.4` with the released Rust core |
+
+### Python (`pqc-agility-python`)
+| Date | Commit | Item |
+| :--- | :--- | :--- |
+| 2026-12-21 | `93718e0`, `448b807` | Platform wheels bundling the native library; release workflow for PyPI with trusted publishing |
+| 2026-12-21 | `583d10d` | `Provisioning.export_cbom`: the live CBOM |
+
+### Website and tool tests
+| Date | Commit | Item |
+| :--- | :--- | :--- |
+| 2026-12-21 | `0b10076`, `6015771` | First version, served at pqcagility.dev |
+| 2026-12-21 | `d0550d3` – `5cff30e` | Protect Now and Stay Protected, industry pages, cloud page (load balancers, CDNs, API gateways; Terraform and CloudFormation examples), inventory page |
+| 2026-12-21 | `353f841` – `34285fd` (cbom-tool-tests); `943e710` | Four free CBOM tools tested; results on the inventory page; issues reported to cdxgen (#5118) and cryptarium (#29) |
+| 2026-12-21 | `7a7590b` – `0155bf1` | Rust, Python, and PHP guides; configuration page (pooling, PgBouncer and ProxySQL tested with TLS); About page |
+| 2026-12-21 – 22 | `79e8917` – `e6bfdfd` | Performance page (`0.1.0-beta.4` results, an 8-hour run, category 5, Windows, the two parts of the envelope); "Terms we use" on Concepts |
+
 ## Next (in order)
 
-Reviewed on 2026-12-20. Done items moved to "Completed" above (runtime engine, sans-I/O core with asynchronous ports, Transit and AWS KMS key wrapping, MySQL store crate, storage binding, policy evaluator, retention-aware erasure, rotation batches and validation, validated-module findings).
+Reviewed on 2026-12-22. Roadmap steps 1-5 are complete for Rust and PHP; the template for each language is [language packages](language-packages.md). Order: stability first, then expand.
 
-**Plan to the beta (Rust and Python), then one language after another** (template: [language packages](language-packages.md)):
+**Stability**
+1. **Tested examples,** Rust first, then PHP and Python, one per task: setup (configuration, first key version, field policy), protect / open / search, the public-key envelope, erasure, files, messages between organizations, rotation, the live CBOM, and `Core` without a database. Each is a program in its repository that CI runs against PostgreSQL; the website guides show the same files, with a check that fails when a copy differs; the API documentation carries short examples (Rust doctests, Python docstrings, PHP docblocks). On 2026-12-22 there were none for Rust, one each for Python and PHP.
+2. **Sample application** to test the workflows end to end (a small customer-records service): first setup, daily use, rotation, erasure with a legal hold, a partner exchange, a policy finding, the CBOM. Every gap found is recorded and fixed or planned.
+3. **Next beta (on the author's go):** `d9a6870` (MySQL through ProxySQL), the new crate descriptions, and what the examples and the sample find; then the configuration page's ProxySQL sentences.
+4. **Stability statement and versioned C library (SONAME):** byte formats `v1` and the schema frozen for the beta; APIs and the C ABI may change before 1.0; a deprecation policy.
+5. **Policy pack review** (a new pack version, each item checked at its source): RBI title "Quantum Secure and Adaptive Financial Ecosystem (Q-SAFE)"; BaFin dates (30 June 2027, end of 2028, 2030, 2035); Chrome and P-256 certificates (15 March 2027); Microsoft (23 February 2027); DST, India. Includes the older verification list under "Specification and data".
+6. **Repository hygiene:** CONTRIBUTING, code of conduct, issue templates, DCO sign-off (`SECURITY.md` exists in every repository); `security@pqcagility.dev` once the domain's mail records exist.
 
-1. ~~**Deployment configuration schema**~~ — done (spec `485fcd3`; the C ABI parses it strictly since pqc-agility-rust `8b8368b`).
-2. **Production secret stores and authentication:** done: Vault / OpenBao KV v2 (pqc-agility-rust `2a5eb39`, `5a0919d`); Kubernetes service-account authentication to Vault / OpenBao (`8980460`, tested against a real kind cluster in CI); Vault / OpenBao dynamic database users for PostgreSQL (`920ee40`: credentials port, the pool retires connections before their credentials expire, `authentication = vault_dynamic`; tested end to end with no database password, across a renewal); AWS Secrets Manager (`52ec417`: one secret per key, never overwritten, confined to a name prefix; shared SigV4 JSON client with the KMS adapter; tested against the moto emulator and through the C ABI). Dynamic users for MySQL / MariaDB (`fb32488`: `MySqlPool` rebuilds the driver's pool on renewal; tested with OpenBao's MySQL plugin on MySQL 8.4 and with a rotating source on MySQL and MariaDB). The production profile refuses database connections without TLS (`863b452`; CI PostgreSQL runs TLS 1.3 with `X25519MLKEM768` first in `ssl_groups`). Remaining: IAM database authentication when a cloud test account exists.
-3. **C ABI, sans-I/O and provider forms:** done (pqc-agility-rust `0cd487c`, `745ae4a`, `6a9343c`: core handle with key sets, fields, blind indexes, log fields, Mode C subject fields, wire envelopes; provider-form primitives; Python `Core`). Files in the sans-I/O form (`ab5cd05`: core file types own their state; seal, progressive and ranged open, stream verification; Python `Core.seal_file` / `open_file`). Mode C subject fields and wire envelopes in the engine form (`e47c029`: counterparty and wire-policy provisioning operations, `public_keys`, `key_wrapping` local / Vault Transit / AWS KMS; two-organization b2b test). Step complete.
-4. **Repositories:** `core-rust` renamed to `pqc-agility-rust` (2026-12-21; GitHub redirects the old URLs). `pqc-agility-python` created (public, Apache-2.0, private vulnerability reporting on) with `bindings/python` moved there with its history; it pins `pqc-agility-rust` as the `rust` submodule and runs its tests end to end in its own CI. Step complete.
-5. **Releases:** signed releases from CI (trusted publishing to crates.io and PyPI with provenance; SBOMs attached); signed policy data packs; Python packages per platform (Linux glibc and musl x64/arm64, macOS, Windows) for the core component, plus the native-only base install; versioned C library (SONAME) and a stability statement (byte formats `v1` and the schema frozen for the beta; APIs and the C ABI may change before 1.0) with a deprecation policy.
-6. **Python native backend and native I/O:** ML-KEM and ML-DSA from `cryptography`, composites and post-quantum hybrids assembled from its primitives, asyncio-friendly I/O over the sans-I/O core; `auto` across native and core.
-7. **Benchmarks:** Rust (criterion) and Python; latency and throughput per algorithm, operation, and backend, with the method published.
-8. **Documentation:** quick starts (Rust, Python), configuration reference, one deployment guide (PostgreSQL with OpenBao on Kubernetes, which can run on a local cluster), API reference.
-9. **Repository hygiene and security posture:** CONTRIBUTING, code of conduct, issue templates, support policy, DCO sign-off; beta disclaimer; `security@pqcagility.dev`; plan for an independent cryptographic review before 1.0.
-10. **Website `pqcagility.dev`:** static site (GitHub Pages or Cloudflare Pages) with HTTPS; schema `$id` URLs resolving; pages for readiness levels and adoption paths (Blueprint Section 1.1), per-language status, benchmarks, contact; an in-browser demo (the Rust core with its pure-Rust provider compiled to WebAssembly, so no server holds keys) with sample code beside each step. DNS records (site, Maven namespace TXT, mail) are created by the domain owner when the site is ready.
-11. **Beta announcement** for Rust and Python.
-12. **Next languages**, each in its own repository following the template: Java, Node.js, PHP, Go, then .NET, Ruby, and Swift.
+**Expand**
+
+7. **Python without PyPI:** wheels on a GitHub release, installed with `pip install <url>`; examples and guide move to PyPI when the account exists.
+8. **Go:** a module over the C ABI (cgo), import path `pqcagility.dev/go` with its vanity page on the website; no registry account needed.
+9. **Java:** native backend from the JDK (ML-KEM and ML-DSA since JDK 24) where it serves an algorithm, and the Rust core through the Foreign Function & Memory API for the rest (SLH-DSA, composites, store adapters), with `crypto.backend = auto` choosing per algorithm; virtual threads for concurrency; Maven Central namespace `dev.pqcagility` (DNS TXT record by the domain owner).
+10. **Node.js,** once the author's npm account and `@pqc-agility` organization exist: a package over the C ABI (Node-API), prebuilt per platform, trusted publishing with provenance.
+11. **CBOMkit Action v2.4.0 retest** (allowed from 22 December 2026; digest `sha256:e8a8cfbfbfe47c9e277bd7ab689f645314b838325216b1bc110f83f9cadcb38d`); update the inventory page.
+12. **Website demo:** the Rust core with its pure-Rust provider compiled to WebAssembly, so no server holds keys, with sample code beside each step; then a role-based entry on Home.
+
+**When it fits:** RoadRunner and AMPHP tests; a draft report to PHP about the FFI memory growth in long-running workers (worked around in `b2f53b7`); ProxySQL with MariaDB; connection reuse for Vault and AWS HTTP calls; caching of the policy and current key version (a security trade-off, discussed first); IAM database authentication; a category 5 post-quantum hybrid for stored data (`SecP384r1MLKEM1024`); Python benchmarks; a Python native backend (`cryptography`); a deployment guide (PostgreSQL with OpenBao on Kubernetes), configuration reference, and API reference; .NET, Ruby, and Swift; a recheck of the cloud page every few months; the beta announcement; an independent review of the C ABI and the cryptographic constructions before 1.0.
+
+**Waiting on others** (checked monthly; blocks nothing): the PyPI account (sign-up problem reported to PyPI); the upstream issues listed below.
 
 **Standing item — track upstream safe APIs** in the `openssl` crate for the functions in `pqc-agility-provider-openssl/src/ffi.rs`. Status on 2026-12-19: ML-KEM bindings and high-level API (rust-openssl #2405, #2636, #2648, #2649) open since 2025–2026; `EVP_MAC` wrappers (#2512) open since October 2025; nothing yet for message signing with a context string or SLH-DSA. Policy: `ffi.rs` stays the implementation until a *released* `openssl` version provides an equivalent API; switch one function at a time, only after the full suite (KATs, ACVP, RFC 10073, FIPS mode, Valgrind) passes against that release. Supporting those PRs (review, tests, or a new PR) is optional and posted only with the maintainer's approval of this project.
+
+**Upstream issues to watch** (recheck now and then):
+* [aws/aws-lc#3989](https://github.com/aws/aws-lc/issues/3989) (posted 2026-12-22): Windows x86-64 builds lack the ML-KEM, ML-DSA, and X25519 assembly, so they run 3 to 6 times slower than on Linux. When fixed, measure again on Windows and update "On Windows" on the Performance page. Related: pq-code-package/mlkem-native#1586 and awslabs/s2n-bignum#198.
+* cdxgen #5118 and cryptarium #29, from the CBOM tool tests.
 
 ## Planned (backlog)
 
@@ -152,9 +213,8 @@ Reviewed on 2026-12-20. Done items moved to "Completed" above (runtime engine, s
 * **Native implementations** where the runtime offers the needed algorithms (for example, Java, Go); PHP can use `sodium_compat` ML-KEM-768 natively but needs the Rust core for ML-DSA-65/87 and SLH-DSA.
 * **`XCHACHA20` files:** the provider port needs a block-counter parameter (draft-irtf-cfrg-xchacha counter at `byte_offset / 64`); until then `FILE:v1` supports `AES-256-CTR` only. `XCHACHA20` stays disabled in every preloaded profile.
 
-### Release process (with the first release)
-* Signed releases and signed policy data packs.
-* Policy packs may move to a dedicated repository.
+### Release process
+* Policy packs may move to a dedicated repository. (Signed releases and signed policy data packs are done.)
 
 ### Scheduled by external dates
 * **Seed-based ML-KEM storage** (64-byte `d ‖ z`) once every supported provider can import seeds (`aws-lc-rs` 1.20 cannot; OpenSSL 3.5 can); a new `metadata_schema_version`.
@@ -173,12 +233,17 @@ Reviewed on 2026-12-20. Done items moved to "Completed" above (runtime engine, s
 
 ### Outside the repositories
 * Live article updates (manual, WordPress).
-* Domain `pqcagility.dev` registered (2026-12-20); hosting and DNS records pending (Next, step 10). Referenced in schema `$id` values.
+* Domain `pqcagility.dev` registered (2026-12-20); the site is served there since 2026-12-21 and the schema `$id` URLs resolve. Mail records pending.
 
 ## Decisions Log
 
 | Decision | Rationale | Where recorded |
 | :--- | :--- | :--- |
+| Each algorithm is named by its job; "post-quantum hybrid" in text, which the IETF calls PQ/T hybrid (RFC 9794); configuration values keep their `hybrid` names (2026-12-22) | "Symmetric" and "asymmetric" describe algorithms, not a set of them, and "hybrid encryption" also means public-key encryption in general; renaming values would break deployments | Blueprint Section 7.1; website Concepts |
+| Key encapsulation (Mode B) and the signature or MAC are chosen independently (2026-12-22) | Each gives one property: the writer cannot read, or others can check who wrote it; measured cost of each | Blueprint Section 9.2; Performance page |
+| Releases only from CI: trusted publishing, provenance, SBOMs, signed native libraries and packs; each crates.io deployment approved by the author | No long-lived tokens; anyone can verify what was published | `release.yml` in the Rust, Python, and PHP repositories; `policy-packs.yml` in spec |
+| PHP through FFI over the C ABI, PHP 8.3 to 8.6, with an installer that downloads and verifies the signed native library | No PHP extension to build; one C ABI for every language | pqc-agility-php README |
+| Dependencies and container images at least two weeks old, and pinned | Time for bad releases to be found and withdrawn | Practice since 2026-12-20 (PostgreSQL adapter, above); not yet in the engineering standards |
 | Language packages default to `crypto.backend = auto` over what is installed and `io = native`; the base install is native-only and the Rust core an optional component | Teams choose their moving parts by what they install; overrides choose who runs an allowed algorithm but never widen the effective set | Blueprint Section 6.4; language-packages.md |
 | One repository per language (`pqc-agility-<language>`), packages named per ecosystem convention (`pqc-agility`, `dev.pqcagility`, `PqcAgility`, `@pqc-agility/pqc-agility`, `pqcagility.dev/go`) | Native tooling and release cadence per ecosystem; names verified free on PyPI, crates.io, npm, NuGet, and Packagist on 2026-12-20 | language-packages.md |
 | One C ABI for every language binding; Python through cffi over it (not PyO3); first binding exposes the blocking engine and provisioning with the Rust store adapters | One boundary to secure, memory-check, and keep stable for all languages; named JSON operations add features without ABI changes; the engine form is usable end to end at once | Blueprint Section 6.4; change row 85 |
