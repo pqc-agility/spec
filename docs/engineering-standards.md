@@ -117,6 +117,21 @@ Opinionated where security depends on it (denylist, verify-before-decrypt, key i
 * A mutation check for critical guards (for example, removing verification must make the end-to-end tests fail).
 * Coverage-guided fuzzing of every parser and decoder that handles untrusted bytes (wire envelopes, files, stored values and their text, policy packs, stored key material), with short runs on every change and longer runs weekly; size limits (Blueprint Section 9.9) are checked before any parsing.
 
+### 8.1 Security Tooling
+Each tool has one job and one place. CI runs are kept few (weekly where a push adds nothing); findings go to code scanning, which only maintainers can see. Tool versions are pinned and at least two weeks old.
+
+| Tool | Job | Code | Where and when |
+| :--- | :--- | :--- | :--- |
+| cargo-deny, cargo-audit, cargo-cyclonedx | Advisories, licenses, sources; SBOM | Rust | CI on every change and weekly (`supply-chain`) |
+| OSV-Scanner | Known vulnerabilities in lock files | Rust, Python, PHP, website (npm) | CI weekly; exceptions mirror `deny.toml` (`osv-scanner.toml`) |
+| CodeQL | Data flow and injection in our own code | Rust, Python, GitHub Actions | CI weekly (Rust and Python repositories) |
+| OpenSSF Scorecard | Repository practices | Repository | CI weekly (Rust repository) |
+| zizmor; actionlint | Workflow security; workflow syntax | GitHub Actions | zizmor in CI on every change; actionlint locally before workflow changes |
+| clippy; fuzzing; Miri, ThreadSanitizer, AddressSanitizer | Lints; parsers; memory safety | Rust | CI on every change; fuzz workflow; sanitizers locally on every C ABI change |
+| GitHub secret scanning with push protection | Secrets in pushes and history | All | Always on (repository setting) |
+
+**Locally before each release** (containers, pinned images): Psalm taint analysis (PHP, which CodeQL does not cover), Bandit and pip-audit (Python), composer audit (PHP), Gitleaks and TruffleHog (git history), Opengrep (pattern rules; preferred to Semgrep for its LGPL license), and cargo-semver-checks (Rust API). Trivy, Grype, and Syft only if container images or further SBOMs are published.
+
 ## 9. Gaps
 Tracked in the [project status and roadmap](project-status.md):
 * Signed policy data packs and signed library releases.
