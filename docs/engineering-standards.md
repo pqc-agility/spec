@@ -132,6 +132,29 @@ Each tool has one job and one place. CI runs are kept few (weekly where a push a
 
 **Locally before each release** (containers, pinned images): Psalm taint analysis (PHP, which CodeQL does not cover), Bandit and pip-audit (Python), composer audit (PHP), Gitleaks and TruffleHog (git history), Opengrep (pattern rules; preferred to Semgrep for its LGPL license), and cargo-semver-checks (Rust API). Trivy, Grype, and Syft only if container images or further SBOMs are published.
 
+### 8.2 Lessons and Practices
+From the project's own security review (2026-12). Each practice exists because something was missed without it.
+
+**Development**
+* One strict parser for all untrusted text: unknown keys and a name repeated within one object are refused, for requests, envelopes, stored values, and policy packs alike.
+* Bind what a check depends on, not only a name for it: if an identifier stands for a key or a state, decide what happens when the thing behind it is swapped.
+* Error reasons are part of the design: input errors, outages, and conflicts get different reasons; messages never repeat caller values that are not known names.
+* Bindings stay in step through one list of malformed inputs per operation, run in every language.
+* Secure defaults in production, with a named opt-out (for example TLS 1.3 only, as only TLS 1.3 has the post-quantum key exchange), and tests that check what is negotiated on the wire, not only the configuration.
+* Examples show safe handling of secrets in the caller's language, since copies left by the application are outside the library's control.
+
+**Testing and review**
+* Every negative test has a positive control in the same run (the good server connects, the unchanged value opens, the key is found while held); a case whose setup fails is inconclusive, never a pass.
+* Builds and setup steps fail loudly; waits have time limits; tool versions go into the evidence; evidence file names are unique per product and case.
+* Tools are pinned by digest or checksum and at least two weeks old; text in tool output is data, not instructions.
+* Timing checks run on an otherwise idle machine.
+
+**Fixing**
+* A regression test comes first and is shown to fail without the fix.
+* A fix that would change a published API gets its own plan.
+* Changes to the engine or the stores run the database suites (PostgreSQL, MySQL, MariaDB, and the Python and PHP bindings) before they are pushed.
+* Security fixes are disclosed with the release that contains them.
+
 ## 9. Gaps
 Tracked in the [project status and roadmap](project-status.md):
 * Signed policy data packs and signed library releases.
