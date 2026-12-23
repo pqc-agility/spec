@@ -656,8 +656,8 @@ enum InternalReason {                       // logged, never returned to callers
   signature_invalid | mac_invalid | decryption_failed | key_status_not_usable | binding_mismatch
   | algorithm_mismatch | value_malformed | provider_unavailable | invalid_input | provider_failure
   | envelope_malformed | context_mismatch | stale_timestamp | sequence_not_increasing | replay_detected
-  | key_not_found | store_unavailable | fingerprint_mismatch | policy_not_found | policy_not_supported
-  | io_failed | subject_erased
+  | key_not_found | store_unavailable | store_conflict | store_busy | store_refused | store_data_invalid
+  | fingerprint_mismatch | policy_not_found | policy_not_supported | io_failed | subject_erased
 }
 
 interface IEventSink {                      // structured security events (Blueprint Section 9.6)
@@ -676,3 +676,32 @@ record SecurityEvent {
 * Every failure returns the same `CryptoError` to the caller; the specific `InternalReason`, key binding, channel, and record reference are logged under `correlationId` (Blueprint Section 9.6).
 * Logs never contain plaintext, key material, data keys, or full ciphertext and signature values.
 * Startup failures (capability check, validated-module requirement, `dev_database_table` in production) stop the process rather than degrading silently.
+
+### 6.1 Store Error Kinds
+
+Every adapter (SQL or NoSQL database, secrets store, KMS) reports a failure with one of these kinds. A kind says what the caller should do, not which product failed; an error the adapter does not recognise is `Unavailable`. Messages name what failed, never a value.
+
+| Kind | Caller's action | Reason | Examples |
+| :--- | :--- | :--- | :--- |
+| `InvalidInput` | Fix the request or setting; never retry | `invalid_input` | A value the store rejects (too long, wrong type), an unknown table or column, a missing setting |
+| `Conflict` | Retry the operation now | `store_conflict` | Unique violation, serialization failure, deadlock, optimistic-lock or conditional-write miss |
+| `Busy` | Retry with backoff | `store_busy` | Throttling, rate limits, lock wait timeout, connection pool exhausted |
+| `Unavailable` | Retry later; alert | `store_unavailable` | Connection lost or refused, server shutting down, timeouts |
+| `Refused` | Fix the grants or credentials; alert; do not retry | `store_refused` | Permission denied, login refused, a role without the needed grant |
+| `Data` | Integrity alert | `store_data_invalid` | A stored row or document the library cannot read, missing key material |
+
+**SQL databases.** Map the standard SQLSTATE (ISO/IEC 9075) first, then vendor error numbers where the SQLSTATE does not say (MySQL and MariaDB report `HY000` for many errors and `23000` for both duplicates and missing values):
+
+* Class `22` (data exception), `23` other than unique violations, and `42` other than `42501` â†’ `InvalidInput`.
+* `23505`, `40001`, `40P01` and the rest of class `40` â†’ `Conflict`.
+* `42501` and class `28` â†’ `Refused`.
+* `55P03`, `57014` and class `53` â†’ `Busy`.
+* Classes `08`, `57`, `58` â†’ `Unavailable`.
+* MySQL and MariaDB numbers: 1062, 1213, 1020 â†’ `Conflict`; 1205, 1040, 1203, 1226, 3024 â†’ `Busy`; 1044, 1045, 1129, 1142, 1143, 1227, 1370, 1698, 3118 â†’ `Refused`; 1048, 1054, 1146, 1264, 1265, 1292, 1366, 1406, 1411, 1452, 3140, 3819, 4025 â†’ `InvalidInput`; 1053, 1317, 1927, 2002, 2003, 2006, 2013 â†’ `Unavailable`.
+* Other products follow the same rule, for example SQL Server (2627 and 2601 unique, 1205 deadlock, 229 permission, 8152 truncation), Oracle (ORA-00001, ORA-00060, ORA-01031, ORA-12899, ORA-03113), and SQLite (`SQLITE_CONSTRAINT_UNIQUE` â†’ `Conflict`, `SQLITE_BUSY` and `SQLITE_LOCKED` â†’ `Busy`, `SQLITE_READONLY` and `SQLITE_PERM` â†’ `Refused`, `SQLITE_IOERR` â†’ `Unavailable`).
+
+**HTTP APIs** (secrets stores, KMS, cloud databases): 400, 413, 414, 422 â†’ `InvalidInput`; 401, 403 â†’ `Refused`; 409, 412 â†’ `Conflict`; 429 â†’ `Busy`; anything else â†’ `Unavailable`. Named service errors take precedence, for example AWS `AccessDenied*` â†’ `Refused`, `Throttling*` and `*LimitExceeded*` â†’ `Busy`, `ResourceExistsException` â†’ `Conflict`, `ValidationException` and `InvalidParameter*` â†’ `InvalidInput`.
+
+**NoSQL stores** map by error code or label: MongoDB duplicate key (11000) and the `TransientTransactionError` label â†’ `Conflict`, `Unauthorized` (13) â†’ `Refused`, document validation (121) and `BadValue` (2) â†’ `InvalidInput`, network errors and `NotWritablePrimary` â†’ `Unavailable`; DynamoDB `ConditionalCheckFailedException` and `TransactionConflictException` â†’ `Conflict`, `ProvisionedThroughputExceededException` and `ThrottlingException` â†’ `Busy`, `ValidationException` â†’ `InvalidInput`, `AccessDeniedException` â†’ `Refused`.
+
+Clients that retry throttling themselves and then report a timeout give `Unavailable`; that is acceptable. The adapter conformance scenarios EK-01 and EK-02 check the kinds through the ports.
