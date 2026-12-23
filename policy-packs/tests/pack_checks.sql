@@ -1,7 +1,7 @@
 -- =============================================================================
--- PQC Agility — policy pack checks for pqca-core (state after 2026.12.4)
--- Run after schema/mysql/01-09 and either (a) 2026.12.4 alone or (b) 2026.12.0, 2026.12.1, 2026.12.2,
--- 2026.12.3, then 2026.12.4 (upgrade path). Importing any pack twice must not change any count.
+-- PQC Agility — policy pack checks for pqca-core (state after 2026.12.5)
+-- Run after schema/mysql/01-09 and either (a) 2026.12.5 alone or (b) 2026.12.0, 2026.12.1, 2026.12.2,
+-- 2026.12.3, 2026.12.4, then 2026.12.5 (upgrade path). Importing any pack twice must not change any count.
 -- Every row must show 'passed'.
 -- =============================================================================
 DROP DATABASE IF EXISTS `pqca_pack_tests`;
@@ -34,7 +34,7 @@ BEGIN
 END//
 DELIMITER ;
 
-CALL expect_true('2026.12.4 recorded as a data pack', (SELECT COUNT(*) FROM security_keys.crypto_policy_data_packs WHERE pack_version = '2026.12.4') = 1);
+CALL expect_true('2026.12.5 recorded as a data pack', (SELECT COUNT(*) FROM security_keys.crypto_policy_data_packs WHERE pack_version = '2026.12.5') = 1);
 CALL expect_true('Every preloaded profile has minimum security category 3',
   (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles WHERE is_preloaded = 1 AND minimum_security_category <> 3) = 0);
 CALL expect_true('No enabled cipher, KEM, signature, or key wrap is below its profile minimum category',
@@ -57,13 +57,17 @@ CALL expect_true('Every enabled algorithm is permitted by a publication its prof
 CALL expect_true('EU_BSI_HYBRID follows NIST IR 8547',
   (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_publications pp JOIN security_keys.crypto_policy_profiles p USING (profile_id)
    JOIN security_keys.policy_publications pub USING (publication_id) WHERE p.profile_name = 'EU_BSI_HYBRID' AND pub.short_ref = 'NIST IR 8547') = 1);
-CALL expect_true('10 authorities', (SELECT COUNT(*) FROM security_keys.policy_authorities) = 10);
-CALL expect_true('14 publications', (SELECT COUNT(*) FROM security_keys.policy_publications) = 14);
-CALL expect_true('41 algorithm rules stored, 40 current (one superseded)',
-  (SELECT COUNT(*) FROM security_keys.publication_algorithm_rules) = 41
-  AND (SELECT COUNT(*) FROM security_keys.v_current_publication_algorithm_rules) = 40);
-CALL expect_true('23 milestones', (SELECT COUNT(*) FROM security_keys.publication_milestones) = 23);
-CALL expect_true('4 requirements', (SELECT COUNT(*) FROM security_keys.publication_requirements) = 4);
+CALL expect_true('11 authorities', (SELECT COUNT(*) FROM security_keys.policy_authorities) = 11);
+CALL expect_true('17 publications', (SELECT COUNT(*) FROM security_keys.policy_publications) = 17);
+CALL expect_true('45 algorithm rules stored, 44 current (one superseded)',
+  (SELECT COUNT(*) FROM security_keys.publication_algorithm_rules) = 45
+  AND (SELECT COUNT(*) FROM security_keys.v_current_publication_algorithm_rules) = 44);
+CALL expect_true('31 milestones stored, 29 current (two superseded)',
+  (SELECT COUNT(*) FROM security_keys.publication_milestones) = 31
+  AND (SELECT COUNT(*) FROM security_keys.v_current_publication_milestones) = 29);
+CALL expect_true('14 requirements stored, 11 current (three superseded)',
+  (SELECT COUNT(*) FROM security_keys.publication_requirements) = 14
+  AND (SELECT COUNT(*) FROM security_keys.v_current_publication_requirements) = 11);
 CALL expect_true('5 preloaded profiles', (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles WHERE is_preloaded = 1) = 5);
 CALL expect_true('Every profile has a setting for every registry algorithm',
   (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings) = 5 * (SELECT COUNT(*) FROM security_keys.crypto_algorithm_registry));
@@ -111,7 +115,28 @@ CALL expect_true('EU_BSI_HYBRID disables standalone ML-KEM and enables the hybri
   (SELECT s.enabled FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'EU_BSI_HYBRID' AND a.algorithm_name = 'ML-KEM-768') = 0
   AND (SELECT s.enabled FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'EU_BSI_HYBRID' AND a.algorithm_name = 'X25519MLKEM768') = 1);
 CALL expect_true('RBI profile follows the proposed Q-SAFE report as not yet in force',
-  (SELECT p.legal_force FROM security_keys.policy_publications p JOIN security_keys.crypto_policy_profile_publications pp USING (publication_id) JOIN security_keys.crypto_policy_profiles pr USING (profile_id) WHERE pr.profile_name = 'RBI' AND p.short_ref = 'RBI Q-SAFE') = 'not_yet_in_force');
+  (SELECT p.legal_force FROM security_keys.policy_publications p JOIN security_keys.crypto_policy_profile_publications pp USING (publication_id) JOIN security_keys.crypto_policy_profiles pr USING (profile_id) WHERE pr.profile_name = 'RBI' AND p.short_ref = 'RBI Q-SAFE Report') = 'not_yet_in_force');
+
+-- India (2026.12.5)
+CALL expect_true('The corrected Q-SAFE entry supersedes the first one',
+  (SELECT COUNT(*) FROM security_keys.policy_publications n JOIN security_keys.policy_publications o ON n.supersedes_publication_id = o.publication_id
+   WHERE n.short_ref = 'RBI Q-SAFE Report' AND o.short_ref = 'RBI Q-SAFE') = 1);
+CALL expect_true('No current milestone or requirement belongs to the superseded Q-SAFE entry',
+  (SELECT COUNT(*) FROM security_keys.v_current_publication_milestones m JOIN security_keys.policy_publications p USING (publication_id) WHERE p.short_ref = 'RBI Q-SAFE') = 0
+  AND (SELECT COUNT(*) FROM security_keys.v_current_publication_requirements q JOIN security_keys.policy_publications p USING (publication_id) WHERE p.short_ref = 'RBI Q-SAFE') = 0);
+CALL expect_true('DST roadmap: critical infrastructure by 2029, other enterprises by 2033, advisory',
+  (SELECT MAX(m.due_date) FROM security_keys.v_current_publication_milestones m JOIN security_keys.policy_publications p USING (publication_id) WHERE p.short_ref = 'DST Quantum-Safe Roadmap' AND m.milestone_id IN
+     (SELECT milestone_id FROM security_keys.publication_milestones WHERE scope LIKE 'Critical information infrastructure%')) = '2029-12-31'
+  AND (SELECT MAX(m.due_date) FROM security_keys.v_current_publication_milestones m JOIN security_keys.policy_publications p USING (publication_id) WHERE p.short_ref = 'DST Quantum-Safe Roadmap') = '2033-12-31'
+  AND (SELECT COUNT(*) FROM security_keys.v_current_publication_milestones m JOIN security_keys.policy_publications p USING (publication_id) WHERE p.short_ref = 'DST Quantum-Safe Roadmap') = 6
+  AND (SELECT legal_force FROM security_keys.policy_publications WHERE short_ref = 'DST Quantum-Safe Roadmap') = 'advisory');
+CALL expect_true('CERT-In CIAD-2026-0063 recommends ML-KEM-1024 and ML-DSA-87',
+  recommendation_on('CERT-In CIAD-2026-0063', 'ML-KEM-1024', '2026-12-23') = 'recommended' AND recommendation_on('CERT-In CIAD-2026-0063', 'ML-DSA-87', '2026-12-23') = 'recommended');
+CALL expect_true('RBI profile follows the DST roadmap and the CERT-In advisory',
+  (SELECT COUNT(*) FROM security_keys.policy_publications p JOIN security_keys.crypto_policy_profile_publications pp USING (publication_id) JOIN security_keys.crypto_policy_profiles pr USING (profile_id) WHERE pr.profile_name = 'RBI' AND p.short_ref IN ('DST Quantum-Safe Roadmap', 'CERT-In CIAD-2026-0063')) = 2);
+CALL expect_true('RBI defaults unchanged: ML-KEM-768 and ML-DSA-65',
+  (SELECT a.algorithm_name FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'RBI' AND d.purpose = 'kem') = 'ML-KEM-768'
+  AND (SELECT a.algorithm_name FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'RBI' AND d.purpose = 'signature') = 'ML-DSA-65');
 
 -- Recommendations (2026.12.1)
 CALL expect_true('NIST IR 8547 recommends ML-KEM-768 as the default', recommendation_on('NIST IR 8547', 'ML-KEM-768', '2026-12-18') = 'recommended_default');

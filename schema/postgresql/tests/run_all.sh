@@ -11,8 +11,8 @@
 # =============================================================================
 set -u -o pipefail
 EXEC=${PG_EXEC-}; ARGS=${PG_ARGS-}; PW=${ROOT_PW:?set ROOT_PW}; DB=${PG_DATABASE:-pqca}
-CURRENT_PACK=${CURRENT_PACK:-2026.12.4}
-UPGRADE_PATH=${UPGRADE_PATH:-"2026.12.0 2026.12.1 2026.12.2 2026.12.3 2026.12.4"}
+CURRENT_PACK=${CURRENT_PACK:-2026.12.5}
+UPGRADE_PATH=${UPGRADE_PATH:-"2026.12.0 2026.12.1 2026.12.2 2026.12.3 2026.12.4 2026.12.5"}
 admin() { $EXEC env PGPASSWORD="$PW" psql $ARGS -U postgres -d postgres -q -v ON_ERROR_STOP=1 "$@" 2>&1; }
 root()  { $EXEC env PGPASSWORD="$PW" psql $ARGS -U postgres -d "$DB" -q -v ON_ERROR_STOP=1 "$@" 2>&1; }
 pol()   { $EXEC env PGPASSWORD=pol-test psql $ARGS -U pol -d "$DB" -q -v ON_ERROR_STOP=1 "$@" 2>&1; }

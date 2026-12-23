@@ -18,7 +18,7 @@ NS=pqca-dev
 CONTEXT=${PQCA_DEV_CONTEXT:-rancher-desktop}
 HERE=$(cd "$(dirname "$0")" && pwd)
 SPEC=$(cd "$HERE/../.." && pwd)
-PACK=${PQCA_PACK:-2026.12.4}
+PACK=${PQCA_PACK:-2026.12.5}
 D=${PQCA_DEV_HOME:-$HOME/.pqca-dev}
 mkdir -p "$D" && chmod 700 "$D"
 if command -v cygpath >/dev/null; then D=$(cygpath -m "$D"); HERE=$(cygpath -m "$HERE"); fi

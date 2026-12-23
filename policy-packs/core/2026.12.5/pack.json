@@ -1,0 +1,1371 @@
+{
+  "pack_format": "pqca-policy-pack/v1",
+  "pack_name": "pqca-core",
+  "pack_version": "2026.12.5",
+  "published_date": "2026-12-23",
+  "description": "First policy data pack: NIST baselines and transition guidance, US federal mandates, RBI and CERT-In (India), the EU coordinated roadmap, UK NCSC, Singapore CSA and MAS, and BSI (Germany), with preloaded default profiles. Version 2026.12.1 adds authority recommendations on algorithm rules (NIST IR 8547 recommends ML-KEM-768 as the default) and default algorithms per purpose for each profile. Version 2026.12.2 adds NIST IR 8547 to the EU_BSI_HYBRID profile, so that its hybrid, composite, and symmetric algorithms are permitted by a followed publication. Version 2026.12.3 disables the MLDSA87-ECDSA-P384-SHA512 composite in every preloaded profile (opt-in; MLDSA87-Ed448-SHAKE256 covers the same security category) and revises that preloaded default in existing installations where the setting was never changed. Version 2026.12.4 adds a minimum NIST security category per profile (Category 3 in every preloaded profile) and disables SLH-DSA-SHA2-128s (Category 1) by default. Version 2026.12.5 adds the Department of Science and Technology roadmap and CERT-In advisory CIAD-2026-0063 (India), corrects the RBI Q-SAFE report title, and records the CERT-In BOM guidelines as checked against the publication.",
+  "disclaimer": "Informative reference data. Each fact cites its source and records how it was verified. Organizations remain responsible for confirming applicability and legal interpretation.",
+  "conventions": {
+    "dates": "ISO 8601. Dates with month or year precision are stored as the last day of that month or year.",
+    "rule_resolution": "For a publication and algorithm, the applicable rule on a given date is the non-superseded rule with the latest effective_from on or before that date.",
+    "profile_algorithm_settings": "enabled = may be used for NEW key versions. Existing key versions remain usable for verification and decryption until a followed publication's rule makes them disallowed.",
+    "verification_status": "primary_source = read in the publication itself; secondary_source = reported by secondary sources, not yet checked against the publication; needs_verification = to be confirmed before relying on it.",
+    "recommendation": "recommended_default / recommended are recorded only where the publication itself recommends the algorithm; approval status and recommendation are independent.",
+    "profile_defaults": "Each profile names a default algorithm per purpose (cipher, kem, signature, mac, blind_index, kdf, key_wrap, file_hash), used when a key version is provisioned without naming an algorithm. A default must be enabled in the profile and match the purpose.",
+    "setting_revisions": "A pack may revise a preloaded setting. The import applies a revision only where the setting still holds the value the library preloaded (its reason begins with \"Preloaded default\"); settings changed by the organization are left as they are. Each applied revision increments record_version and is snapshotted in the history table."
+  },
+  "authorities": [
+    {
+      "short_name": "NIST",
+      "name": "National Institute of Standards and Technology",
+      "jurisdiction": "United States",
+      "authority_type": "standards_body",
+      "website_url": "https://www.nist.gov/"
+    },
+    {
+      "short_name": "EOP",
+      "name": "Executive Office of the President (The White House)",
+      "jurisdiction": "United States",
+      "authority_type": "government_executive",
+      "website_url": "https://www.whitehouse.gov/"
+    },
+    {
+      "short_name": "OMB",
+      "name": "Office of Management and Budget",
+      "jurisdiction": "United States",
+      "authority_type": "government_executive",
+      "website_url": "https://www.whitehouse.gov/omb/"
+    },
+    {
+      "short_name": "RBI",
+      "name": "Reserve Bank of India",
+      "jurisdiction": "India",
+      "authority_type": "statutory_regulator",
+      "website_url": "https://www.rbi.org.in/"
+    },
+    {
+      "short_name": "CERT-IN",
+      "name": "Indian Computer Emergency Response Team",
+      "jurisdiction": "India",
+      "authority_type": "national_cybersecurity_agency",
+      "website_url": "https://www.cert-in.org.in/"
+    },
+    {
+      "short_name": "EU",
+      "name": "European Commission and NIS Cooperation Group",
+      "jurisdiction": "European Union",
+      "authority_type": "supranational_body",
+      "website_url": "https://digital-strategy.ec.europa.eu/"
+    },
+    {
+      "short_name": "BSI",
+      "name": "Federal Office for Information Security (Bundesamt für Sicherheit in der Informationstechnik)",
+      "jurisdiction": "Germany",
+      "authority_type": "national_cybersecurity_agency",
+      "website_url": "https://www.bsi.bund.de/"
+    },
+    {
+      "short_name": "NCSC-UK",
+      "name": "National Cyber Security Centre",
+      "jurisdiction": "United Kingdom",
+      "authority_type": "national_cybersecurity_agency",
+      "website_url": "https://www.ncsc.gov.uk/"
+    },
+    {
+      "short_name": "CSA-SG",
+      "name": "Cyber Security Agency of Singapore",
+      "jurisdiction": "Singapore",
+      "authority_type": "national_cybersecurity_agency",
+      "website_url": "https://www.csa.gov.sg/"
+    },
+    {
+      "short_name": "MAS",
+      "name": "Monetary Authority of Singapore",
+      "jurisdiction": "Singapore",
+      "authority_type": "statutory_regulator",
+      "website_url": "https://www.mas.gov.sg/"
+    },
+    {
+      "short_name": "DST",
+      "name": "Department of Science and Technology",
+      "jurisdiction": "India",
+      "authority_type": "government_executive",
+      "website_url": "https://dst.gov.in/"
+    }
+  ],
+  "publications": [
+    {
+      "short_ref": "FIPS 203",
+      "authority": "NIST",
+      "title": "Module-Lattice-Based Key-Encapsulation Mechanism Standard",
+      "publication_type": "standard",
+      "publication_category": "cryptographic_baseline",
+      "legal_force": "binding_within_scope",
+      "applicability_scope": "Mandatory for US federal agencies; reference baseline elsewhere",
+      "lifecycle_status": "final",
+      "publication_date": "2024-08-13",
+      "publication_date_precision": "day",
+      "effective_date": "2024-08-14",
+      "url": "https://doi.org/10.6028/NIST.FIPS.203",
+      "verification_status": "secondary_source"
+    },
+    {
+      "short_ref": "FIPS 204",
+      "authority": "NIST",
+      "title": "Module-Lattice-Based Digital Signature Standard",
+      "publication_type": "standard",
+      "publication_category": "cryptographic_baseline",
+      "legal_force": "binding_within_scope",
+      "applicability_scope": "Mandatory for US federal agencies; reference baseline elsewhere",
+      "lifecycle_status": "final",
+      "publication_date": "2024-08-13",
+      "publication_date_precision": "day",
+      "effective_date": "2024-08-14",
+      "url": "https://doi.org/10.6028/NIST.FIPS.204",
+      "verification_status": "secondary_source"
+    },
+    {
+      "short_ref": "FIPS 205",
+      "authority": "NIST",
+      "title": "Stateless Hash-Based Digital Signature Standard",
+      "publication_type": "standard",
+      "publication_category": "cryptographic_baseline",
+      "legal_force": "binding_within_scope",
+      "applicability_scope": "Mandatory for US federal agencies; reference baseline elsewhere",
+      "lifecycle_status": "final",
+      "publication_date": "2024-08-13",
+      "publication_date_precision": "day",
+      "effective_date": "2024-08-14",
+      "url": "https://doi.org/10.6028/NIST.FIPS.205",
+      "verification_status": "secondary_source"
+    },
+    {
+      "short_ref": "NIST IR 8547",
+      "authority": "NIST",
+      "title": "Transition to Post-Quantum Cryptography Standards",
+      "publication_type": "report",
+      "publication_category": "transition_guidance",
+      "legal_force": "advisory",
+      "applicability_scope": "Transition timeline for NIST standards and guidelines",
+      "lifecycle_status": "final",
+      "publication_date": "2026-10-27",
+      "publication_date_precision": "day",
+      "url": "https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf",
+      "verification_status": "primary_source",
+      "notes": "Content read from the published PDF (October 2026). Publication day per NIST news release."
+    },
+    {
+      "short_ref": "EO 14412",
+      "authority": "EOP",
+      "title": "Securing the Nation Against Advanced Cryptographic Attacks",
+      "publication_type": "executive_order",
+      "publication_category": "binding_mandate",
+      "legal_force": "binding_within_scope",
+      "applicability_scope": "US federal agencies",
+      "lifecycle_status": "final",
+      "publication_date": "2026-06-22",
+      "publication_date_precision": "day",
+      "effective_date": "2026-06-22",
+      "url": "https://www.federalregister.gov/documents/2026/06/25/2026-12909/securing-the-nation-against-advanced-cryptographic-attacks",
+      "verification_status": "secondary_source",
+      "notes": "Published in the Federal Register on 2026-06-25."
+    },
+    {
+      "short_ref": "OMB M-26-15",
+      "authority": "OMB",
+      "title": "Execution of the Migration to Post-Quantum Cryptography",
+      "publication_type": "memorandum",
+      "publication_category": "binding_mandate",
+      "legal_force": "binding_within_scope",
+      "applicability_scope": "US federal civilian agencies (not national security systems)",
+      "lifecycle_status": "final",
+      "publication_date": "2026-06-24",
+      "publication_date_precision": "day",
+      "url": "https://www.whitehouse.gov/wp-content/uploads/2026/06/M-26-15-Execution-of-the-Migration-to-Post-Quantum-Cryptography.pdf",
+      "verification_status": "secondary_source",
+      "notes": "Migration deadlines confirmed by NIST IR 8547 Section 4."
+    },
+    {
+      "short_ref": "EO 14306",
+      "authority": "EOP",
+      "title": "Sustaining Select Efforts to Strengthen the Nation's Cybersecurity and Amending Executive Order 13694 and Executive Order 14144",
+      "publication_type": "executive_order",
+      "publication_category": "binding_mandate",
+      "legal_force": "binding_within_scope",
+      "applicability_scope": "US federal agencies",
+      "lifecycle_status": "final",
+      "publication_date": "2025-06-06",
+      "publication_date_precision": "day",
+      "url": "https://www.federalregister.gov/documents/2025/06/11/2025-10804/sustaining-select-efforts-to-strengthen-the-nations-cybersecurity-and-amending-executive-order-13694",
+      "verification_status": "secondary_source",
+      "notes": "TLS 1.3 requirement confirmed by NIST IR 8547 Section 4."
+    },
+    {
+      "short_ref": "RBI Q-SAFE",
+      "authority": "RBI",
+      "title": "Report of the Expert Committee on Quantum-Safe Transition (Q-SAFE): SETU Framework",
+      "publication_type": "report",
+      "publication_category": "proposed",
+      "legal_force": "not_yet_in_force",
+      "applicability_scope": "RBI-regulated entities (as recommended)",
+      "lifecycle_status": "consultation",
+      "publication_date": "2026-12-09",
+      "publication_date_precision": "day",
+      "url": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64154",
+      "verification_status": "secondary_source",
+      "notes": "Expert committee recommendations released for public comment until 2026-12-22; not binding RBI directions. Exact report title to be confirmed."
+    },
+    {
+      "short_ref": "CERT-In BOM Guidelines v2.0",
+      "authority": "CERT-IN",
+      "title": "Technical Guidelines on SBOM, QBOM & CBOM, AIBOM and HBOM (Version 2.0)",
+      "publication_type": "technical_guideline",
+      "publication_category": "transition_guidance",
+      "legal_force": "advisory",
+      "applicability_scope": "Government, public sector and essential services organizations, software exporters and the software services industry (recommended)",
+      "lifecycle_status": "final",
+      "publication_date": "2025-07-09",
+      "publication_date_precision": "day",
+      "verification_status": "primary_source",
+      "notes": "Version 2.0 dated 09.07.2025. Advisory: departments and organizations are 'encouraged' to make SBOMs a mandatory practice in procurement, and it is 'recommended' that government, public sector and essential services organizations require them.",
+      "url": "https://www.cert-in.org.in/PDF/TechnicalGuidelines-on-SBOM,QBOM&CBOM,AIBOM_and_HBOM_ver2.0.pdf"
+    },
+    {
+      "short_ref": "EU PQC Roadmap",
+      "authority": "EU",
+      "title": "A Coordinated Implementation Roadmap for the Transition to Post-Quantum Cryptography",
+      "publication_type": "roadmap",
+      "publication_category": "transition_guidance",
+      "legal_force": "advisory",
+      "applicability_scope": "EU Member States",
+      "lifecycle_status": "final",
+      "publication_date": "2025-06-23",
+      "publication_date_precision": "day",
+      "url": "https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography",
+      "verification_status": "secondary_source"
+    },
+    {
+      "short_ref": "BSI TR-02102-1",
+      "authority": "BSI",
+      "title": "Cryptographic Mechanisms: Recommendations and Key Lengths",
+      "publication_type": "technical_guideline",
+      "publication_category": "cryptographic_baseline",
+      "legal_force": "de_facto",
+      "applicability_scope": "German federal administration and organizations adopting it by contract or sector rules",
+      "lifecycle_status": "final",
+      "publication_date": "2025-12-31",
+      "publication_date_precision": "year",
+      "url": "https://www.bsi.bund.de/",
+      "verification_status": "needs_verification",
+      "notes": "No algorithm rules recorded yet: BSI's hybrid requirement for non-hash-based PQC is reported only by secondary sources and must be confirmed against the current TR-02102-1 version."
+    },
+    {
+      "short_ref": "NCSC PQC Migration Timelines",
+      "authority": "NCSC-UK",
+      "title": "Timelines for migration to post-quantum cryptography",
+      "publication_type": "guidance",
+      "publication_category": "transition_guidance",
+      "legal_force": "advisory",
+      "applicability_scope": "UK organizations; benchmark unless adopted by a regulator such as the FCA or PRA",
+      "lifecycle_status": "final",
+      "publication_date": "2025-03-20",
+      "publication_date_precision": "day",
+      "url": "https://www.ncsc.gov.uk/guidance/pqc-migration-timelines",
+      "verification_status": "needs_verification"
+    },
+    {
+      "short_ref": "CSA Quantum-Safe Advisory",
+      "authority": "CSA-SG",
+      "title": "Advisory on Quantum-Safe Migration for Organisations",
+      "publication_type": "guidance",
+      "publication_category": "transition_guidance",
+      "legal_force": "advisory",
+      "applicability_scope": "Critical information infrastructure owners and other organizations in Singapore",
+      "lifecycle_status": "final",
+      "publication_date": "2026-10-31",
+      "publication_date_precision": "month",
+      "url": "https://www.csa.gov.sg/alerts-and-advisories/advisories/advisory-on-quantum-safe-migration-for-organisations/",
+      "verification_status": "secondary_source",
+      "notes": "Read together with the CSA Quantum-Safe Migration Handbook (July 2026)."
+    },
+    {
+      "short_ref": "MAS Quantum-Safe Consultation",
+      "authority": "MAS",
+      "title": "Consultation Paper on Circular on Quantum-Safe Migration and Timelines",
+      "publication_type": "consultation",
+      "publication_category": "proposed",
+      "legal_force": "not_yet_in_force",
+      "applicability_scope": "Financial institutions in Singapore (proposed)",
+      "lifecycle_status": "consultation",
+      "publication_date": "2026-12-31",
+      "publication_date_precision": "year",
+      "verification_status": "secondary_source",
+      "notes": "Consultation closed 2026-11-23; the proposed circular is described as not legally binding. Exact title and publication date to be confirmed."
+    },
+    {
+      "short_ref": "RBI Q-SAFE Report",
+      "authority": "RBI",
+      "title": "Report of the Expert Committee on Quantum Secure and Adaptive Financial Ecosystem (Q-SAFE) on Quantum Technology",
+      "publication_type": "report",
+      "publication_category": "proposed",
+      "legal_force": "not_yet_in_force",
+      "applicability_scope": "RBI-regulated entities (as recommended)",
+      "lifecycle_status": "consultation",
+      "publication_date": "2026-12-09",
+      "publication_date_precision": "day",
+      "url": "https://www.rbi.org.in/scripts/PublicationReportDetails.aspx?UrlPage=&ID=1330",
+      "verification_status": "primary_source",
+      "notes": "Title, date (9 December 2026) and public feedback until 22 December 2026 checked against RBI press release 2026-2027/1676. Committee recommendations, not binding RBI directions. Milestones and requirements below are still as reported.",
+      "supersedes": "RBI Q-SAFE"
+    },
+    {
+      "short_ref": "DST Quantum-Safe Roadmap",
+      "authority": "DST",
+      "title": "Report on Quantum-Safe Ecosystem in India: Roadmap to Quantum Resiliency",
+      "publication_type": "roadmap",
+      "publication_category": "transition_guidance",
+      "legal_force": "advisory",
+      "applicability_scope": "Critical information infrastructure sectors and other enterprises in India; sectoral regulators set binding timelines",
+      "lifecycle_status": "final",
+      "publication_date": "2026-05-31",
+      "publication_date_precision": "month",
+      "url": "https://www.dst.gov.in/static/uploads/2026/07/dba5f97fa8f4c8db5ef668306548a470.pdf",
+      "verification_status": "primary_source",
+      "notes": "Task Force under the National Quantum Mission, chaired by the CEO of C-DOT, with sub-groups led by TEC (testing and certification) and DSCI (migration). 'It does not constitute a legal or regulatory mandate. Adoption, timelines, and enforcement may be determined by the respective sectoral regulators and competent authorities.'"
+    },
+    {
+      "short_ref": "CERT-In CIAD-2026-0063",
+      "authority": "CERT-IN",
+      "title": "Advancing Cryptographic Security in the Era of Artificial Intelligence (AI) and Quantum Computing",
+      "publication_type": "guidance",
+      "publication_category": "transition_guidance",
+      "legal_force": "advisory",
+      "applicability_scope": "Organizations, particularly critical information infrastructure operators and holders of data needing long-term confidentiality; website operators, hosting providers and certification authorities",
+      "lifecycle_status": "final",
+      "publication_date": "2026-12-04",
+      "publication_date_precision": "day",
+      "url": "https://www.cert-in.org.in/s2cMainServlet?pageid=PUBVLNOTES02&VLCODE=CIAD-2026-0063",
+      "verification_status": "primary_source",
+      "notes": "Advisory CIAD-2026-0063, severity Critical. Four phases (immediate, near, mid and long term) without calendar dates. Also suggests AES-256 for database encryption and key wrapping, SHA-384 or SHA-512, and LMS or XMSS (SP 800-208) for firmware and code signing, and running the suggested algorithms in hybrid with classical ones during the transition."
+    }
+  ],
+  "algorithm_rules": [
+    {
+      "publication": "FIPS 203",
+      "algorithm_name": "ML-KEM-768",
+      "rule_status": "approved",
+      "effective_from": "2024-08-14",
+      "source_reference": "FIPS 203",
+      "verification_status": "secondary_source",
+      "notes": "NIST IR 8547 Section 4.1.2 recommends ML-KEM-768 as the default parameter set."
+    },
+    {
+      "publication": "FIPS 203",
+      "algorithm_name": "ML-KEM-1024",
+      "rule_status": "approved",
+      "effective_from": "2024-08-14",
+      "source_reference": "FIPS 203",
+      "verification_status": "secondary_source"
+    },
+    {
+      "publication": "FIPS 204",
+      "algorithm_name": "ML-DSA-65",
+      "rule_status": "approved",
+      "effective_from": "2024-08-14",
+      "source_reference": "FIPS 204",
+      "verification_status": "secondary_source"
+    },
+    {
+      "publication": "FIPS 204",
+      "algorithm_name": "ML-DSA-87",
+      "rule_status": "approved",
+      "effective_from": "2024-08-14",
+      "source_reference": "FIPS 204",
+      "verification_status": "secondary_source"
+    },
+    {
+      "publication": "FIPS 205",
+      "algorithm_name": "SLH-DSA-SHA2-128s",
+      "rule_status": "approved",
+      "effective_from": "2024-08-14",
+      "source_reference": "FIPS 205",
+      "verification_status": "secondary_source"
+    },
+    {
+      "publication": "FIPS 205",
+      "algorithm_name": "SLH-DSA-SHA2-192s",
+      "rule_status": "approved",
+      "effective_from": "2024-08-14",
+      "source_reference": "FIPS 205",
+      "verification_status": "secondary_source"
+    },
+    {
+      "publication": "FIPS 205",
+      "algorithm_name": "SLH-DSA-SHA2-256s",
+      "rule_status": "approved",
+      "effective_from": "2024-08-14",
+      "source_reference": "FIPS 205",
+      "verification_status": "secondary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "ML-KEM-768",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.2, Table 5",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "ML-KEM-768",
+      "revision": 2,
+      "rule_status": "acceptable",
+      "recommendation": "recommended_default",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.2 (\"NIST recommends using ML-KEM-768 as the default parameter set\")",
+      "supersedes": "NIST IR 8547|ML-KEM-768|2026-10-27",
+      "verification_status": "primary_source",
+      "notes": "Supersedes revision 1 to record NIST's default recommendation; status unchanged."
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "ML-KEM-1024",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.2, Table 5",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "ML-DSA-65",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.1, Table 3",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "ML-DSA-87",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.1, Table 3",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "SLH-DSA-SHA2-128s",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.1, Table 3",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "SLH-DSA-SHA2-192s",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.1, Table 3",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "SLH-DSA-SHA2-256s",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.1, Table 3",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "X25519MLKEM768",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Sections 3.2.1 and 4.1.2",
+      "verification_status": "primary_source",
+      "notes": "Composite key establishment is FIPS 140-validatable when at least one input comes from an approved scheme, even if other inputs are disallowed."
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "MLDSA65-Ed25519-SHA512",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 3.2.2",
+      "verification_status": "primary_source",
+      "notes": "Dual signatures are accommodated provided at least one component algorithm is NIST-approved; all components must verify."
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "MLDSA87-ECDSA-P384-SHA512",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 3.2.2",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "MLDSA87-Ed448-SHAKE256",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 3.2.2",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "AES-256-CTR",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.3, Table 6 (AES-256, Category 5); mode per SP 800-38A",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "AES-256-KW",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.3, Table 6 (AES-256); mode per SP 800-38F",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "HMAC-SHA256",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.3 (approved symmetric primitives with at least 128 bits of classical security)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "HMAC-SHA384",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.3",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "HMAC-SHA512",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.3",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "KMAC256",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.3 (XOFs, SP 800-185)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "HKDF-SHA-256",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.3 (KDFs, SP 800-56C)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "SHA-256",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.3, Table 8",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "SHA-384",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.3, Table 8",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "SHA-512",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.3, Table 8",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "Ed25519",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.1, Table 2 (EdDSA)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "Ed25519",
+      "rule_status": "deprecated",
+      "effective_from": "2031-01-01",
+      "source_reference": "Section 4.1.1, Table 2 (EdDSA: deprecated after 2030)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "Ed25519",
+      "rule_status": "disallowed",
+      "effective_from": "2036-01-01",
+      "source_reference": "Section 4.1.1, Table 2 (EdDSA: disallowed after 2035)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "Ed448",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.1, Table 2 (EdDSA)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "Ed448",
+      "rule_status": "deprecated",
+      "effective_from": "2031-01-01",
+      "source_reference": "Section 4.1.1, Table 2 (EdDSA: deprecated after 2030)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "Ed448",
+      "rule_status": "disallowed",
+      "effective_from": "2036-01-01",
+      "source_reference": "Section 4.1.1, Table 2 (EdDSA: disallowed after 2035)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "ECDSA-P384",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.1, Table 2 (ECDSA)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "ECDSA-P384",
+      "rule_status": "deprecated",
+      "effective_from": "2031-01-01",
+      "source_reference": "Section 4.1.1, Table 2 (ECDSA: deprecated after 2030)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "ECDSA-P384",
+      "rule_status": "disallowed",
+      "effective_from": "2036-01-01",
+      "source_reference": "Section 4.1.1, Table 2 (ECDSA: disallowed after 2035)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "RSA-4096",
+      "rule_status": "acceptable",
+      "effective_from": "2026-10-27",
+      "source_reference": "Section 4.1.1, Table 2 (RSA)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "RSA-4096",
+      "rule_status": "deprecated",
+      "effective_from": "2031-01-01",
+      "source_reference": "Section 4.1.1, Table 2 (RSA: deprecated after 2030)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "NIST IR 8547",
+      "algorithm_name": "RSA-4096",
+      "rule_status": "disallowed",
+      "effective_from": "2036-01-01",
+      "source_reference": "Section 4.1.1, Table 2 (RSA: disallowed after 2035)",
+      "verification_status": "primary_source"
+    },
+    {
+      "publication": "CERT-In CIAD-2026-0063",
+      "algorithm_name": "ML-KEM-1024",
+      "rule_status": "approved",
+      "recommendation": "recommended",
+      "effective_from": "2026-12-04",
+      "source_reference": "Suggested Algorithms for Migration",
+      "verification_status": "primary_source",
+      "notes": "Suggested for VPN, service-to-service mTLS and partner links; X25519MLKEM768 for browser-facing services until clients support ML-KEM-1024."
+    },
+    {
+      "publication": "CERT-In CIAD-2026-0063",
+      "algorithm_name": "ML-DSA-87",
+      "rule_status": "approved",
+      "recommendation": "recommended",
+      "effective_from": "2026-12-04",
+      "source_reference": "Suggested Algorithms for Migration",
+      "verification_status": "primary_source",
+      "notes": "Suggested for new internal roots and CAs, document e-signing, and SSO or identity tokens."
+    },
+    {
+      "publication": "CERT-In CIAD-2026-0063",
+      "algorithm_name": "SHA-384",
+      "rule_status": "approved",
+      "recommendation": "recommended",
+      "effective_from": "2026-12-04",
+      "source_reference": "Suggested Algorithms for Migration",
+      "verification_status": "primary_source",
+      "notes": "Suggested hash (SHA-384 or SHA-512)."
+    },
+    {
+      "publication": "CERT-In CIAD-2026-0063",
+      "algorithm_name": "SHA-512",
+      "rule_status": "approved",
+      "recommendation": "recommended",
+      "effective_from": "2026-12-04",
+      "source_reference": "Suggested Algorithms for Migration",
+      "verification_status": "primary_source",
+      "notes": "Suggested hash (SHA-384 or SHA-512)."
+    }
+  ],
+  "milestones": [
+    {
+      "key": "nist-deprecation",
+      "publication": "NIST IR 8547",
+      "milestone_type": "deprecation",
+      "scope": "Quantum-vulnerable public-key algorithms (RSA, ECDSA, EdDSA, finite-field and elliptic-curve DH and MQV)",
+      "due_date": "2030-12-31",
+      "due_date_precision": "day",
+      "description": "Deprecated after 2030 under NIST standards and guidelines.",
+      "source_reference": "Section 4; Tables 2 and 4",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "nist-disallowance",
+      "publication": "NIST IR 8547",
+      "milestone_type": "disallowance",
+      "scope": "Quantum-vulnerable public-key algorithms",
+      "due_date": "2035-12-31",
+      "due_date_precision": "day",
+      "description": "Disallowed after 2035 under NIST standards and guidelines; overall federal migration target (NSM-10).",
+      "source_reference": "Section 4; Tables 2 and 4",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "omb-migration-plans",
+      "publication": "OMB M-26-15",
+      "milestone_type": "migration_plan",
+      "scope": "US federal agencies",
+      "due_date": "2026-10-22",
+      "due_date_precision": "day",
+      "description": "Agency PQC migration plans to OMB and ONCD within 120 days.",
+      "source_reference": "M-26-15 (as reported)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "omb-hva-key-establishment",
+      "publication": "OMB M-26-15",
+      "milestone_type": "key_establishment_migrated",
+      "scope": "High value assets, high impact systems, and other systems with highly sensitive data",
+      "due_date": "2030-12-31",
+      "due_date_precision": "day",
+      "description": "Adopt post-quantum cryptography for key establishment.",
+      "source_reference": "Confirmed by NIST IR 8547 Section 4",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "omb-hva-signatures",
+      "publication": "OMB M-26-15",
+      "milestone_type": "signatures_migrated",
+      "scope": "High value assets and high impact systems",
+      "due_date": "2031-12-31",
+      "due_date_precision": "day",
+      "description": "Adopt post-quantum cryptography for digital signatures.",
+      "source_reference": "Confirmed by NIST IR 8547 Section 4",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "eo14412-cbom-guidance",
+      "publication": "EO 14412",
+      "milestone_type": "cbom_inventory",
+      "scope": "US federal guidance (CISA with NIST)",
+      "due_date": "2027-03-19",
+      "due_date_precision": "day",
+      "description": "Public guidance on minimum elements of a cryptographic bill of materials, within 270 days of the order.",
+      "source_reference": "EO 14412 (270-day CBOM provision, as reported)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "eo14306-tls13",
+      "publication": "EO 14306",
+      "milestone_type": "other",
+      "scope": "US federal agencies",
+      "due_date": "2030-01-02",
+      "due_date_precision": "day",
+      "description": "Support TLS 1.3 or a successor version.",
+      "source_reference": "Confirmed by NIST IR 8547 Section 4",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "rbi-foundational-readiness",
+      "publication": "RBI Q-SAFE",
+      "milestone_type": "cbom_inventory",
+      "scope": "RBI-regulated entities (recommended)",
+      "due_date": "2027-12-31",
+      "due_date_precision": "month",
+      "description": "Foundational quantum readiness: governance, cryptographic inventory / CBOM baseline of critical systems, vendor PQC disclosures.",
+      "source_reference": "Q-SAFE report (as reported)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "rbi-pqc-adoption",
+      "publication": "RBI Q-SAFE",
+      "milestone_type": "migration_completed",
+      "scope": "RBI-regulated entities (recommended)",
+      "due_date": "2029-12-31",
+      "due_date_precision": "year",
+      "description": "Wider post-quantum cryptography adoption across the financial sector.",
+      "source_reference": "Q-SAFE report (as reported)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "eu-start-transition",
+      "publication": "EU PQC Roadmap",
+      "milestone_type": "migration_plan",
+      "scope": "EU Member States",
+      "due_date": "2026-12-31",
+      "due_date_precision": "day",
+      "description": "Start the transition: national plans and cryptographic inventories.",
+      "source_reference": "Roadmap milestones (Commission press release)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "eu-high-risk",
+      "publication": "EU PQC Roadmap",
+      "milestone_type": "migration_completed",
+      "scope": "High-risk use cases, including critical infrastructure",
+      "due_date": "2030-12-31",
+      "due_date_precision": "day",
+      "description": "Migration completed for high-risk use cases.",
+      "source_reference": "Roadmap milestones (Commission press release)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "eu-medium-risk",
+      "publication": "EU PQC Roadmap",
+      "milestone_type": "migration_completed",
+      "scope": "Medium-risk use cases (and as many low-risk as feasible)",
+      "due_date": "2035-12-31",
+      "due_date_precision": "day",
+      "description": "Migration completed for medium-risk use cases.",
+      "source_reference": "Roadmap milestones (secondary summaries)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "ncsc-discovery-plan",
+      "publication": "NCSC PQC Migration Timelines",
+      "milestone_type": "migration_plan",
+      "scope": "UK organizations",
+      "due_date": "2028-12-31",
+      "due_date_precision": "year",
+      "description": "Define migration goals, complete discovery, and build an initial plan.",
+      "source_reference": "NCSC timelines",
+      "verification_status": "needs_verification"
+    },
+    {
+      "key": "ncsc-high-priority",
+      "publication": "NCSC PQC Migration Timelines",
+      "milestone_type": "migration_completed",
+      "scope": "Highest-priority migration activities",
+      "due_date": "2031-12-31",
+      "due_date_precision": "year",
+      "description": "Complete highest-priority migration activities.",
+      "source_reference": "NCSC timelines",
+      "verification_status": "needs_verification"
+    },
+    {
+      "key": "ncsc-complete",
+      "publication": "NCSC PQC Migration Timelines",
+      "milestone_type": "migration_completed",
+      "scope": "All systems",
+      "due_date": "2035-12-31",
+      "due_date_precision": "year",
+      "description": "Complete migration to post-quantum cryptography.",
+      "source_reference": "NCSC timelines",
+      "verification_status": "needs_verification"
+    },
+    {
+      "key": "csa-cii-plans",
+      "publication": "CSA Quantum-Safe Advisory",
+      "milestone_type": "migration_plan",
+      "scope": "Critical information infrastructure owners",
+      "due_date": "2027-03-31",
+      "due_date_precision": "month",
+      "description": "Submit quantum-safe migration plans.",
+      "source_reference": "CSA Handbook (July 2026, as reported)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "csa-new-systems",
+      "publication": "CSA Quantum-Safe Advisory",
+      "milestone_type": "other",
+      "scope": "New digital systems",
+      "due_date": "2028-12-31",
+      "due_date_precision": "year",
+      "description": "New digital systems support quantum-safe cryptography.",
+      "source_reference": "Vendor summary of the CSA Handbook",
+      "verification_status": "needs_verification"
+    },
+    {
+      "key": "csa-cii-migrated",
+      "publication": "CSA Quantum-Safe Advisory",
+      "milestone_type": "migration_completed",
+      "scope": "Critical information infrastructure systems",
+      "due_date": "2031-12-31",
+      "due_date_precision": "day",
+      "description": "Migration of CII systems completed.",
+      "source_reference": "CSA advisory (October 2026)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "csa-others",
+      "publication": "CSA Quantum-Safe Advisory",
+      "milestone_type": "migration_completed",
+      "scope": "Other organizations exposed to quantum risks (encouraged)",
+      "due_date": "2035-12-31",
+      "due_date_precision": "year",
+      "description": "Encouraged to complete migration.",
+      "source_reference": "CSA advisory (October 2026)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "mas-cii-plans",
+      "publication": "MAS Quantum-Safe Consultation",
+      "milestone_type": "migration_plan",
+      "scope": "CII owners, D-SIBs, and NETS (proposed)",
+      "due_date": "2027-06-30",
+      "due_date_precision": "day",
+      "description": "Submit a quantum-safe migration plan to MAS.",
+      "source_reference": "Consultation paper (as reported)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "mas-fi-plans",
+      "publication": "MAS Quantum-Safe Consultation",
+      "milestone_type": "migration_plan",
+      "scope": "All financial institutions (proposed)",
+      "due_date": "2027-12-31",
+      "due_date_precision": "day",
+      "description": "Develop a quantum-safe migration plan.",
+      "source_reference": "Consultation paper (as reported)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "mas-cii-migrated",
+      "publication": "MAS Quantum-Safe Consultation",
+      "milestone_type": "migration_completed",
+      "scope": "Financial-sector CII systems (proposed)",
+      "due_date": "2029-12-31",
+      "due_date_precision": "day",
+      "description": "Migration of CII systems completed.",
+      "source_reference": "Consultation paper (as reported)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "mas-remaining",
+      "publication": "MAS Quantum-Safe Consultation",
+      "milestone_type": "migration_completed",
+      "scope": "Remaining financial-institution systems (proposed)",
+      "due_date": "2034-12-31",
+      "due_date_precision": "day",
+      "description": "Migration of remaining systems completed.",
+      "source_reference": "Consultation paper (as reported)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "rbi-qsafe-foundational-readiness",
+      "publication": "RBI Q-SAFE Report",
+      "milestone_type": "cbom_inventory",
+      "scope": "RBI-regulated entities (recommended)",
+      "due_date": "2027-12-31",
+      "due_date_precision": "month",
+      "description": "Foundational quantum readiness: governance, cryptographic inventory / CBOM baseline of critical systems, vendor PQC disclosures.",
+      "source_reference": "Q-SAFE report (as reported)",
+      "verification_status": "secondary_source",
+      "supersedes": "rbi-foundational-readiness"
+    },
+    {
+      "key": "rbi-qsafe-pqc-adoption",
+      "publication": "RBI Q-SAFE Report",
+      "milestone_type": "migration_completed",
+      "scope": "RBI-regulated entities (recommended)",
+      "due_date": "2029-12-31",
+      "due_date_precision": "year",
+      "description": "Wider post-quantum cryptography adoption across the financial sector.",
+      "source_reference": "Q-SAFE report (as reported)",
+      "verification_status": "secondary_source",
+      "supersedes": "rbi-pqc-adoption"
+    },
+    {
+      "key": "dst-cii-foundations",
+      "publication": "DST Quantum-Safe Roadmap",
+      "milestone_type": "cbom_inventory",
+      "scope": "Critical information infrastructure: government, strategic, defence, power, telecom, transport, and banking, financial services and insurance",
+      "due_date": "2027-12-31",
+      "due_date_precision": "year",
+      "description": "Milestone 1, Build Foundations: governance, cryptographic inventory and quantum risk assessment, pilots, PQC or hybrid signatures for critical software, PQC readiness and phased CBOMs in procurement.",
+      "source_reference": "Section 7.0, Phased Milestones (pp. 32-33); Section 9.0 (p. 36)",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "dst-cii-high-priority",
+      "publication": "DST Quantum-Safe Roadmap",
+      "milestone_type": "other",
+      "scope": "Critical information infrastructure: government, strategic, defence, power, telecom, transport, and banking, financial services and insurance",
+      "due_date": "2028-12-31",
+      "due_date_precision": "year",
+      "description": "Milestone 2, Migrate High-Priority Systems: full migration programmes, no new classical-only deployments, PKI, HSMs, KMS and libraries upgraded, PQC-capable digital signatures.",
+      "source_reference": "Section 7.0, Phased Milestones (pp. 32-33); Section 9.0 (p. 36)",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "dst-cii-full-adoption",
+      "publication": "DST Quantum-Safe Roadmap",
+      "milestone_type": "migration_completed",
+      "scope": "Critical information infrastructure: government, strategic, defence, power, telecom, transport, and banking, financial services and insurance",
+      "due_date": "2029-12-31",
+      "due_date_precision": "year",
+      "description": "Milestone 3, Full PQC Adoption: enterprise-wide PQC or hybrid adoption, PQC-only trust chains, all digital signatures quantum-safe.",
+      "source_reference": "Section 7.0, Phased Milestones (pp. 32-33); Section 9.0 (p. 36)",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "dst-enterprise-foundations",
+      "publication": "DST Quantum-Safe Roadmap",
+      "milestone_type": "cbom_inventory",
+      "scope": "Other enterprises",
+      "due_date": "2028-12-31",
+      "due_date_precision": "year",
+      "description": "Milestone 1, Build Foundations: governance, cryptographic inventory and quantum risk assessment, pilots, PQC or hybrid signatures for critical software, PQC readiness and phased CBOMs in procurement.",
+      "source_reference": "Section 7.0, Phased Milestones (pp. 32-33); Section 9.0 (p. 36)",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "dst-enterprise-high-priority",
+      "publication": "DST Quantum-Safe Roadmap",
+      "milestone_type": "other",
+      "scope": "Other enterprises",
+      "due_date": "2030-12-31",
+      "due_date_precision": "year",
+      "description": "Milestone 2, Migrate High-Priority Systems: full migration programmes, no new classical-only deployments, PKI, HSMs, KMS and libraries upgraded, PQC-capable digital signatures.",
+      "source_reference": "Section 7.0, Phased Milestones (pp. 32-33); Section 9.0 (p. 36)",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "dst-enterprise-full-adoption",
+      "publication": "DST Quantum-Safe Roadmap",
+      "milestone_type": "migration_completed",
+      "scope": "Other enterprises",
+      "due_date": "2033-12-31",
+      "due_date_precision": "year",
+      "description": "Milestone 3, Full PQC Adoption: enterprise-wide PQC or hybrid adoption, PQC-only trust chains, all digital signatures quantum-safe.",
+      "source_reference": "Section 7.0, Phased Milestones (pp. 32-33); Section 9.0 (p. 36)",
+      "verification_status": "primary_source"
+    }
+  ],
+  "requirements": [
+    {
+      "key": "rbi-crypto-agility",
+      "publication": "RBI Q-SAFE",
+      "requirement_type": "governance",
+      "description": "Modular, configurable cryptographic systems that allow algorithms, protocols, keys, and certificates to be replaced without extensive application changes (Pillar 3).",
+      "source_reference": "Q-SAFE Pillar 3 (as reported)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "rbi-procurement",
+      "publication": "RBI Q-SAFE",
+      "requirement_type": "vendor_disclosure",
+      "description": "Build PQC readiness, crypto-agility, and CBOM requirements into procurement and outsourcing.",
+      "source_reference": "Q-SAFE report (as reported)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "rbi-benchmarks",
+      "publication": "RBI Q-SAFE",
+      "requirement_type": "other",
+      "description": "Capacity and speed benchmarks before switching algorithms.",
+      "source_reference": "Q-SAFE Recommendation 13 (as reported)",
+      "verification_status": "secondary_source"
+    },
+    {
+      "key": "certin-cbom",
+      "publication": "CERT-In BOM Guidelines v2.0",
+      "requirement_type": "cbom_format",
+      "description": "Maintain a cryptographic bill of materials with the minimum elements defined in the guidelines.",
+      "source_reference": "Section 8.3, Table 8: Minimum Elements of QBOM & CBOM (p. 44)",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "rbi-qsafe-crypto-agility",
+      "publication": "RBI Q-SAFE Report",
+      "requirement_type": "governance",
+      "description": "Modular, configurable cryptographic systems that allow algorithms, protocols, keys, and certificates to be replaced without extensive application changes (Pillar 3).",
+      "source_reference": "Q-SAFE Pillar 3 (as reported)",
+      "verification_status": "secondary_source",
+      "supersedes": "rbi-crypto-agility"
+    },
+    {
+      "key": "rbi-qsafe-procurement",
+      "publication": "RBI Q-SAFE Report",
+      "requirement_type": "vendor_disclosure",
+      "description": "Build PQC readiness, crypto-agility, and CBOM requirements into procurement and outsourcing.",
+      "source_reference": "Q-SAFE report (as reported)",
+      "verification_status": "secondary_source",
+      "supersedes": "rbi-procurement"
+    },
+    {
+      "key": "rbi-qsafe-benchmarks",
+      "publication": "RBI Q-SAFE Report",
+      "requirement_type": "other",
+      "description": "Capacity and speed benchmarks before switching algorithms.",
+      "source_reference": "Q-SAFE Recommendation 13 (as reported)",
+      "verification_status": "secondary_source",
+      "supersedes": "rbi-benchmarks"
+    },
+    {
+      "key": "dst-vendor-cbom",
+      "publication": "DST Quantum-Safe Roadmap",
+      "requirement_type": "vendor_disclosure",
+      "description": "CBOM submissions from vendors, starting FY 2027-28.",
+      "source_reference": "Section 7.0, Milestone 1 (p. 32)",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "dst-asset-repository",
+      "publication": "DST Quantum-Safe Roadmap",
+      "requirement_type": "inventory",
+      "description": "Every ministry and regulator establishes and maintains a Cryptographic Asset Repository.",
+      "source_reference": "Section 6.0 (p. 31)",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "dst-no-classical-only",
+      "publication": "DST Quantum-Safe Roadmap",
+      "requirement_type": "other",
+      "description": "No new classical-only deployments, from Milestone 2.",
+      "source_reference": "Section 7.0, Milestone 2 (p. 32)",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "dst-crypto-agility",
+      "publication": "DST Quantum-Safe Roadmap",
+      "requirement_type": "governance",
+      "description": "Crypto-agility as a guiding principle, with continuous algorithm updates.",
+      "source_reference": "Section 7.0, Milestones 1 and 3 (pp. 32-33)",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "certin-adv-inventory",
+      "publication": "CERT-In CIAD-2026-0063",
+      "requirement_type": "inventory",
+      "description": "Comprehensive inventory of cryptographic assets (algorithms, certificates, keys and protocols); prioritize systems using RSA, Diffie-Hellman and ECC.",
+      "source_reference": "Recommended Security Measures",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "certin-adv-tls",
+      "publication": "CERT-In CIAD-2026-0063",
+      "requirement_type": "other",
+      "description": "TLS 1.3 with the hybrid group X25519MLKEM768 on TLS servers, load balancers and CDNs; P-384 key exchange as an interim measure; ECDSA P-384 or higher instead of P-256 in certificate chains.",
+      "source_reference": "Additional Measures, items a-e",
+      "verification_status": "primary_source"
+    },
+    {
+      "key": "certin-adv-agility",
+      "publication": "CERT-In CIAD-2026-0063",
+      "requirement_type": "governance",
+      "description": "Cryptographic agility across applications, hardware, firmware, network devices and security solutions.",
+      "source_reference": "Recommended Security Measures",
+      "verification_status": "primary_source"
+    }
+  ],
+  "profiles": [
+    {
+      "profile_name": "NIST_FIPS",
+      "description": "NIST baselines and US federal mandates; FIPS-validated modules required.",
+      "planning_lead_time_months": 18,
+      "require_validated_module": true,
+      "minimum_security_category": 3,
+      "publications": [
+        "FIPS 203",
+        "FIPS 204",
+        "FIPS 205",
+        "NIST IR 8547",
+        "EO 14412",
+        "OMB M-26-15",
+        "EO 14306"
+      ],
+      "algorithm_settings": "nist_default"
+    },
+    {
+      "profile_name": "RBI",
+      "description": "RBI Q-SAFE recommendations (proposed), the DST roadmap, CERT-In BOM guidelines and advisory CIAD-2026-0063, with NIST algorithm baselines.",
+      "planning_lead_time_months": 18,
+      "require_validated_module": false,
+      "minimum_security_category": 3,
+      "publications": [
+        "RBI Q-SAFE Report",
+        "CERT-In BOM Guidelines v2.0",
+        "CERT-In CIAD-2026-0063",
+        "DST Quantum-Safe Roadmap",
+        "FIPS 203",
+        "FIPS 204",
+        "FIPS 205",
+        "NIST IR 8547"
+      ],
+      "algorithm_settings": "nist_default",
+      "notes": "Q-SAFE findings and the DST roadmap are watch items until RBI or another regulator issues binding directions."
+    },
+    {
+      "profile_name": "EU_BSI_HYBRID",
+      "description": "EU coordinated roadmap with BSI-style hybrid use of non-hash-based PQC; NIST FIPS algorithms as the PQC components.",
+      "planning_lead_time_months": 18,
+      "require_validated_module": false,
+      "minimum_security_category": 3,
+      "publications": [
+        "EU PQC Roadmap",
+        "BSI TR-02102-1",
+        "FIPS 203",
+        "FIPS 204",
+        "FIPS 205",
+        "NIST IR 8547"
+      ],
+      "algorithm_settings": "hybrid_lattice",
+      "notes": "Hybrid-only settings for ML-KEM and ML-DSA are a deployment default pending verification of BSI TR-02102-1; SLH-DSA (hash-based) remains enabled standalone. NIST IR 8547 supplies the transition rules for hybrid and composite schemes and for symmetric algorithms until BSI algorithm rules are recorded."
+    },
+    {
+      "profile_name": "UK_NCSC",
+      "description": "UK NCSC migration timelines with NIST algorithm baselines.",
+      "planning_lead_time_months": 18,
+      "require_validated_module": false,
+      "minimum_security_category": 3,
+      "publications": [
+        "NCSC PQC Migration Timelines",
+        "FIPS 203",
+        "FIPS 204",
+        "FIPS 205",
+        "NIST IR 8547"
+      ],
+      "algorithm_settings": "nist_default"
+    },
+    {
+      "profile_name": "SG_CSA_MAS",
+      "description": "Singapore CSA guidance and the MAS consultation (proposed), with NIST algorithm baselines.",
+      "planning_lead_time_months": 18,
+      "require_validated_module": false,
+      "minimum_security_category": 3,
+      "publications": [
+        "CSA Quantum-Safe Advisory",
+        "MAS Quantum-Safe Consultation",
+        "FIPS 203",
+        "FIPS 204",
+        "FIPS 205",
+        "NIST IR 8547"
+      ],
+      "algorithm_settings": "nist_default",
+      "notes": "MAS findings are watch items until the circular is issued."
+    }
+  ],
+  "algorithm_setting_sets": {
+    "nist_default": {
+      "enabled": [
+        "AES-256-CTR",
+        "ML-KEM-768",
+        "ML-KEM-1024",
+        "X25519MLKEM768",
+        "ML-DSA-65",
+        "ML-DSA-87",
+        "SLH-DSA-SHA2-192s",
+        "SLH-DSA-SHA2-256s",
+        "MLDSA65-Ed25519-SHA512",
+        "MLDSA87-Ed448-SHAKE256",
+        "HMAC-SHA256",
+        "HMAC-SHA384",
+        "HMAC-SHA512",
+        "KMAC256",
+        "HKDF-SHA-256",
+        "AES-256-KW",
+        "SHA-256",
+        "SHA-384",
+        "SHA-512"
+      ],
+      "disabled": [
+        "XCHACHA20",
+        "X-WING",
+        "HQC-KEM",
+        "MLDSA87-ECDSA-P384-SHA512",
+        "Ed25519",
+        "RSA-4096",
+        "X25519",
+        "Ed448",
+        "ECDSA-P384",
+        "SLH-DSA-SHA2-128s"
+      ],
+      "defaults": {
+        "cipher": "AES-256-CTR",
+        "kem": "ML-KEM-768",
+        "signature": "ML-DSA-65",
+        "mac": "HMAC-SHA512",
+        "blind_index": "HMAC-SHA512",
+        "kdf": "HKDF-SHA-256",
+        "key_wrap": "AES-256-KW",
+        "file_hash": "SHA-512"
+      }
+    },
+    "hybrid_lattice": {
+      "enabled": [
+        "AES-256-CTR",
+        "X25519MLKEM768",
+        "SLH-DSA-SHA2-192s",
+        "SLH-DSA-SHA2-256s",
+        "MLDSA65-Ed25519-SHA512",
+        "MLDSA87-Ed448-SHAKE256",
+        "HMAC-SHA256",
+        "HMAC-SHA384",
+        "HMAC-SHA512",
+        "KMAC256",
+        "HKDF-SHA-256",
+        "AES-256-KW",
+        "SHA-256",
+        "SHA-384",
+        "SHA-512"
+      ],
+      "disabled": [
+        "ML-KEM-768",
+        "ML-KEM-1024",
+        "ML-DSA-65",
+        "ML-DSA-87",
+        "XCHACHA20",
+        "X-WING",
+        "HQC-KEM",
+        "MLDSA87-ECDSA-P384-SHA512",
+        "Ed25519",
+        "RSA-4096",
+        "X25519",
+        "Ed448",
+        "ECDSA-P384",
+        "SLH-DSA-SHA2-128s"
+      ],
+      "defaults": {
+        "cipher": "AES-256-CTR",
+        "kem": "X25519MLKEM768",
+        "signature": "MLDSA65-Ed25519-SHA512",
+        "mac": "HMAC-SHA512",
+        "blind_index": "HMAC-SHA512",
+        "kdf": "HKDF-SHA-256",
+        "key_wrap": "AES-256-KW",
+        "file_hash": "SHA-512"
+      }
+    }
+  },
+  "setting_revisions": []
+}
