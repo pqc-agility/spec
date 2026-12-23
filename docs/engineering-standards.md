@@ -46,9 +46,9 @@ Workspace Clippy lints (`pqc-agility-rust/Cargo.toml`, `[workspace.lints.clippy]
 * **Default:** `unsafe_code = "forbid"` for every crate.
 * **Permitted exceptions (two crates only):**
   1. The OpenSSL provider crate (`pqc-agility-rust/crates/pqc-agility-provider-openssl/src/ffi.rs`, in use), for direct calls to OpenSSL functions not yet exposed safely by the `openssl` crate (KEM encapsulation, message signing with a context string, SLH-DSA keys, KMAC, FIPS status). The crate also denies `clippy::multiple_unsafe_ops_per_block`, so each `unsafe` block holds one operation, and CI runs its tests under Valgrind with the FIPS provider enforced.
-  2. The C ABI crate used by language bindings, whose exported functions necessarily accept raw pointers.
+  2. The C ABI crate used by language bindings, whose exported functions necessarily accept raw pointers. Handles are numbers checked against a table the library owns, not pointers (C ABI 2.0); the design, and what was learned from UniFFI, is in [`crates/pqc-agility-ffi/DESIGN.md`](https://github.com/pqc-agility/pqc-agility-rust/blob/main/crates/pqc-agility-ffi/DESIGN.md).
 * **Rules for those crates:**
-  - `unsafe` is confined to one module (`ffi.rs` in the OpenSSL provider, `abi.rs` in the C ABI crate, plus the C ABI crate's own tests, which call its C functions); the crate otherwise denies it. CI fails if `unsafe` code appears anywhere else (`ci/check-unsafe.sh`) and reports the amount.
+  - `unsafe` is confined to one module (`ffi.rs` in the OpenSSL provider, `abi.rs` in the C ABI crate, plus the C ABI crate's own tests and its fuzz target `fuzz/fuzz_targets/c_abi.rs`, which call its C functions); the crate otherwise denies it. CI fails if `unsafe` code appears anywhere else (`ci/check-unsafe.sh`) and reports the amount.
   - Every `unsafe` block carries a `// SAFETY:` comment stating why it is sound (lint-enforced).
   - Every C object is owned by a Rust wrapper that frees it on drop, including on error paths.
   - Every return code and pointer is checked; buffer lengths come only from Rust slices.
