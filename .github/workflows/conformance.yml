@@ -13,8 +13,10 @@ jobs:
     name: Vectors, schemas, and generated files
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.12'
       - name: Install the pinned tool dependencies (hash-checked)
@@ -123,7 +125,9 @@ jobs:
           --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-test-only"
           --health-interval=5s --health-timeout=5s --health-retries=30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - name: Run the full MySQL suite
         env:
           MYSQL_EXEC: ''
@@ -135,7 +139,9 @@ jobs:
     name: MariaDB 12.3 LTS schema, roles, and policy packs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - name: Start MariaDB 12.3
         run: |
           docker run -d --name pqca-mariadb -e MARIADB_ROOT_PASSWORD=ci-test-only mariadb:12.3.3
@@ -152,7 +158,9 @@ jobs:
     name: PostgreSQL 19 schema, roles, and policy packs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - name: Start PostgreSQL 19
         run: |
           docker run -d --name pqca-postgres -e POSTGRES_PASSWORD=ci-test-only postgres:19.0
