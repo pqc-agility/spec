@@ -1,6 +1,6 @@
 # Project Status and Roadmap
 
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-23
 **Purpose:** a single place to resume work: what is complete, what is next, what is planned, and the decisions already taken. Update this file in the same commit as any change that completes, adds, or re-orders an item.
 
 ## Repositories
@@ -8,10 +8,10 @@
 | Repository | Role | State |
 | :--- | :--- | :--- |
 | [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL, PostgreSQL, and MariaDB schemas, engineering standards | Public, Apache-2.0; CI green at `70d45a1` |
-| [`pqc-agility/pqc-agility-rust`](https://github.com/pqc-agility/pqc-agility-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends, store adapters, C ABI | Public, Apache-2.0; `0.1.0-beta.4` on crates.io (14 crates); CI green at `47f7d1e` (the examples run in CI; doc examples compile in `cargo test`); the `pqc-agility` crate and later changes are not yet released; pins `spec` as a submodule |
-| [`pqc-agility/pqc-agility-python`](https://github.com/pqc-agility/pqc-agility-python) | PQC Agility for Python: `Engine`, `Provisioning`, and `Core` over the C ABI (cffi); pins `pqc-agility-rust` as a submodule | Public, Apache-2.0; CI green at `11f5149` (example programs run in CI); not yet on PyPI |
-| [`pqc-agility/pqc-agility-php`](https://github.com/pqc-agility/pqc-agility-php) | PQC Agility for PHP over the C ABI (PHP FFI), PHP 8.3 to 8.6; the signed native library is installed by `vendor/bin/pqca-install` | Public, Apache-2.0; `0.1.0-beta.4` on Packagist; CI green at `aa6684d` (example programs run in CI) |
-| [`pqc-agility/website`](https://github.com/pqc-agility/website) | [pqcagility.dev](https://pqcagility.dev): guides, configuration, performance, inventory, and cloud pages; schemas served at their `$id` URLs; pins `spec`, `pqc-agility-rust`, `pqc-agility-python`, and `pqc-agility-php` (example programs) as submodules | Public; deployed from `3c7506a` |
+| [`pqc-agility/pqc-agility-rust`](https://github.com/pqc-agility/pqc-agility-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends, store adapters, C ABI | Public, Apache-2.0; `0.1.0-beta.4` on crates.io (14 crates); CI green at `fffe832` (the examples run in CI; doc examples compile in `cargo test`; C ABI version 1.1); the `pqc-agility` crate and later changes are not yet released; pins `spec` as a submodule |
+| [`pqc-agility/pqc-agility-python`](https://github.com/pqc-agility/pqc-agility-python) | PQC Agility for Python: `Engine`, `Provisioning`, `Erasure`, and `Core` over the C ABI (cffi); pins `pqc-agility-rust` as a submodule | Public, Apache-2.0; CI green at `1275444` (example programs run in CI); not yet on PyPI |
+| [`pqc-agility/pqc-agility-php`](https://github.com/pqc-agility/pqc-agility-php) | PQC Agility for PHP over the C ABI (PHP FFI), PHP 8.3 to 8.6; the signed native library is installed by `vendor/bin/pqca-install` | Public, Apache-2.0; `0.1.0-beta.4` on Packagist; CI green at `42f9d9d` (example programs run in CI) |
+| [`pqc-agility/website`](https://github.com/pqc-agility/website) | [pqcagility.dev](https://pqcagility.dev): guides, configuration, performance, inventory, and cloud pages; schemas served at their `$id` URLs; pins `spec`, `pqc-agility-rust`, `pqc-agility-python`, and `pqc-agility-php` (example programs) as submodules | Public; deployed from `795584b` |
 | [`pqc-agility/cbom-tool-tests`](https://github.com/pqc-agility/cbom-tool-tests) | Samples and a workflow that test free CBOM tools; results on the website's inventory page | Public; `34285fd` |
 
 ## Resume Here
@@ -30,7 +30,7 @@
 
 **Local workspace:** checkouts under `D:\personal-github\pqc-agility\`: `spec`, `pqc-agility-rust`, `pqc-agility-python`, `pqc-agility-php`, `website`, and `cbom-tool-tests`. Local services run on Rancher Desktop (containerd, `nerdctl`), started only when needed: `deploy/local-kubernetes/pqca-dev.sh up` for PostgreSQL 19 and OpenBao over TLS, `run <command>` for tests; `benchmarks/run.sh` in pqc-agility-rust starts and removes its own database containers.
 
-**CI at the resume point:** pqc-agility-rust `47f7d1e` (ci, supply-chain, fuzz green); pqc-agility-python `11f5149` (ci, wheels green; the macOS arm64 wheel job needed one rerun because no runner was free); pqc-agility-php `aa6684d` (ci, install green); spec `70d45a1` (conformance green); website `3c7506a` (deploy green).
+**CI at the resume point:** pqc-agility-rust `fffe832` (ci, supply-chain, fuzz green; one ci job rerun after Docker Hub reset a connection); pqc-agility-python `1275444` (ci green; wheels green at `f4c8c6a`, and at `1275444`, a test-only change, the macOS arm64 wheel job got no runner in either attempt); pqc-agility-php `42f9d9d` (ci, install green); spec `70d45a1` (conformance green); website `795584b` (deploy green). Each repository's `retry-no-runner` workflow reruns a run's failed jobs once when a job got no macOS runner (GitHub cancels such a job after 15 minutes).
 
 **Working conventions**
 * Specification text is neutral (no first- or second-person narration).
@@ -80,6 +80,8 @@
 ### Rust core (`pqc-agility-rust`)
 | Date | Commit | Item |
 | :--- | :--- | :--- |
+| 2026-12-23 | `88b8d0d`, `fffe832` | C ABI version 1.1 (`PQCA_ABI_MAJOR`/`MINOR` in the header) and a reviewed list of exported declarations (`abi.txt`), checked against the header and the exports; each handle reports its operations (`operations`) and refuses any name not listed; `retry-no-runner` workflow |
+| 2026-12-23 | `35bead5` | Rotation and retention-aware erasure in the C ABI: rotation job steps on the provisioning handle, `rotate_batch` and `validate_batch` on the engine handle (table layout as JSON), a new erasure handle (`pqca_erasure_*`: retention rules, legal holds, requests, the scheduled job); `Erasure` and `RotationTarget` in the `pqc-agility` crate; legal holds in the erasure services (only the provisioning and erasure users may change them); tested on PostgreSQL, MySQL, and MariaDB, and under Valgrind |
 | 2026-12-22 | `47f7d1e` | Doc examples on `Engine`, `AsyncEngine`, `Provisioning`, and the aws-lc provider; they compile in `cargo test`, the provider example runs |
 | 2026-12-22 | `6f5787d` | CI runs the nine example programs in the `postgres` job (PostgreSQL 19 over TLS, one database user per part) |
 | 2026-12-22 | `5eda0c6` | `Provisioning` rotation steps (plan, second-person approval, start, cancel, checks, complete validation, cutover); `Engine::public_keys` reads public keys from the key metadata only, and the C ABI `public_keys` uses it (same JSON); rotation example |
@@ -158,6 +160,7 @@
 ### PHP (`pqc-agility-php`)
 | Date | Commit | Item |
 | :--- | :--- | :--- |
+| 2026-12-23 | `a002ac5`, `646a418`, `42f9d9d` | `Erasure` class and rotation methods on `Engine` and `Provisioning`; erasure and rotation example programs; the erasure functions are declared apart, so an older native library still loads (`new Erasure()` then fails with `unsupported`); each handle checks the library's operations, and a missing one is `unsupported`; the header test checks every handle has a class |
 | 2026-12-22 | `0d06f20`, `aa6684d` | Docblock examples on `Engine`, `Provisioning`, and `Core` (a test parses them, checks every call against the methods' signatures, and runs the `Core` ones); six example programs (`examples/`, the same as the Rust ones, files in the `Core` form) run in the PHP 8.6 CI job |
 | 2026-12-21 | `25ee7a3`, `90054cf`, `911d4f2` | Package over the Rust core through PHP FFI; tested on PHP 8.3 to 8.6; the signed native library installed and verified by `vendor/bin/pqca-install` |
 | 2026-12-21 | `6ae4f3f`, `722d207` | Tests with nginx and PHP-FPM (parallel requests, worker memory, a database); Alpine Linux |
@@ -167,6 +170,7 @@
 ### Python (`pqc-agility-python`)
 | Date | Commit | Item |
 | :--- | :--- | :--- |
+| 2026-12-23 | `73a0f37` – `1275444` | `Erasure` class and rotation methods on `Engine` and `Provisioning`; erasure and rotation example programs (psycopg, pinned with hashes, for the application's own rows); C functions looked up on first use, so an older native library still imports; each handle checks the library's operations, and a missing one is `unsupported`; the header test checks every handle has a class |
 | 2026-12-22 | `0db6590`, `11f5149` | Docstring examples on `Engine`, `Provisioning`, and `Core` (`Core` ones are doctests; a test checks every call against the methods' signatures); six example programs (`examples/`, the same as the Rust ones, files in the `Core` form) run in CI |
 | 2026-12-21 | `93718e0`, `448b807` | Platform wheels bundling the native library; release workflow for PyPI with trusted publishing |
 | 2026-12-21 | `583d10d` | `Provisioning.export_cbom`: the live CBOM |
@@ -178,33 +182,36 @@
 | 2026-12-21 | `d0550d3` – `5cff30e` | Protect Now and Stay Protected, industry pages, cloud page (load balancers, CDNs, API gateways; Terraform and CloudFormation examples), inventory page |
 | 2026-12-21 | `353f841` – `34285fd` (cbom-tool-tests); `943e710` | Four free CBOM tools tested; results on the inventory page; issues reported to cdxgen (#5118) and cryptarium (#29) |
 | 2026-12-21 | `7a7590b` – `0155bf1` | Rust, Python, and PHP guides; configuration page (pooling, PgBouncer and ProxySQL tested with TLS); About page |
+| 2026-12-23 | `795584b` | Guides: erasure and rotation in Python and PHP |
 | 2026-12-22 | `3c7506a` | Guides: Python and PHP tabs beside Rust, read from the pinned `pqc-agility-python` and `pqc-agility-php` submodules; the website's own example copies removed (the Python, PHP, and Stay Protected pages read the programs from the submodules) |
 | 2026-12-22 | `683090d` | Guides: eight workflow pages showing the Rust example programs whole, read at build time from the pinned `pqc-agility-rust` submodule (a missing file fails the build); language tabs for Python and PHP later |
 | 2026-12-21 – 22 | `79e8917` – `e6bfdfd` | Performance page (`0.1.0-beta.4` results, an 8-hour run, category 5, Windows, the two parts of the envelope); "Terms we use" on Concepts |
 
 ## Next (in order)
 
-Reviewed on 2026-12-22. Roadmap steps 1-5 are complete for Rust and PHP; the template for each language is [language packages](language-packages.md). Order: stability first, then expand.
+Reviewed on 2026-12-23. Roadmap steps 1-5 are complete for Rust and PHP; the template for each language is [language packages](language-packages.md). Order: stability first, then expand.
 
 **Stability**
 1. **Tested examples,** one per task: setup, protect / open / search, the public-key envelope, erasure, files, messages between organizations, rotation, the live CBOM, and `Core` without a database.
    * Done (2026-12-22): Rust, nine programs; Python and PHP, six each (`fields`, `envelope`, `messages`, `cbom`, `files` in the `Core` form, `core`). All run in CI against PostgreSQL 19 and are shown on the website's [guides](https://pqcagility.dev/docs/guides/) in Rust, Python, and PHP tabs from pinned submodules (no copies). Short examples in the API documentation of all three, checked in CI (Rust doctests, Python docstrings with doctests for `Core`, PHP docblocks with a signature check).
-   * Left: erasure and rotation in Python and PHP, which need rotation and retention-aware erasure in the C ABI first (a library change, planned on its own); files through the engine form and range reads in Python and PHP (the C ABI has files only in the `Core` form).
-   * Also found, each to be planned on its own: a running service keeps opening erased values until its key cache expires (`cache.key_ttl_seconds`, 300 by default); the envelope example cannot show a writer refused the private key with the development secrets store (an OpenBao demo would).
-2. **Sample application** to test the workflows end to end (a small customer-records service): first setup, daily use, rotation, erasure with a legal hold, a partner exchange, a policy finding, the CBOM. Every gap found is recorded and fixed or planned.
-3. **Next beta (on the author's go):** `d9a6870` (MySQL through ProxySQL), the `pqc-agility` crate and `Engine::public_keys` (then the guides' note about using it from the repository is removed), the new crate descriptions, and what the examples and the sample find; then the configuration page's ProxySQL sentences.
-4. **Stability statement and versioned C library (SONAME):** byte formats `v1` and the schema frozen for the beta; APIs and the C ABI may change before 1.0; a deprecation policy.
-5. **Policy pack review** (a new pack version, each item checked at its source): RBI title "Quantum Secure and Adaptive Financial Ecosystem (Q-SAFE)"; BaFin dates (30 June 2027, end of 2028, 2030, 2035); Chrome and P-256 certificates (15 March 2027); Microsoft (23 February 2027); DST, India. Includes the older verification list under "Specification and data".
-6. **Repository hygiene:** CONTRIBUTING, code of conduct, issue templates, DCO sign-off (`SECURITY.md` exists in every repository); `security@pqcagility.dev` once the domain's mail records exist.
+   * Done (2026-12-23): erasure and rotation in Python and PHP, through the C ABI, on the guides in all three languages.
+   * Left: files through the engine form and range reads in Python and PHP (the C ABI has files only in the `Core` form).
+   * Also found, each to be planned on its own: a running service keeps opening erased values until its key cache expires (`cache.key_ttl_seconds`, 300 by default); placing a legal hold records no erasure event (the schema allows `hold_released` but no outcome for placing one; a schema change); the envelope example cannot show a writer refused the private key with the development secrets store (an OpenBao demo would).
+2. **Security self-review, first increment** (Rust, C ABI, Python, PHP; in progress): threat model and a requirements matrix (OWASP ASVS 5.0, the Cryptographic Storage and Key Management cheat sheets, SCVS, NIST SSDF, CWE Top 25); memory safety at the C ABI (unsafe review, Miri, sanitizers, a leak soak); static and supply-chain checks; testing of the local setup with Kali tools (TLS and its key-exchange groups, database privileges, tampering, fuzzing, secrets in memory and logs, constant time); an algorithm-retirement drill; a release-signing review; web scanning (ZAP, Dastardly) in CI once there is a web target, never against the live site. Free and open-source tools, run locally; findings stay private until fixed; not a substitute for the independent review.
+3. **Sample application** to test the workflows end to end (a small customer-records service): first setup, daily use, rotation, erasure with a legal hold, a partner exchange, a policy finding, the CBOM. Every gap found is recorded and fixed or planned.
+4. **Next beta (on the author's go):** `d9a6870` (MySQL through ProxySQL), the `pqc-agility` crate and `Engine::public_keys`, rotation and erasure in the C ABI with the operations list (C ABI 1.1; Python and PHP need this library for `Erasure`, rotation, and the operations check) (then the guides' note about using it from the repository is removed), the new crate descriptions, and what the examples and the sample find; then the configuration page's ProxySQL sentences.
+5. **Stability statement and versioned C library (SONAME):** byte formats `v1` and the schema frozen for the beta; APIs and the C ABI may change before 1.0; a deprecation policy.
+6. **Policy pack review** (a new pack version, each item checked at its source): RBI title "Quantum Secure and Adaptive Financial Ecosystem (Q-SAFE)"; BaFin dates (30 June 2027, end of 2028, 2030, 2035); Chrome and P-256 certificates (15 March 2027); Microsoft (23 February 2027); DST, India. Includes the older verification list under "Specification and data".
+7. **Repository hygiene:** CONTRIBUTING, code of conduct, issue templates, DCO sign-off (`SECURITY.md` exists in every repository); `security@pqcagility.dev` once the domain's mail records exist.
 
 **Expand**
 
-7. **Python without PyPI:** wheels on a GitHub release, installed with `pip install <url>`; examples and guide move to PyPI when the account exists.
-8. **Go:** a module over the C ABI (cgo), import path `pqcagility.dev/go` with its vanity page on the website; no registry account needed.
-9. **Java:** native backend from the JDK (ML-KEM and ML-DSA since JDK 24) where it serves an algorithm, and the Rust core through the Foreign Function & Memory API for the rest (SLH-DSA, composites, store adapters), with `crypto.backend = auto` choosing per algorithm; virtual threads for concurrency; Maven Central namespace `dev.pqcagility` (DNS TXT record by the domain owner).
-10. **Node.js,** once the author's npm account and `@pqc-agility` organization exist: a package over the C ABI (Node-API), prebuilt per platform, trusted publishing with provenance.
-11. **CBOMkit Action v2.4.0 retest** (allowed from 22 December 2026; digest `sha256:e8a8cfbfbfe47c9e277bd7ab689f645314b838325216b1bc110f83f9cadcb38d`); update the inventory page.
-12. **Website demo:** the Rust core with its pure-Rust provider compiled to WebAssembly, so no server holds keys, with sample code beside each step; then a role-based entry on Home.
+8. **Python without PyPI:** wheels on a GitHub release, installed with `pip install <url>`; examples and guide move to PyPI when the account exists.
+9. **Go:** a module over the C ABI (cgo), import path `pqcagility.dev/go` with its vanity page on the website; no registry account needed.
+10. **Java:** native backend from the JDK (ML-KEM and ML-DSA since JDK 24) where it serves an algorithm, and the Rust core through the Foreign Function & Memory API for the rest (SLH-DSA, composites, store adapters), with `crypto.backend = auto` choosing per algorithm; virtual threads for concurrency; Maven Central namespace `dev.pqcagility` (DNS TXT record by the domain owner).
+11. **Node.js,** once the author's npm account and `@pqc-agility` organization exist: a package over the C ABI (Node-API), prebuilt per platform, trusted publishing with provenance.
+12. **CBOMkit Action v2.4.0 retest** (allowed from 22 December 2026; digest `sha256:e8a8cfbfbfe47c9e277bd7ab689f645314b838325216b1bc110f83f9cadcb38d`); update the inventory page.
+13. **Website demo:** the Rust core with its pure-Rust provider compiled to WebAssembly, so no server holds keys, with sample code beside each step; then a role-based entry on Home.
 
 **When it fits:** RoadRunner and AMPHP tests; a draft report to PHP about the FFI memory growth in long-running workers (worked around in `b2f53b7`); ProxySQL with MariaDB; connection reuse for Vault and AWS HTTP calls; caching of the policy and current key version (a security trade-off, discussed first); IAM database authentication; a category 5 post-quantum hybrid for stored data (`SecP384r1MLKEM1024`); Python benchmarks; a Python native backend (`cryptography`); a deployment guide (PostgreSQL with OpenBao on Kubernetes), configuration reference, and API reference; .NET, Ruby, and Swift; a recheck of the cloud page every few months; the beta announcement; an independent review of the C ABI and the cryptographic constructions before 1.0.
 
