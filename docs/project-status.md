@@ -46,7 +46,7 @@
 ### Specification (`spec`)
 | Date | Commit | Item |
 | :--- | :--- | :--- |
-| 2026-12-24 | `b2004c6` – `759fd4e` (local, not pushed) | Store error kinds (contracts 6.1, change row 92); Mode C subject key commitment `DB_FIELD_SUBJECT:v2` and `subject_values.accept_v1` (row 93); signed audit checkpoints `AUDIT_CHECKPOINT:v1`: contract 4.5, `audit_checkpoints` schema, upgrade scripts, grant checks, vectors, configuration (row 94); backend support matrix `docs/compatibility/backend-support.md` (row 95) |
+| 2026-12-24 | `b2004c6` – `759fd4e` | Store error kinds (contracts 6.1, change row 92); Mode C subject key commitment `DB_FIELD_SUBJECT:v2` and `subject_values.accept_v1` (row 93); signed audit checkpoints `AUDIT_CHECKPOINT:v1`: contract 4.5, `audit_checkpoints` schema, upgrade scripts, grant checks, vectors, configuration (row 94); backend support matrix `docs/compatibility/backend-support.md` (row 95) |
 | 2026-12-22 | `70d45a1` | Section 9.2: key encapsulation and the signature or MAC are independent choices; what each provides (change row 91) |
 | 2026-12-22 | `94fff42` | Terminology: cryptographic terms in Section 7.1; "post-quantum hybrid" in text; Mode B named the public-key envelope (change row 90) |
 | 2026-12-21 | `59d8f4f`, `e4bc1e6` | Section 4.3: CBOM discovery tools re-checked, runtime CBOM scope; contracts for the live CBOM export |
@@ -81,7 +81,7 @@
 ### Rust core (`pqc-agility-rust`)
 | Date | Commit | Item |
 | :--- | :--- | :--- |
-| 2026-12-24 | `f40c626`, `2946c26`, `8ff2810` (local, not pushed) | Typed store errors (`StoreError` with `StoreErrorKind`; SQLSTATE, MySQL numbers, HTTP, AWS types); Mode C subject key commitment; signed audit checkpoints (core module, PostgreSQL and MySQL/MariaDB, key file, AWS KMS and OpenBao Transit signers, facade configuration, C ABI operations), tested on all three databases including a rebuilt-chain attack; sans-I/O core enforces `accept_v1` |
+| 2026-12-24 | `f40c626`, `2946c26`, `8ff2810`, `e9b0334` | Typed store errors (`StoreError` with `StoreErrorKind`; SQLSTATE, MySQL numbers, HTTP, AWS types); Mode C subject key commitment; signed audit checkpoints (core module, PostgreSQL and MySQL/MariaDB, key file, AWS KMS and OpenBao Transit signers, facade configuration, C ABI operations), tested on all three databases including a rebuilt-chain attack; sans-I/O core enforces `accept_v1`; TLS 1.3 only to AWS in production and to S3 by default |
 | 2026-12-23 | `5676fc0`, `26c5996` | C ABI 2.0: handles are `uint64_t` numbers checked against a table the library owns (no unsafe code in it), not pointers; closed, unknown, and other-kind handles are refused; closing during calls is safe; after `fork()` the child starts new tables (a `pthread_atfork` count), the parent's handles answer `forked`, and inherited core keys are wiped; only strings the library returned are freed; `pqca_abi_major()`; fuzz target `c_abi`. Checked locally with Miri, ThreadSanitizer, AddressSanitizer, and LeakSanitizer |
 | 2026-12-23 | `88b8d0d`, `fffe832` | C ABI version 1.1 (`PQCA_ABI_MAJOR`/`MINOR` in the header) and a reviewed list of exported declarations (`abi.txt`), checked against the header and the exports; each handle reports its operations (`operations`) and refuses any name not listed; `retry-no-runner` workflow |
 | 2026-12-23 | `35bead5` | Rotation and retention-aware erasure in the C ABI: rotation job steps on the provisioning handle, `rotate_batch` and `validate_batch` on the engine handle (table layout as JSON), a new erasure handle (`pqca_erasure_*`: retention rules, legal holds, requests, the scheduled job); `Erasure` and `RotationTarget` in the `pqc-agility` crate; legal holds in the erasure services (only the provisioning and erasure users may change them); tested on PostgreSQL, MySQL, and MariaDB, and under Valgrind |
@@ -163,7 +163,7 @@
 ### PHP (`pqc-agility-php`)
 | Date | Commit | Item |
 | :--- | :--- | :--- |
-| 2026-12-24 | `ec52c4d`, `20bf679` (local, not pushed) | Wrong subject key test; checkpoint methods on `Provisioning` |
+| 2026-12-24 | `ec52c4d`, `20bf679` | Wrong subject key test; checkpoint methods on `Provisioning` |
 | 2026-12-23 | `a002ac5`, `646a418`, `42f9d9d` | `Erasure` class and rotation methods on `Engine` and `Provisioning`; erasure and rotation example programs; the erasure functions are declared apart, so an older native library still loads (`new Erasure()` then fails with `unsupported`); each handle checks the library's operations, and a missing one is `unsupported`; the header test checks every handle has a class |
 | 2026-12-22 | `0d06f20`, `aa6684d` | Docblock examples on `Engine`, `Provisioning`, and `Core` (a test parses them, checks every call against the methods' signatures, and runs the `Core` ones); six example programs (`examples/`, the same as the Rust ones, files in the `Core` form) run in the PHP 8.6 CI job |
 | 2026-12-21 | `25ee7a3`, `90054cf`, `911d4f2` | Package over the Rust core through PHP FFI; tested on PHP 8.3 to 8.6; the signed native library installed and verified by `vendor/bin/pqca-install` |
@@ -174,7 +174,7 @@
 ### Python (`pqc-agility-python`)
 | Date | Commit | Item |
 | :--- | :--- | :--- |
-| 2026-12-24 | `2e969cb`, `4145afc` (local, not pushed) | Wrong subject key test; checkpoint methods on `Provisioning`; the `rust` pin moves when the Rust commits are pushed |
+| 2026-12-24 | `2e969cb`, `4145afc` | Wrong subject key test; checkpoint methods on `Provisioning`; the `rust` pin moves when the Rust commits are pushed |
 | 2026-12-23 | `22140a6` | C ABI 2 (pinned to pqc-agility-rust `26c5996`): a library with another ABI major version is refused at load; copies and pickles of handles refused; misuse tests (use after close, other-kind handles, strings freed twice, a forked child, forks while threads call) |
 | 2026-12-23 | `73a0f37` – `1275444` | `Erasure` class and rotation methods on `Engine` and `Provisioning`; erasure and rotation example programs (psycopg, pinned with hashes, for the application's own rows); C functions looked up on first use, so an older native library still imports; each handle checks the library's operations, and a missing one is `unsupported`; the header test checks every handle has a class |
 | 2026-12-22 | `0db6590`, `11f5149` | Docstring examples on `Engine`, `Provisioning`, and `Core` (`Core` ones are doctests; a test checks every call against the methods' signatures); six example programs (`examples/`, the same as the Rust ones, files in the `Core` form) run in CI |
@@ -188,7 +188,7 @@
 | 2026-12-21 | `d0550d3` – `5cff30e` | Protect Now and Stay Protected, industry pages, cloud page (load balancers, CDNs, API gateways; Terraform and CloudFormation examples), inventory page |
 | 2026-12-21 | `353f841` – `34285fd` (cbom-tool-tests); `943e710` | Four free CBOM tools tested; results on the inventory page; issues reported to cdxgen (#5118) and cryptarium (#29) |
 | 2026-12-21 | `7a7590b` – `0155bf1` | Rust, Python, and PHP guides; configuration page (pooling, PgBouncer and ProxySQL tested with TLS); About page |
-| 2026-12-24 | `42b2086` (local, not pushed) | Backend support page; signed audit checkpoints in Configuration; the key check value in the erasure guide |
+| 2026-12-24 | `42b2086` | Backend support page; signed audit checkpoints in Configuration; the key check value in the erasure guide |
 | 2026-12-23 | `795584b` | Guides: erasure and rotation in Python and PHP |
 | 2026-12-22 | `3c7506a` | Guides: Python and PHP tabs beside Rust, read from the pinned `pqc-agility-python` and `pqc-agility-php` submodules; the website's own example copies removed (the Python, PHP, and Stay Protected pages read the programs from the submodules) |
 | 2026-12-22 | `683090d` | Guides: eight workflow pages showing the Rust example programs whole, read at build time from the pinned `pqc-agility-rust` submodule (a missing file fails the build); language tabs for Python and PHP later |
