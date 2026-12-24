@@ -7,5 +7,6 @@
   "database": { "kind": "mysql", "env_prefix": "PQCA_DB", "authentication": "iam_token" },
   "secrets": { "kind": "aws_secrets_manager", "env_prefix": "PQCA_AWS", "name_prefix": "pqc-agility/" },
   "key_wrapping": { "kind": "aws_kms", "env_prefix": "PQCA_KMS" },
+  "audit_checkpoints": { "signer": { "kind": "aws_kms", "env_prefix": "PQCA_KMS", "key": "alias/pqca-audit-checkpoints" } },
   "provisioning": { "enforce_policy": true, "allow_key_destruction": false }
 }

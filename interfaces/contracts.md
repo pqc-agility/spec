@@ -662,6 +662,16 @@ checkpoints() -> List<AuditCheckpoint>                             // as stored 
 verifyAuditChain(checkpoints: List<AuditCheckpoint>, trustedKeys: Map<String, Bytes>) -> UInt64
 ```
 
+**Signer backends** (checked against each product's documentation, 2026-12; an adapter that meets an unsupported backend fails with an error naming the requirement):
+
+| Backend | ML-DSA-65 checkpoint signing | Notes |
+| :--- | :--- | :--- |
+| Key file (any secrets store) | Supported | The private key is in the process's memory; prefer a KMS in production. |
+| AWS KMS | Supported | Key spec `ML_DSA_65`, key usage `SIGN_VERIFY`; `Sign` with `MessageType` `RAW` (up to 4 KB) and `ML_DSA_SHAKE_256`. Tested against a local stand-in for the KMS API, not against AWS itself. |
+| OpenBao Transit | Supported from OpenBao 2.7.0 | Key type `mldsa-65`. Earlier versions answer "unknown key type". |
+| HashiCorp Vault Transit | **Vault Enterprise only** | Key type `ml-dsa` with a parameter set (HashiCorp's Transit API documentation); not in the community edition. Not tested (no Enterprise licence). |
+| Local AWS KMS emulator (`local-kms` 3.11.7) | Not supported | `CreateKey` refuses `ML_DSA_65` (checked); used only for the key-wrapping tests. |
+
 * **Trust comes from outside the database:** the verifier takes the public keys from configuration, never from the database, and should check the external copies of the checkpoints, not only the rows in `audit_checkpoints` (which someone with database write access could delete).
 * **Cadence:** write a checkpoint after each batch of key changes and on a schedule (for example daily), and copy it (the JSON form) to a place the database administrators cannot change: a write-once object store bucket, a ticket, or a log service.
 * Writing a checkpoint does not append an audit event, so checkpoints never change the chain they describe.

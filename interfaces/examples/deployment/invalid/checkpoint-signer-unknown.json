@@ -1,0 +1,36 @@
+{
+  "config_version": 1,
+  "profile": "development",
+  "service_name": "crm",
+  "crypto": {
+    "backend": "auto",
+    "core_providers": [
+      "aws-lc",
+      "rustcrypto"
+    ],
+    "required_algorithms": [
+      "AES-256-CTR",
+      "ML-DSA-65",
+      "HMAC-SHA512"
+    ]
+  },
+  "io": "rust",
+  "database": {
+    "kind": "postgresql",
+    "env_prefix": "PQCA_DB"
+  },
+  "secrets": {
+    "kind": "dev_database",
+    "schema": "security_keys_dev"
+  },
+  "cache": {
+    "key_ttl_seconds": 300
+  },
+  "audit_checkpoints": {
+    "signer": {
+      "kind": "vault_enterprise_mldsa",
+      "env_prefix": "PQCA_VAULT",
+      "key": "transit/audit"
+    }
+  }
+}
