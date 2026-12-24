@@ -46,8 +46,12 @@ interface ICryptoCore {                            // sans-I/O, synchronous, det
   blindIndexes(keys: List<BlindIndexKey>, table: String, column: String, normalized: String) -> List<Bytes>
   // BLIND_INDEX_COMPOUND:v1; parts are (column, normalized value) in the policy's declared order.
   compoundBlindIndexes(keys: List<BlindIndexKey>, table: String, parts: List<(String, String)>) -> List<Bytes>
-  // Mode C (Section 9.2): encrypted with the subject key, signed as DB_FIELD_SUBJECT:v1 with the
-  // purpose key version. openSubjectField verifies before it calls subjectKey (unwrap happens after).
+  // Mode C (Section 9.2): encrypted with the subject key, signed as DB_FIELD_SUBJECT:v2 (with the
+  // subject key commitment) with the purpose key version. openSubjectField verifies before it calls
+  // subjectKey (unwrap happens after), then checks the key against the commitment before decrypting
+  // (subject_key_mismatch). DB_FIELD_SUBJECT:v1 values (no commitment) still open unless
+  // subject_values.accept_v1 is false (subject_value_uncommitted). In the C ABI sans-I/O form,
+  // verify_subject_field returns { verified_id, committed }.
   protectSubjectField(keys: ResolvedFieldKeys, subjectKey: KeyHandle, subject: SubjectKeyRef, ctx: FieldContext,
                       plaintext: Bytes, normalizedForIndex?: String) -> ProtectedValue
   openSubjectField(keys: ResolvedFieldKeys, subject: SubjectKeyRef, ctx: FieldContext, value: ProtectedValue,
@@ -158,7 +162,7 @@ record FieldContext {
   columnName: String
   recordPk: RecordPk           // binds the value to its row (Section 9.3)
   rowVersion?: UInt32
-  dataSubjectId?: Uuid         // required when the field policy has key_scope = data_subject (Mode C); signed (DB_FIELD_SUBJECT:v1)
+  dataSubjectId?: Uuid         // required when the field policy has key_scope = data_subject (Mode C); signed (DB_FIELD_SUBJECT:v2)
 }
 
 record RecordPk {              // canonical forms, Section 9.1
@@ -431,7 +435,7 @@ interface KeyHandle {                             // opaque; material stays insi
 // Post-quantum hybrid and composite private keys are one handle owned by the core, holding one handle per component.
 
 record WrappedSubjectKey {
-  subjectKeyId: Uuid                               // UUIDv7; signed into every value (DB_FIELD_SUBJECT:v1)
+  subjectKeyId: Uuid                               // UUIDv7; signed into every value (DB_FIELD_SUBJECT:v2)
   orgId?: Uuid; dataSubjectId: Uuid; keyLabel: String
   wrappingKeyVersion: UInt32                       // purpose key version whose KEK wraps it
   wrapAlgorithm: String                            // AES-256-KW (local) or the KMS adapter's method
@@ -658,6 +662,7 @@ enum InternalReason {                       // logged, never returned to callers
   | envelope_malformed | context_mismatch | stale_timestamp | sequence_not_increasing | replay_detected
   | key_not_found | store_unavailable | store_conflict | store_busy | store_refused | store_data_invalid
   | fingerprint_mismatch | policy_not_found | policy_not_supported | io_failed | subject_erased
+  | subject_key_mismatch | subject_value_uncommitted
 }
 
 interface IEventSink {                      // structured security events (Blueprint Section 9.6)

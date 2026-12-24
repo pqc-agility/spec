@@ -130,6 +130,12 @@
         "key_ttl_seconds": { "type": "integer", "minimum": 0, "maximum": 86400, "default": 300, "description": "Lifetime of resolved keys in process memory; 0 disables the cache." }
       }
     },
+    "subject_values": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "accept_v1": { "type": "boolean", "default": true, "description": "Open Mode C values written before the subject key commitment (DB_FIELD_SUBJECT:v1). Set to false once a rotation has rewritten every Mode C value; the default becomes false at 1.0." }
+      }
+    },
     "provisioning": {
       "type": "object", "additionalProperties": false,
       "properties": {
