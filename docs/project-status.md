@@ -8,15 +8,15 @@
 | Repository | Role | State |
 | :--- | :--- | :--- |
 | [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL, PostgreSQL, and MariaDB schemas, engineering standards | Public, Apache-2.0; CI green at `70d45a1` |
-| [`pqc-agility/pqc-agility-rust`](https://github.com/pqc-agility/pqc-agility-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends, store adapters, C ABI | Public, Apache-2.0; `0.1.0-beta.4` on crates.io (14 crates); CI green at `fffe832` (the examples run in CI; doc examples compile in `cargo test`; C ABI version 1.1); the `pqc-agility` crate and later changes are not yet released; pins `spec` as a submodule |
+| [`pqc-agility/pqc-agility-rust`](https://github.com/pqc-agility/pqc-agility-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends, store adapters, C ABI | Public, Apache-2.0; `0.1.0-beta.5` on crates.io (15 crates, with the new `pqc-agility` crate); CI green at `0f07f52` (the examples run in CI; doc examples compile in `cargo test`; C ABI version 2.0); pins `spec` as a submodule |
 | [`pqc-agility/pqc-agility-python`](https://github.com/pqc-agility/pqc-agility-python) | PQC Agility for Python: `Engine`, `Provisioning`, `Erasure`, and `Core` over the C ABI (cffi); pins `pqc-agility-rust` as a submodule | Public, Apache-2.0; CI green at `1275444` (example programs run in CI); not yet on PyPI |
-| [`pqc-agility/pqc-agility-php`](https://github.com/pqc-agility/pqc-agility-php) | PQC Agility for PHP over the C ABI (PHP FFI), PHP 8.3 to 8.6; the signed native library is installed by `vendor/bin/pqca-install` | Public, Apache-2.0; `0.1.0-beta.4` on Packagist; CI green at `42f9d9d` (example programs run in CI) |
+| [`pqc-agility/pqc-agility-php`](https://github.com/pqc-agility/pqc-agility-php) | PQC Agility for PHP over the C ABI (PHP FFI), PHP 8.3 to 8.6; the signed native library is installed by `vendor/bin/pqca-install` | Public, Apache-2.0; `0.1.0-beta.4` on Packagist; CI green at `624b896` (C ABI 2, pinned to Rust `0.1.0-beta.5`; example programs run in CI); its `0.1.0-beta.5` release is the next PHP tag |
 | [`pqc-agility/website`](https://github.com/pqc-agility/website) | [pqcagility.dev](https://pqcagility.dev): guides, configuration, performance, inventory, and cloud pages; schemas served at their `$id` URLs; pins `spec`, `pqc-agility-rust`, `pqc-agility-python`, and `pqc-agility-php` (example programs) as submodules | Public; deployed from `795584b` |
 | [`pqc-agility/cbom-tool-tests`](https://github.com/pqc-agility/cbom-tool-tests) | Samples and a workflow that test free CBOM tools; results on the website's inventory page | Public; `34285fd` |
 
 ## Resume Here
 
-**Current step:** after the first betas. Rust and PHP are at `0.1.0-beta.4` (four releases on 2026-12-21); Python waits for a PyPI account. Roadmap steps 1-5 are complete for Rust and PHP. The next release is cut only on the author's go; the to-do list is "Next (in order)" below.
+**Current step:** after the first betas. Rust is at `0.1.0-beta.5` (2026-12-24), PHP at `0.1.0-beta.4` with beta.5 ready to tag; Python waits for a PyPI account. Roadmap steps 1-5 are complete for Rust and PHP. The next release is cut only on the author's go; the to-do list is "Next (in order)" below.
 
 | # | Release preparation item | Owner | State |
 | :--- | :--- | :--- | :--- |
@@ -24,7 +24,7 @@
 | 5.2 | Dry-run publish of every crate in dependency order; docs.rs build check | Claude Code | Done; CI job `release-readiness` keeps both checked on every push |
 | 5.3 | Python wheels bundling the native library (Linux, macOS, Windows), each installed and tested on its platform | Claude Code | Done (pqc-agility-python `93718e0`, workflow `wheels`) |
 | 5.4 | Long fuzzing run (several hours per target) before the beta | Claude Code | Done: 300 minutes per target, run 50723553375 passed with no findings |
-| 5.5 | Release workflows with trusted publishing (no stored tokens), provenance, SBOMs; signed policy data packs | Claude Code | Done for Rust (`0.1.0-beta.1` to `beta.4`; the first with a short-lived token, the rest by trusted publishing on all 14 crates; the token revoked and the environment secret removed), PHP (signed native libraries for five platforms plus Alpine Linux), and policy packs (`a3cf7ee`). Python's workflow is written, not yet run |
+| 5.5 | Release workflows with trusted publishing (no stored tokens), provenance, SBOMs; signed policy data packs | Claude Code | Done for Rust (`0.1.0-beta.1` to `beta.5`; the first with a short-lived token, the rest by trusted publishing; the new `pqc-agility` crate's first version in `beta.5` also with a short-lived token, then a trusted publisher; each token revoked and the environment secret removed), PHP (signed native libraries for five platforms plus Alpine Linux), and policy packs (`a3cf7ee`). Python's workflow is written, not yet run |
 | 5.6 | Accounts: crates.io, PyPI, Packagist | Author | crates.io and Packagist done; PyPI account creation blocked by a sign-up problem reported to PyPI |
 | 5.7 | Independent review of the C ABI `unsafe` code and the cryptographic constructions | External | Recommended before 1.0, not required for the beta |
 
@@ -46,7 +46,7 @@
 ### Specification (`spec`)
 | Date | Commit | Item |
 | :--- | :--- | :--- |
-| 2026-12-24 | `b2004c6` – `759fd4e` | Store error kinds (contracts 6.1, change row 92); Mode C subject key commitment `DB_FIELD_SUBJECT:v2` and `subject_values.accept_v1` (row 93); signed audit checkpoints `AUDIT_CHECKPOINT:v1`: contract 4.5, `audit_checkpoints` schema, upgrade scripts, grant checks, vectors, configuration (row 94); backend support matrix `docs/compatibility/backend-support.md` (row 95) |
+| 2026-12-24 | `b2004c6` – `033932d` | Store error kinds (contracts 6.1, change row 92); Mode C subject key commitment `DB_FIELD_SUBJECT:v2` and `subject_values.accept_v1` (row 93); signed audit checkpoints `AUDIT_CHECKPOINT:v1`: contract 4.5, `audit_checkpoints` schema, upgrade scripts, grant checks, vectors, configuration (row 94); backend support matrix `docs/compatibility/backend-support.md` (row 95); TLS 1.3 to AWS and S3 and RustFS in the backend matrix |
 | 2026-12-22 | `70d45a1` | Section 9.2: key encapsulation and the signature or MAC are independent choices; what each provides (change row 91) |
 | 2026-12-22 | `94fff42` | Terminology: cryptographic terms in Section 7.1; "post-quantum hybrid" in text; Mode B named the public-key envelope (change row 90) |
 | 2026-12-21 | `59d8f4f`, `e4bc1e6` | Section 4.3: CBOM discovery tools re-checked, runtime CBOM scope; contracts for the live CBOM export |
@@ -77,6 +77,7 @@
 | 2026-12-21 | Rust and PHP `0.1.0-beta.2` | Classical-only algorithms refused when protecting new values (`106e61d`); live CBOM export (`7951515`); first PHP release on Packagist |
 | 2026-12-21 | Rust and PHP `0.1.0-beta.3` | C libraries for Alpine Linux (musl); PostgreSQL pool checks idle connections before reuse |
 | 2026-12-21 | Rust and PHP `0.1.0-beta.4` | PostgreSQL: a time limit for every statement, faster detection of a lost server, one round trip per statement, bounded pool waits; MySQL and MariaDB: a pool with bounded waits |
+| 2026-12-24 | Rust `0.1.0-beta.5` | C ABI 2.0 (checked handle numbers); typed store errors (`StoreErrorKind`); per-person values tied to their key (`DB_FIELD_SUBJECT:v2`); signed audit checkpoints (`AUDIT_CHECKPOINT:v1`); TLS 1.3 only in production, and to S3 by default; stricter JSON and stored-value checks; the `pqc-agility` crate (first publish); 15 crates and C libraries for seven platforms |
 
 ### Rust core (`pqc-agility-rust`)
 | Date | Commit | Item |
@@ -163,7 +164,7 @@
 ### PHP (`pqc-agility-php`)
 | Date | Commit | Item |
 | :--- | :--- | :--- |
-| 2026-12-24 | `ec52c4d`, `20bf679` | Wrong subject key test; checkpoint methods on `Provisioning` |
+| 2026-12-24 | `ec52c4d`, `20bf679`, `92b1ffa`, `624b896` | Wrong subject key test; checkpoint methods on `Provisioning`; C ABI 2 (checked handle numbers, refused after close or in a forked child); pinned to Rust `0.1.0-beta.5` (`native.json` and `rust/`) |
 | 2026-12-23 | `a002ac5`, `646a418`, `42f9d9d` | `Erasure` class and rotation methods on `Engine` and `Provisioning`; erasure and rotation example programs; the erasure functions are declared apart, so an older native library still loads (`new Erasure()` then fails with `unsupported`); each handle checks the library's operations, and a missing one is `unsupported`; the header test checks every handle has a class |
 | 2026-12-22 | `0d06f20`, `aa6684d` | Docblock examples on `Engine`, `Provisioning`, and `Core` (a test parses them, checks every call against the methods' signatures, and runs the `Core` ones); six example programs (`examples/`, the same as the Rust ones, files in the `Core` form) run in the PHP 8.6 CI job |
 | 2026-12-21 | `25ee7a3`, `90054cf`, `911d4f2` | Package over the Rust core through PHP FFI; tested on PHP 8.3 to 8.6; the signed native library installed and verified by `vendor/bin/pqca-install` |
@@ -188,7 +189,7 @@
 | 2026-12-21 | `d0550d3` – `5cff30e` | Protect Now and Stay Protected, industry pages, cloud page (load balancers, CDNs, API gateways; Terraform and CloudFormation examples), inventory page |
 | 2026-12-21 | `353f841` – `34285fd` (cbom-tool-tests); `943e710` | Four free CBOM tools tested; results on the inventory page; issues reported to cdxgen (#5118) and cryptarium (#29) |
 | 2026-12-21 | `7a7590b` – `0155bf1` | Rust, Python, and PHP guides; configuration page (pooling, PgBouncer and ProxySQL tested with TLS); About page |
-| 2026-12-24 | `42b2086` | Backend support page; signed audit checkpoints in Configuration; the key check value in the erasure guide |
+| 2026-12-24 | `42b2086`, `a32f18d`, `cdaaf52` | Backend support page; signed audit checkpoints in Configuration; the key check value in the erasure guide; TLS 1.3 to AWS and S3; S3-compatible stores (RustFS supported, Ceph and MinIO noted) |
 | 2026-12-23 | `795584b` | Guides: erasure and rotation in Python and PHP |
 | 2026-12-22 | `3c7506a` | Guides: Python and PHP tabs beside Rust, read from the pinned `pqc-agility-python` and `pqc-agility-php` submodules; the website's own example copies removed (the Python, PHP, and Stay Protected pages read the programs from the submodules) |
 | 2026-12-22 | `683090d` | Guides: eight workflow pages showing the Rust example programs whole, read at build time from the pinned `pqc-agility-rust` submodule (a missing file fails the build); language tabs for Python and PHP later |
