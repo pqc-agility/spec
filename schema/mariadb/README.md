@@ -27,4 +27,6 @@ The full suite—schema, 66 smoke tests, 20 grant checks, and policy-pack import
 DIALECT=mariadb MYSQL_EXEC="docker exec -i pqca-mariadb" MYSQL_ARGS="-h127.0.0.1" ROOT_PW=... bash schema/mysql/tests/run_all.sh
 ```
 
+The upgrade path (databases of earlier releases, upgraded with `upgrades/*.sql`, must match fresh ones) runs the same way with `schema/mysql/tests/upgrade_path.sh`.
+
 The Rust MySQL store crate (`pqc-agility-store-mysql` in `pqc-agility/pqc-agility-rust`) runs all of its tests against MariaDB 12.3 in CI as well, including the [adapter conformance scenarios](../../conformance/adapters/adapter-scenarios-v1.json).

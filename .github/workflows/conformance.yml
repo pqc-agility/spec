@@ -134,6 +134,12 @@ jobs:
           MYSQL_ARGS: '-h127.0.0.1 -P3306'
           ROOT_PW: ci-test-only
         run: bash schema/mysql/tests/run_all.sh
+      - name: Upgrade path (databases of earlier releases, upgraded, match fresh ones)
+        env:
+          MYSQL_EXEC: ''
+          MYSQL_ARGS: '-h127.0.0.1 -P3306'
+          ROOT_PW: ci-test-only
+        run: bash schema/mysql/tests/upgrade_path.sh
 
   mariadb:
     name: MariaDB 12.3 LTS schema, roles, and policy packs
@@ -153,6 +159,13 @@ jobs:
           MYSQL_ARGS: '-h127.0.0.1'
           ROOT_PW: ci-test-only
         run: bash schema/mysql/tests/run_all.sh
+      - name: Upgrade path (databases of earlier releases, upgraded, match fresh ones)
+        env:
+          DIALECT: mariadb
+          MYSQL_EXEC: docker exec -i pqca-mariadb
+          MYSQL_ARGS: '-h127.0.0.1'
+          ROOT_PW: ci-test-only
+        run: bash schema/mysql/tests/upgrade_path.sh
 
   postgresql:
     name: PostgreSQL 19 schema, roles, and policy packs
@@ -171,3 +184,9 @@ jobs:
           PG_ARGS: '-h127.0.0.1'
           ROOT_PW: ci-test-only
         run: bash schema/postgresql/tests/run_all.sh
+      - name: Upgrade path (a database of each earlier release, upgraded, matches a fresh one)
+        env:
+          PG_EXEC: docker exec -i pqca-postgres
+          PG_ARGS: '-h127.0.0.1'
+          ROOT_PW: ci-test-only
+        run: bash schema/postgresql/tests/upgrade_path.sh
