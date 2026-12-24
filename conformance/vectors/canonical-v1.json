@@ -1185,6 +1185,123 @@
           }
         }
       ]
+    },
+    {
+      "id": "audit-checkpoint-001",
+      "domain": "AUDIT_CHECKPOINT:v1",
+      "section": "interfaces/contracts.md 4.5",
+      "operation": "audit_checkpoint_v1",
+      "description": "Signed input of a checkpoint after the two events of audit-chain-001 (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).",
+      "fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "AUDIT_CHECKPOINT:v1"
+        },
+        {
+          "name": "checkpoint_id",
+          "type": "uuid",
+          "value": "0190f1a2-9100-7c01-8d02-0123456789ab"
+        },
+        {
+          "name": "chain_name",
+          "type": "utf8",
+          "value": "key_lifecycle_audit_log"
+        },
+        {
+          "name": "event_count",
+          "type": "uint64",
+          "value": "2"
+        },
+        {
+          "name": "last_row_hash",
+          "type": "hex",
+          "value": "75779e35ff307fc775d1234afb3946caffbacfab6cca3302190f43a9add3a6bb"
+        },
+        {
+          "name": "last_audit_event_id",
+          "type": "uuid",
+          "value": "0190f1a2-9000-7a02-8b03-0123456789ab"
+        },
+        {
+          "name": "created_epoch_ms",
+          "type": "uint64",
+          "value": "1766016060000"
+        },
+        {
+          "name": "signature_algorithm",
+          "type": "utf8",
+          "value": "ML-DSA-65"
+        },
+        {
+          "name": "signer_key_id",
+          "type": "utf8",
+          "value": "arn:aws:kms:eu-west-2:111122223333:key/0190f1a2-aaaa-7bbb-8ccc-0123456789ab"
+        }
+      ],
+      "expected": {
+        "canonical_length": 282,
+        "canonical_hex": "0000001341554449545f434845434b504f494e543a76310000002430313930663161322d393130302d376330312d386430322d303132333435363738396162000000176b65795f6c6966656379636c655f61756469745f6c6f670000000800000000000000020000002075779e35ff307fc775d1234afb3946caffbacfab6cca3302190f43a9add3a6bb0000002430313930663161322d393030302d376130322d386230332d303132333435363738396162000000080000019b2ec28a60000000094d4c2d4453412d36350000004b61726e3a6177733a6b6d733a65752d776573742d323a3131313132323232333333333a6b65792f30313930663161322d616161612d376262622d386363632d303132333435363738396162",
+        "canonical_sha256": "3314c6fb9ee8b2adf2116fa18c99f834ecb85cae26fd53eae1e4416e12936ce6"
+      }
+    },
+    {
+      "id": "audit-checkpoint-002",
+      "domain": "AUDIT_CHECKPOINT:v1",
+      "section": "interfaces/contracts.md 4.5",
+      "operation": "audit_checkpoint_v1",
+      "description": "Signed input of a checkpoint of an empty chain: event_count 0, last_row_hash 32 zero bytes, last_audit_event_id zero-length.",
+      "fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "AUDIT_CHECKPOINT:v1"
+        },
+        {
+          "name": "checkpoint_id",
+          "type": "uuid",
+          "value": "0190f1a2-9100-7c01-8d02-0123456789ac"
+        },
+        {
+          "name": "chain_name",
+          "type": "utf8",
+          "value": "key_lifecycle_audit_log"
+        },
+        {
+          "name": "event_count",
+          "type": "uint64",
+          "value": "0"
+        },
+        {
+          "name": "last_row_hash",
+          "type": "hex",
+          "value": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        {
+          "name": "last_audit_event_id",
+          "type": "absent"
+        },
+        {
+          "name": "created_epoch_ms",
+          "type": "uint64",
+          "value": "1766016060000"
+        },
+        {
+          "name": "signature_algorithm",
+          "type": "utf8",
+          "value": "ML-DSA-65"
+        },
+        {
+          "name": "signer_key_id",
+          "type": "utf8",
+          "value": "arn:aws:kms:eu-west-2:111122223333:key/0190f1a2-aaaa-7bbb-8ccc-0123456789ab"
+        }
+      ],
+      "expected": {
+        "canonical_length": 246,
+        "canonical_hex": "0000001341554449545f434845434b504f494e543a76310000002430313930663161322d393130302d376330312d386430322d303132333435363738396163000000176b65795f6c6966656379636c655f61756469745f6c6f6700000008000000000000000000000020000000000000000000000000000000000000000000000000000000000000000000000000000000080000019b2ec28a60000000094d4c2d4453412d36350000004b61726e3a6177733a6b6d733a65752d776573742d323a3131313132323232333333333a6b65792f30313930663161322d616161612d376262622d386363632d303132333435363738396162",
+        "canonical_sha256": "10625849b6d15736d2f11b592d6fae365d64e1b6b6d05c5f575ad61371612980"
+      }
     }
   ]
 }

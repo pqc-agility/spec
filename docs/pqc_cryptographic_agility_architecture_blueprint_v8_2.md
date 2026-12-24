@@ -100,6 +100,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 91 | **Key encapsulation and authentication are independent choices:** Mode B with a MAC, and Mode A with a signature, are allowed; what each choice provides. | 9.2 |
 | 92 | **Store error kinds:** store adapters report each failure by what the caller should do (invalid input, conflict, busy, unavailable, refused, unreadable data), mapped from SQLSTATE, vendor error numbers, and HTTP status; each kind has its own reason code. | contracts 6.1 |
 | 93 | **Subject key commitment (Mode C):** each value carries a 32-byte commitment to the subject key, signed in `DB_FIELD_SUBJECT:v2`; a wrong subject key (for example, a swapped wrapped-key row) is refused before decryption instead of producing wrong plaintext. `v1` values still open (setting `subject_values.accept_v1`) and are rewritten as `v2` by the next rotation. | 9.2 |
+| 94 | **Signed audit checkpoints:** the audit chain head is signed (`AUDIT_CHECKPOINT:v1`, ML-DSA-65) with a key held in AWS KMS, OpenBao Transit, or a key file kept outside the database, stored append-only in `audit_checkpoints` and copied outside the database; chain verification checks the chain against the checkpoints, so a rebuilt chain is detected. | contracts 4.5 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -724,7 +725,7 @@ Every language binding must produce byte-identical signed and MAC'd inputs, or c
    * Non-UUID primary keys (brownfield tables, typically bound through the sidecar pattern, Section 10): integer keys as their **decimal string** (no leading zeros or sign for positive values); **composite keys** as one field per key column, in the table's declared key-column order.
    * Integers (`key_version`, `row_version`, sequence numbers): 4-byte big-endian unsigned (`uint32`). 64-bit values such as `timestamp_epoch_ms` use 8-byte big-endian.
    * Absent optional fields (e.g., `org_id IS NULL`, no `kem_ciphertext`, no `row_version`): a zero-length field (`00000000`). They are never omitted.
-4. **Domain tags:** The first field is always a versioned domain tag—`DB_FIELD:v1`, `DB_FIELD_SUBJECT:v2` (and `v1`, read only), `BLIND_INDEX:v1`, `BLIND_INDEX_COMPOUND:v1`, `FILE:v1`, `FILE_HEADER:v1`, `FILE_FOOTER:v1`, `FILE_CHUNK:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`, `SUBJECT_KEK:v1`, `AUDIT_EVENT:v1`. A new layout gets a new version (`v2`); verifiers select the layout from the tag.
+4. **Domain tags:** The first field is always a versioned domain tag—`DB_FIELD:v1`, `DB_FIELD_SUBJECT:v2` (and `v1`, read only), `BLIND_INDEX:v1`, `BLIND_INDEX_COMPOUND:v1`, `FILE:v1`, `FILE_HEADER:v1`, `FILE_FOOTER:v1`, `FILE_CHUNK:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`, `SUBJECT_KEK:v1`, `AUDIT_EVENT:v1`, `AUDIT_CHECKPOINT:v1`. A new layout gets a new version (`v2`); verifiers select the layout from the tag.
 
 Field order for each domain is defined in Sections 9.3–9.5 and 9.7. Test vectors are in **Appendix B**.
 

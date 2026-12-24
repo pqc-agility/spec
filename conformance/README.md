@@ -8,7 +8,7 @@ Machine-readable test vectors that every implementation of the library—the sha
 
 | File | Covers | Operations |
 | :--- | :--- | :--- |
-| [`vectors/canonical-v1.json`](vectors/canonical-v1.json) | Canonical byte encoding (Section 9.1) for `DB_FIELD:v1`, `DB_FIELD_SUBJECT:v1` and `v2` with the subject key commitment, `BLIND_INDEX:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`, `FILE:v1`, and the `AUDIT_EVENT:v1` hash chain | `canonical_mac`, `canonical_distinct`, `hkdf_sha256`, `subject_key_commitment_v1`, `file_object_v1`, `audit_chain_v1` |
+| [`vectors/canonical-v1.json`](vectors/canonical-v1.json) | Canonical byte encoding (Section 9.1) for `DB_FIELD:v1`, `DB_FIELD_SUBJECT:v1` and `v2` with the subject key commitment, `BLIND_INDEX:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`, `FILE:v1`, the `AUDIT_EVENT:v1` hash chain, and `AUDIT_CHECKPOINT:v1` | `canonical_mac`, `canonical_distinct`, `hkdf_sha256`, `subject_key_commitment_v1`, `file_object_v1`, `audit_chain_v1`, `audit_checkpoint_v1` |
 | [`vectors/identifiers-v1.json`](vectors/identifiers-v1.json) | UUID normalization (accept either case, emit lowercase, reject other forms), `record_pk` canonical forms (UUID, integer, composite, sidecar storage), `key_label` naming rule | input → expected |
 | [`vectors/wire-envelope-v1.json`](vectors/wire-envelope-v1.json) | `WIRE:v1` JSON envelopes: one valid envelope (Appendix B.5) and nine that must be rejected | validate against [`wire-envelope-v1.schema.json`](../interfaces/schemas/wire-envelope-v1.schema.json) |
 | [`vectors/external/rfc10073/composite-sigs.json`](vectors/external/rfc10073/composite-sigs.json) | Published RFC 10073 vectors (from the IETF LAMPS working group repository, commit recorded in the file) for `MLDSA65-Ed25519-SHA512`, `MLDSA87-ECDSA-P384-SHA512`, `MLDSA87-Ed448-SHAKE256`, and ML-DSA-65/87; trimmed by [`tools/trim_rfc10073.py`](tools/trim_rfc10073.py), values unchanged | Verify `s` (empty context) and `sWithContext` (context `ctx`); import `sk`, sign, verify under `pk`; export `sk` byte for byte |
@@ -57,6 +57,6 @@ python conformance/tools/verify_vectors.py .       # 96 checks
 ## Continuous Integration
 [`.github/workflows/conformance.yml`](../.github/workflows/conformance.yml) runs on every push and pull request:
 1. **Vectors, schemas, and generated files:** vectors regenerate identically, the independent verifier passes, every policy pack validates against its JSON Schema, the current pack passes strict validation and its committed MySQL import is up to date, and the generated history tables are up to date.
-2. **MySQL 8.4:** [`schema/mysql/tests/run_all.sh`](../schema/mysql/tests/run_all.sh) builds the schema, runs the 55 smoke tests and 16 grant checks, and imports the policy packs (fresh and upgrade paths, each twice) under `pqca_policy_admin`, followed by the pack checks.
+2. **MySQL 8.4:** [`schema/mysql/tests/run_all.sh`](../schema/mysql/tests/run_all.sh) builds the schema, runs the 55 smoke tests and 20 grant checks, and imports the policy packs (fresh and upgrade paths, each twice) under `pqca_policy_admin`, followed by the pack checks.
 
 Language bindings run these same vector files in their own CI.

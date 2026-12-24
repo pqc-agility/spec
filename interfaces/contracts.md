@@ -628,9 +628,43 @@ enum ChangeType { insert | update | delete }
 ```
 
 ### 4.4 Audit Hash Chain
-`row_hash = SHA-256(prev_row_hash || AUDIT_EVENT:v1 input)`, where `prev_row_hash` is the previous row's 32-byte hash (32 zero bytes for the first row; the chain order is defined by these links, not by a sequence number) and the input is the canonical encoding (Blueprint Section 9.1) of: `AUDIT_EVENT:v1`, `audit_event_id`, `event_type`, `org_id`, `key_label`, `key_version` (`uint32`, zero-length if absent), `target_table`, `target_id`, `old_value`, `new_value`, `request_ref`, `details_json` (UTF-8 exactly as stored), `actor_sm_memb_id`, `event_datetime_epoch` (`uint64`). Hashes are stored as lowercase hex. The chain detects modification of past events; anchoring the latest `row_hash` outside the database (signed checkpoints or a tamper-evident store) is recommended.
+`row_hash = SHA-256(prev_row_hash || AUDIT_EVENT:v1 input)`, where `prev_row_hash` is the previous row's 32-byte hash (32 zero bytes for the first row; the chain order is defined by these links, not by a sequence number) and the input is the canonical encoding (Blueprint Section 9.1) of: `AUDIT_EVENT:v1`, `audit_event_id`, `event_type`, `org_id`, `key_label`, `key_version` (`uint32`, zero-length if absent), `target_table`, `target_id`, `old_value`, `new_value`, `request_ref`, `details_json` (UTF-8 exactly as stored), `actor_sm_memb_id`, `event_datetime_epoch` (`uint64`). Hashes are stored as lowercase hex. The chain detects modification of past events. On its own it does not stop someone who can write to the database from rebuilding the whole chain after a change; signed checkpoints (Section 4.5) do.
 
 `details_json` enters the input in its canonical form: RFC 8785 (JSON Canonicalization Scheme) with numbers restricted to integers, so every database that preserves JSON values reproduces it (vector `audit-details-jcs-001`). Details never contain key material or personal data.
+
+### 4.5 Signed Audit Checkpoints
+A checkpoint records the chain at one point and is signed with a key the database cannot use, so a rebuilt chain cannot be given a matching checkpoint. The signed input is the canonical encoding (Blueprint Section 9.1) of: `AUDIT_CHECKPOINT:v1`, `checkpoint_id` (UUIDv7, Section 8.1 identifier rules), `chain_name`, `event_count` (`uint64`: events up to and including the last one), `last_row_hash` (32 bytes), `last_audit_event_id` (zero-length for an empty chain), `created_epoch_ms` (`uint64`), `signature_algorithm`, `signer_key_id` (vector `audit-checkpoint-001`). The signature is `ML-DSA-65` (FIPS 204, pure, empty context) over that input; the input is far below the 4 KB raw-message limit of AWS KMS.
+
+```text
+interface ICheckpointSigner {               // the key never reaches the database or the library's host where avoidable
+  algorithm() -> String                     // ML-DSA-65
+  keyId() -> String                         // AWS KMS key ARN, Transit "mount/key:version", or key file fingerprint
+  publicKey() -> Bytes                      // raw FIPS 204 public key, for the verifier and the external copy
+  sign(input: Bytes) -> Bytes
+}
+// Adapters: key file (an ML-DSA-65 private key read from a file or secrets store), AWS KMS
+// (key spec ML_DSA_65, Sign with MessageType RAW and ML_DSA_SHAKE_256; kms:Sign only), and
+// OpenBao Transit 2.7 or later (key type mldsa-65; update on transit/sign/<key> only).
+
+record AuditCheckpoint {
+  checkpointId: Uuid                        // surrogate key; several checkpoints may record the same head
+  chainName: String; eventCount: UInt64; lastRowHash: Bytes; lastAuditEventId?: Uuid
+  createdEpochMs: UInt64; signatureAlgorithm: String; signerKeyId: String; signature: Bytes
+}
+
+// Provisioning service, policy administration role (INSERT on audit_checkpoints only):
+writeCheckpoint(signer: ICheckpointSigner) -> AuditCheckpoint   // reads the head under the chain lock, signs, stores
+checkpoints() -> List<AuditCheckpoint>                             // as stored in the database
+// Walks the chain from its first event (Section 4.4) and checks each given checkpoint: its
+// signature under the trusted public key of its signerKeyId (an unknown key fails), and that the
+// chain after eventCount events ends at lastRowHash and lastAuditEventId. A checkpoint beyond the
+// end of the chain fails (events were removed).
+verifyAuditChain(checkpoints: List<AuditCheckpoint>, trustedKeys: Map<String, Bytes>) -> UInt64
+```
+
+* **Trust comes from outside the database:** the verifier takes the public keys from configuration, never from the database, and should check the external copies of the checkpoints, not only the rows in `audit_checkpoints` (which someone with database write access could delete).
+* **Cadence:** write a checkpoint after each batch of key changes and on a schedule (for example daily), and copy it (the JSON form) to a place the database administrators cannot change: a write-once object store bucket, a ticket, or a log service.
+* Writing a checkpoint does not append an audit event, so checkpoints never change the chain they describe.
 
 ---
 

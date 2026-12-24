@@ -64,6 +64,7 @@ GRANT INSERT ON `security_keys`.`crypto_policy_profile_defaults_history` TO 'pqc
 GRANT INSERT ON `security_keys`.`crypto_transition_actions_history` TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`key_lifecycle_audit_log` TO 'pqca_policy_admin';
 GRANT UPDATE ON `security_keys`.`audit_chain_head` TO 'pqca_policy_admin';
+GRANT INSERT ON `security_keys`.`audit_checkpoints` TO 'pqca_policy_admin';
 
 -- Erasure operator: execute data-subject erasure (delete the wrapped key, record the event).
 GRANT SELECT, DELETE, UPDATE ON `security_subject_keys`.`data_subject_keys` TO 'pqca_erasure_operator';

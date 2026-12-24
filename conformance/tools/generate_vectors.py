@@ -260,6 +260,23 @@ vectors.append({'id': 'audit-chain-001', 'domain': 'AUDIT_EVENT:v1', 'section': 
                 'description': 'Two chained audit events: row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.',
                 'events': chain})
 
+def checkpoint_vec(vid, description, checkpoint_id, count, last_hash, last_id):
+    fields = [F('domain_tag', 'utf8', 'AUDIT_CHECKPOINT:v1'), F('checkpoint_id', 'uuid', checkpoint_id),
+              F('chain_name', 'utf8', 'key_lifecycle_audit_log'), F('event_count', 'uint64', str(count)),
+              F('last_row_hash', 'hex', last_hash),
+              F('last_audit_event_id', 'uuid', last_id) if last_id else F('last_audit_event_id', 'absent'),
+              F('created_epoch_ms', 'uint64', '1766016060000'), F('signature_algorithm', 'utf8', 'ML-DSA-65'),
+              F('signer_key_id', 'utf8', 'arn:aws:kms:eu-west-2:111122223333:key/0190f1a2-aaaa-7bbb-8ccc-0123456789ab')]
+    c = canonical(fields)
+    return {'id': vid, 'domain': 'AUDIT_CHECKPOINT:v1', 'section': 'interfaces/contracts.md 4.5', 'operation': 'audit_checkpoint_v1',
+            'description': description, 'fields': fields,
+            'expected': {'canonical_length': len(c), 'canonical_hex': c.hex(), 'canonical_sha256': hashlib.sha256(c).hexdigest()}}
+
+vectors.append(checkpoint_vec('audit-checkpoint-001', 'Signed input of a checkpoint after the two events of audit-chain-001 (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).',
+                              '0190f1a2-9100-7c01-8d02-0123456789ab', len(chain), chain[-1]['expected']['row_hash'], chain[-1]['fields'][1]['value']))
+vectors.append(checkpoint_vec('audit-checkpoint-002', 'Signed input of a checkpoint of an empty chain: event_count 0, last_row_hash 32 zero bytes, last_audit_event_id zero-length.',
+                              '0190f1a2-9100-7c01-8d02-0123456789ac', 0, '00' * 32, None))
+
 write('canonical-v1.json', {'format': FORMAT, 'suite': 'canonical', 'spec': 'Blueprint v8.2, Section 9.1 and Appendix B',
                             'field_types': {'utf8': 'UTF-8 bytes', 'uuid': 'lowercase 36-character string as UTF-8 bytes',
                                             'uint32': '4-byte big-endian', 'uint64': '8-byte big-endian (value given as a decimal string)',

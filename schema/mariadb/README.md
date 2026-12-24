@@ -21,7 +21,7 @@ The policy-pack imports (`pack.mysql.sql`) run unchanged.
 
 ## Tests
 
-The full suite—schema, 66 smoke tests, 16 grant checks, and policy-pack imports on the fresh and upgrade paths—runs against MariaDB in CI:
+The full suite—schema, 66 smoke tests, 20 grant checks, and policy-pack imports on the fresh and upgrade paths—runs against MariaDB in CI:
 
 ```sh
 DIALECT=mariadb MYSQL_EXEC="docker exec -i pqca-mariadb" MYSQL_ARGS="-h127.0.0.1" ROOT_PW=... bash schema/mysql/tests/run_all.sh

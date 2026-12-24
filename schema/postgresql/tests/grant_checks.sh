@@ -37,6 +37,10 @@ check "provisioning advances audit chain head"     prov "UPDATE security_keys.au
 check "policy admin cannot update rules"           pol  "UPDATE security_keys.publication_algorithm_rules SET rule_status = 'approved'" denied
 check "policy admin cannot delete rules"           pol  "DELETE FROM security_keys.publication_algorithm_rules" denied
 check "policy admin cannot change key metadata"    pol  "UPDATE security_keys.message_encryption_keys SET record_version = record_version" denied
+check "policy admin cannot update checkpoints"   pol  "UPDATE security_keys.audit_checkpoints SET signature = 'x'" denied
+check "policy admin cannot delete checkpoints"   pol  "DELETE FROM security_keys.audit_checkpoints" denied
+check "provisioning cannot write checkpoints"    prov "DELETE FROM security_keys.audit_checkpoints" denied
+check "auditor reads checkpoints"                aud  "SELECT COUNT(*) FROM security_keys.audit_checkpoints" ok
 check "auditor reads audit log"                    aud  "SELECT COUNT(*) FROM security_keys.key_lifecycle_audit_log" ok
 check "auditor cannot read subject keys"           aud  "SELECT COUNT(*) FROM security_subject_keys.data_subject_keys" denied
 check "erasure operator cannot delete events"      era  "DELETE FROM security_keys.data_subject_erasure_events" denied

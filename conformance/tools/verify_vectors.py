@@ -116,6 +116,10 @@ for v in canon['vectors']:
         # The AES-256-CTR commitment itself needs AES (not in the standard library): the Rust
         # provider tests recompute it with three providers.
         check(vid + ' commitment length', len(bytes.fromhex(exp['commitment_hex'])) == 32)
+    elif op == 'audit_checkpoint_v1':
+        c = encode(v['fields'])
+        check(vid + ' canonical', c.hex() == exp['canonical_hex'] and len(c) == exp['canonical_length']
+              and hashlib.sha256(c).hexdigest() == exp['canonical_sha256'])
     elif op == 'audit_chain_v1':
         prev = bytes(32)
         for i, e in enumerate(v['events']):
