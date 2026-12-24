@@ -10,13 +10,13 @@
 | [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL, PostgreSQL, and MariaDB schemas, engineering standards | Public, Apache-2.0; CI green at `70d45a1` |
 | [`pqc-agility/pqc-agility-rust`](https://github.com/pqc-agility/pqc-agility-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends, store adapters, C ABI | Public, Apache-2.0; `0.1.0-beta.5` on crates.io (15 crates, with the new `pqc-agility` crate); CI green at `0f07f52` (the examples run in CI; doc examples compile in `cargo test`; C ABI version 2.0); pins `spec` as a submodule |
 | [`pqc-agility/pqc-agility-python`](https://github.com/pqc-agility/pqc-agility-python) | PQC Agility for Python: `Engine`, `Provisioning`, `Erasure`, and `Core` over the C ABI (cffi); pins `pqc-agility-rust` as a submodule | Public, Apache-2.0; CI green at `1275444` (example programs run in CI); not yet on PyPI |
-| [`pqc-agility/pqc-agility-php`](https://github.com/pqc-agility/pqc-agility-php) | PQC Agility for PHP over the C ABI (PHP FFI), PHP 8.3 to 8.6; the signed native library is installed by `vendor/bin/pqca-install` | Public, Apache-2.0; `0.1.0-beta.4` on Packagist; CI green at `624b896` (C ABI 2, pinned to Rust `0.1.0-beta.5`; example programs run in CI); its `0.1.0-beta.5` release is the next PHP tag |
+| [`pqc-agility/pqc-agility-php`](https://github.com/pqc-agility/pqc-agility-php) | PQC Agility for PHP over the C ABI (PHP FFI), PHP 8.3 to 8.6; the signed native library is installed by `vendor/bin/pqca-install` | Public, Apache-2.0; `0.1.0-beta.5` on Packagist; CI green at `624b896` (C ABI 2; example programs run in CI) |
 | [`pqc-agility/website`](https://github.com/pqc-agility/website) | [pqcagility.dev](https://pqcagility.dev): guides, configuration, performance, inventory, and cloud pages; schemas served at their `$id` URLs; pins `spec`, `pqc-agility-rust`, `pqc-agility-python`, and `pqc-agility-php` (example programs) as submodules | Public; deployed from `795584b` |
 | [`pqc-agility/cbom-tool-tests`](https://github.com/pqc-agility/cbom-tool-tests) | Samples and a workflow that test free CBOM tools; results on the website's inventory page | Public; `34285fd` |
 
 ## Resume Here
 
-**Current step:** after the first betas. Rust is at `0.1.0-beta.5` (2026-12-24), PHP at `0.1.0-beta.4` with beta.5 ready to tag; Python waits for a PyPI account. Roadmap steps 1-5 are complete for Rust and PHP. The next release is cut only on the author's go; the to-do list is "Next (in order)" below.
+**Current step:** after the first betas. Rust and PHP are at `0.1.0-beta.5` (2026-12-24); Python waits for a PyPI account. Roadmap steps 1-5 are complete for Rust and PHP. The next release is cut only on the author's go; the to-do list is "Next (in order)" below.
 
 | # | Release preparation item | Owner | State |
 | :--- | :--- | :--- | :--- |
@@ -77,7 +77,7 @@
 | 2026-12-21 | Rust and PHP `0.1.0-beta.2` | Classical-only algorithms refused when protecting new values (`106e61d`); live CBOM export (`7951515`); first PHP release on Packagist |
 | 2026-12-21 | Rust and PHP `0.1.0-beta.3` | C libraries for Alpine Linux (musl); PostgreSQL pool checks idle connections before reuse |
 | 2026-12-21 | Rust and PHP `0.1.0-beta.4` | PostgreSQL: a time limit for every statement, faster detection of a lost server, one round trip per statement, bounded pool waits; MySQL and MariaDB: a pool with bounded waits |
-| 2026-12-24 | Rust `0.1.0-beta.5` | C ABI 2.0 (checked handle numbers); typed store errors (`StoreErrorKind`); per-person values tied to their key (`DB_FIELD_SUBJECT:v2`); signed audit checkpoints (`AUDIT_CHECKPOINT:v1`); TLS 1.3 only in production, and to S3 by default; stricter JSON and stored-value checks; the `pqc-agility` crate (first publish); 15 crates and C libraries for seven platforms |
+| 2026-12-24 | Rust and PHP `0.1.0-beta.5` | C ABI 2.0 (checked handle numbers); typed store errors (`StoreErrorKind`); per-person values tied to their key (`DB_FIELD_SUBJECT:v2`); signed audit checkpoints (`AUDIT_CHECKPOINT:v1`); TLS 1.3 only in production, and to S3 by default; stricter JSON and stored-value checks; the `pqc-agility` crate (first publish); 15 crates and C libraries for seven platforms |
 
 ### Rust core (`pqc-agility-rust`)
 | Date | Commit | Item |
