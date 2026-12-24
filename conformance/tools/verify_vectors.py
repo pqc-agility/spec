@@ -109,6 +109,13 @@ for v in canon['vectors']:
                 check(f'{vid} invalid {i} rejected', False)
             except ValueError:
                 check(f'{vid} invalid {i} rejected', True)
+    elif op == 'subject_key_commitment_v1':
+        ni = encode(v['nonce_fields'])
+        digest = hashlib.sha256(ni).hexdigest()
+        check(vid + ' nonce', ni.hex() == exp['nonce_input_hex'] and digest == exp['nonce_input_sha256'] and exp['nonce_hex'] == digest[:32])
+        # The AES-256-CTR commitment itself needs AES (not in the standard library): the Rust
+        # provider tests recompute it with three providers.
+        check(vid + ' commitment length', len(bytes.fromhex(exp['commitment_hex'])) == 32)
     elif op == 'audit_chain_v1':
         prev = bytes(32)
         for i, e in enumerate(v['events']):

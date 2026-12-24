@@ -169,6 +169,124 @@
       }
     },
     {
+      "id": "db-field-subject-002",
+      "domain": "DB_FIELD_SUBJECT:v2",
+      "section": "9.2 (Mode C)",
+      "description": "Mode C field signed input with the subject key commitment: DB_FIELD_SUBJECT:v1 fields with key_commitment after subject_key_id (commitment from subject-key-commit-001). The stored value is key_commitment || iv || ciphertext.",
+      "operation": "canonical_mac",
+      "fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "DB_FIELD_SUBJECT:v2"
+        },
+        {
+          "name": "org_id",
+          "type": "uuid",
+          "value": "0190f1a2-7b3c-7d4e-8f50-123456789abc"
+        },
+        {
+          "name": "data_subject_id",
+          "type": "uuid",
+          "value": "0190f1a2-8a00-7b11-9c22-0123456789ab"
+        },
+        {
+          "name": "subject_key_id",
+          "type": "uuid",
+          "value": "0190f1a2-8b00-7c11-8d22-0123456789ab"
+        },
+        {
+          "name": "key_commitment",
+          "type": "hex",
+          "value": "c937a8a7c0b77eca75dc0d545671ec21864b98fd6c44c5f2d7217fd61afd40f0"
+        },
+        {
+          "name": "key_label",
+          "type": "utf8",
+          "value": "patient-pii"
+        },
+        {
+          "name": "key_version",
+          "type": "uint32",
+          "value": 1
+        },
+        {
+          "name": "table",
+          "type": "utf8",
+          "value": "patients"
+        },
+        {
+          "name": "column",
+          "type": "utf8",
+          "value": "date_of_birth"
+        },
+        {
+          "name": "record_pk",
+          "type": "uuid",
+          "value": "0190f1a2-7c00-7a11-9b22-0123456789ab"
+        },
+        {
+          "name": "row_version",
+          "type": "absent"
+        },
+        {
+          "name": "kem_ciphertext",
+          "type": "absent"
+        },
+        {
+          "name": "iv",
+          "type": "hex",
+          "value": "000102030405060708090a0b0c0d0e0f"
+        },
+        {
+          "name": "ciphertext",
+          "type": "hex",
+          "value": "3f9a6c21d40b8e57a1c2f30e9d4b7a65e2"
+        }
+      ],
+      "mac": {
+        "algorithm": "HMAC-SHA512",
+        "key": "ds_key"
+      },
+      "expected": {
+        "canonical_length": 320,
+        "canonical_hex": "0000001344425f4649454c445f5355424a4543543a76320000002430313930663161322d376233632d376434652d386635302d3132333435363738396162630000002430313930663161322d386130302d376231312d396332322d3031323334353637383961620000002430313930663161322d386230302d376331312d386432322d30313233343536373839616200000020c937a8a7c0b77eca75dc0d545671ec21864b98fd6c44c5f2d7217fd61afd40f00000000b70617469656e742d70696900000004000000010000000870617469656e74730000000d646174655f6f665f62697274680000002430313930663161322d376330302d376131312d396232322d303132333435363738396162000000000000000000000010000102030405060708090a0b0c0d0e0f000000113f9a6c21d40b8e57a1c2f30e9d4b7a65e2",
+        "mac_hex": "be539d2580f3c66a07a9fca543b36b1969d29e5e233da396e4ef315dfa30821962ca4aae7683565afe1f4a5547cd461b66b2a9bf16b75119afaa032546a5fe47"
+      }
+    },
+    {
+      "id": "subject-key-commit-001",
+      "domain": "PQCA-SUBJECT-KEY-COMMIT:v1",
+      "section": "9.2 (Mode C)",
+      "description": "Subject key commitment: nonce = the first iv_len(cipher) bytes of SHA-256 over the canonical nonce fields; commitment = 32 zero bytes encrypted under the subject key with the field cipher and that nonce (AES-256-CTR: the first 32 keystream bytes). Fixed test key.",
+      "operation": "subject_key_commitment_v1",
+      "cipher": "AES-256-CTR",
+      "subject_key_hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+      "nonce_fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "PQCA-SUBJECT-KEY-COMMIT:v1"
+        },
+        {
+          "name": "data_subject_id",
+          "type": "uuid",
+          "value": "0190f1a2-8a00-7b11-9c22-0123456789ab"
+        },
+        {
+          "name": "subject_key_id",
+          "type": "uuid",
+          "value": "0190f1a2-8b00-7c11-8d22-0123456789ab"
+        }
+      ],
+      "expected": {
+        "nonce_input_hex": "0000001a505143412d5355424a4543542d4b45592d434f4d4d49543a76310000002430313930663161322d386130302d376231312d396332322d3031323334353637383961620000002430313930663161322d386230302d376331312d386432322d303132333435363738396162",
+        "nonce_input_sha256": "e10d3fc33ba26116233f2a3c0beff2375c90967a46ae3731181bb1b7ce3e3595",
+        "nonce_hex": "e10d3fc33ba26116233f2a3c0beff237",
+        "commitment_hex": "c937a8a7c0b77eca75dc0d545671ec21864b98fd6c44c5f2d7217fd61afd40f0"
+      }
+    },
+    {
       "id": "db-field-002",
       "domain": "DB_FIELD:v1",
       "section": "9.3",

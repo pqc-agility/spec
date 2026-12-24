@@ -77,6 +77,30 @@ vectors.append(mac_vec('db-field-subject-001', 'DB_FIELD_SUBJECT:v1', '9.2 (Mode
     F('record_pk', 'uuid', '0190f1a2-7c00-7a11-9b22-0123456789ab'), F('row_version', 'absent'),
     F('kem_ciphertext', 'absent'), F('iv', 'hex', IV), F('ciphertext', 'hex', CT)], 'ds_key'))
 
+# Subject key commitment (Mode C, DB_FIELD_SUBJECT:v2). The commitment is 32 zero bytes encrypted
+# under the subject key with the field cipher and a nonce from SHA-256 over the nonce fields. The
+# standard library has no AES, so the AES-256-CTR output is a constant here, computed with
+# `openssl enc -aes-256-ctr -K <subject key> -iv <nonce>` over 32 zero bytes (OpenSSL 3.0.20); the
+# Rust provider tests recompute it with each provider (aws-lc-rs, RustCrypto, OpenSSL).
+SUBJECT_KEY = bytes(range(0xC0, 0xE0)).hex()
+COMMIT_FIELDS = [F('domain_tag', 'utf8', 'PQCA-SUBJECT-KEY-COMMIT:v1'), F('data_subject_id', 'uuid', '0190f1a2-8a00-7b11-9c22-0123456789ab'),
+                 F('subject_key_id', 'uuid', '0190f1a2-8b00-7c11-8d22-0123456789ab')]
+COMMIT_NONCE_INPUT = canonical(COMMIT_FIELDS)
+COMMITMENT = 'c937a8a7c0b77eca75dc0d545671ec21864b98fd6c44c5f2d7217fd61afd40f0'
+
+vectors.append(mac_vec('db-field-subject-002', 'DB_FIELD_SUBJECT:v2', '9.2 (Mode C)', 'Mode C field signed input with the subject key commitment: DB_FIELD_SUBJECT:v1 fields with key_commitment after subject_key_id (commitment from subject-key-commit-001). The stored value is key_commitment || iv || ciphertext.', [
+    F('domain_tag', 'utf8', 'DB_FIELD_SUBJECT:v2'), F('org_id', 'uuid', ORG), F('data_subject_id', 'uuid', '0190f1a2-8a00-7b11-9c22-0123456789ab'),
+    F('subject_key_id', 'uuid', '0190f1a2-8b00-7c11-8d22-0123456789ab'), F('key_commitment', 'hex', COMMITMENT),
+    F('key_label', 'utf8', 'patient-pii'), F('key_version', 'uint32', 1), F('table', 'utf8', 'patients'), F('column', 'utf8', 'date_of_birth'),
+    F('record_pk', 'uuid', '0190f1a2-7c00-7a11-9b22-0123456789ab'), F('row_version', 'absent'),
+    F('kem_ciphertext', 'absent'), F('iv', 'hex', IV), F('ciphertext', 'hex', CT)], 'ds_key'))
+
+vectors.append({'id': 'subject-key-commit-001', 'domain': 'PQCA-SUBJECT-KEY-COMMIT:v1', 'section': '9.2 (Mode C)',
+    'description': 'Subject key commitment: nonce = the first iv_len(cipher) bytes of SHA-256 over the canonical nonce fields; commitment = 32 zero bytes encrypted under the subject key with the field cipher and that nonce (AES-256-CTR: the first 32 keystream bytes). Fixed test key.',
+    'operation': 'subject_key_commitment_v1', 'cipher': 'AES-256-CTR', 'subject_key_hex': SUBJECT_KEY, 'nonce_fields': COMMIT_FIELDS,
+    'expected': {'nonce_input_hex': COMMIT_NONCE_INPUT.hex(), 'nonce_input_sha256': hashlib.sha256(COMMIT_NONCE_INPUT).hexdigest(),
+                 'nonce_hex': hashlib.sha256(COMMIT_NONCE_INPUT).hexdigest()[:32], 'commitment_hex': COMMITMENT}})
+
 vectors.append(mac_vec('db-field-002', 'DB_FIELD:v1', '9.3', 'Database field signed input with row_version and an application-scope key (org_id absent).', [
     F('domain_tag', 'utf8', 'DB_FIELD:v1'), F('org_id', 'absent'), F('key_label', 'utf8', 'customer-pii'),
     F('key_version', 'uint32', 4), F('table', 'utf8', 'customers'), F('column', 'utf8', 'email'),
