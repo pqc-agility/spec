@@ -73,9 +73,10 @@ One S3 client serves Amazon S3 and every S3-compatible store; the same rules app
 | Backend | Status | Evidence |
 | :--- | :--- | :--- |
 | SeaweedFS (S3 API) | Supported | Tested with SeaweedFS 4.56 in CI: ranged reads with `If-Match`, Signature Version 4 checked by the server |
-| Amazon S3 | Supported; not tested against AWS itself | Same S3 API and signing as the SeaweedFS test |
+| RustFS | Supported | Tested with RustFS 1.0.7 in CI, the same tests as SeaweedFS. Apache-2.0 and actively maintained ([rustfs/rustfs](https://github.com/rustfs/rustfs)); a self-hosted alternative to MinIO |
+| Amazon S3 | Supported; not tested against AWS itself | Same S3 API and signing as the SeaweedFS and RustFS tests |
 | Ceph Object Gateway (RGW) | Not tested | Should work: it implements ranged `GET` with `If-Match` and Signature Version 4. Its TLS version depends on the RGW frontend or the proxy in front of it |
-| MinIO | Not tested | The community edition is in maintenance mode and its repository is archived; it is distributed as source code only ([minio/minio](https://github.com/minio/minio)). The S3 API is the same, so it should work, but prefer a maintained store for new deployments |
+| MinIO | Not tested | The community edition is in maintenance mode and its repository is archived; it is distributed as source code only ([minio/minio](https://github.com/minio/minio)). The S3 API is the same, so it should work, but prefer a maintained store, such as RustFS or SeaweedFS, for new deployments |
 | Cloudflare R2, other S3-compatible stores | Not tested | Should work if they support ranged `GET` with `If-Match` and Signature Version 4 |
 | Post-quantum hybrid TLS (`X25519MLKEM768`) | Offered first, to every store | Negotiated only if the store's TLS endpoint offers it; Amazon S3 does (checked 24 December 2026) |
 | TLS 1.3 only | Supported, by default in every profile | `allow_tls12` for a store without TLS 1.3 |
