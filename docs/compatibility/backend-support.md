@@ -66,7 +66,17 @@ When an adapter meets an unsupported backend, it fails at startup or at the firs
 | HashiCorp Vault Transit, community (`vault_transit`) | Supported | Tested with Vault 2.2.2 |
 | AWS KMS (`aws_kms`) | Supported; not tested against AWS itself | Tested with the `local-kms` 3.11.7 emulator. TLS 1.2 is still allowed to AWS endpoints, as for Secrets Manager. |
 
-## 4. Signed audit checkpoint signers (`audit_checkpoints.signer`)
+## 4. Object storage for protected files (`FILE:v1`)
+
+| Backend | Status | Evidence |
+| :--- | :--- | :--- |
+| SeaweedFS (S3 API) | Supported | Tested with SeaweedFS 4.56 in CI: ranged reads with `If-Match`, Signature Version 4 checked by the server |
+| Amazon S3 | Supported; not tested against AWS itself | Same S3 API and signing as the SeaweedFS test |
+| Ceph RGW, Cloudflare R2, other S3-compatible stores | Not tested | Should work if they support ranged `GET` with `If-Match` |
+| Post-quantum hybrid TLS (`X25519MLKEM768`) | Offered first | |
+| TLS 1.3 only, in production | **Not yet**: TLS 1.2 is still allowed, as for the other AWS connections | |
+
+## 5. Signed audit checkpoint signers (`audit_checkpoints.signer`)
 
 Checkpoints are signed with ML-DSA-65 ([interface contracts, Section 4.5](../../interfaces/contracts.md)).
 
@@ -78,7 +88,7 @@ Checkpoints are signed with ML-DSA-65 ([interface contracts, Section 4.5](../../
 | HashiCorp Vault Transit | **Paid edition only** (Vault Enterprise) | Key type `ml-dsa` with a parameter set ([Vault Transit API](https://developer.hashicorp.com/vault/api-docs/secret/transit), read December 2026). The community edition refuses it (tested with 2.2.2). This adapter does not support the Enterprise key type; it refuses with an error that says so. |
 | `local-kms` emulator 3.11.7 | Not supported | `CreateKey` refuses `ML_DSA_65` (checked). |
 
-## 5. Cryptographic providers (`crypto.core_providers`)
+## 6. Cryptographic providers (`crypto.core_providers`)
 
 | Algorithm or feature | aws-lc (`aws-lc-rs`) | RustCrypto | OpenSSL 3.5 or later |
 | :--- | :--- | :--- | :--- |
@@ -93,14 +103,14 @@ Checkpoints are signed with ML-DSA-65 ([interface contracts, Section 4.5](../../
 
 An algorithm that one provider lacks is routed to the next provider in the chain. If no configured provider has it, the library refuses it at startup by name.
 
-## 6. Language bindings
+## 7. Language bindings
 
 | Binding | Status | Notes |
 | :--- | :--- | :--- |
 | Python | Supported | Platforms and versions in the [Python guide](https://pqcagility.dev/docs/python/). |
 | PHP | Supported | PHP 8.3 to 8.6, 64-bit. Preloading is not available on Windows (a PHP limitation). RoadRunner and AMPHP are not tested. See the [PHP guide](https://pqcagility.dev/docs/php/). |
 
-## 7. Emulators used in tests
+## 8. Emulators used in tests
 
 Emulators let CI run without cloud accounts. A feature tested only against an emulator is marked so above.
 

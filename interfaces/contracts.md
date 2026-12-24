@@ -51,7 +51,8 @@ interface ICryptoCore {                            // sans-I/O, synchronous, det
   // subjectKey (unwrap happens after), then checks the key against the commitment before decrypting
   // (subject_key_mismatch). DB_FIELD_SUBJECT:v1 values (no commitment) still open unless
   // subject_values.accept_v1 is false (subject_value_uncommitted). In the C ABI sans-I/O form,
-  // verify_subject_field returns { verified_id, committed }.
+  // verify_subject_field returns { verified_id, committed } and itself refuses a v1 value when the
+  // handle's configuration sets accept_v1 to false, so no host can decrypt it.
   protectSubjectField(keys: ResolvedFieldKeys, subjectKey: KeyHandle, subject: SubjectKeyRef, ctx: FieldContext,
                       plaintext: Bytes, normalizedForIndex?: String) -> ProtectedValue
   openSubjectField(keys: ResolvedFieldKeys, subject: SubjectKeyRef, ctx: FieldContext, value: ProtectedValue,
@@ -638,13 +639,14 @@ A checkpoint records the chain at one point and is signed with a key the databas
 ```text
 interface ICheckpointSigner {               // the key never reaches the database or the library's host where avoidable
   algorithm() -> String                     // ML-DSA-65
-  keyId() -> String                         // AWS KMS key ARN, Transit "mount/key:version", or key file fingerprint
+  keyId() -> String                         // AWS KMS key ARN, Transit "{mount}/{key}:v{N}" (e.g. transit/audit:v1), or key file "sha256:<hex>"
   publicKey() -> Bytes                      // raw FIPS 204 public key, for the verifier and the external copy
   sign(input: Bytes) -> Bytes
 }
 // Adapters: key file (an ML-DSA-65 private key read from a file or secrets store), AWS KMS
-// (key spec ML_DSA_65, Sign with MessageType RAW and ML_DSA_SHAKE_256; kms:Sign only), and
-// OpenBao Transit 2.7 or later (key type mldsa-65; update on transit/sign/<key> only).
+// (key spec ML_DSA_65, Sign with MessageType RAW and ML_DSA_SHAKE_256; kms:Sign and
+// kms:GetPublicKey on that key only), and OpenBao Transit 2.7 or later (key type mldsa-65;
+// update on {mount}/sign/<key> and read on {mount}/keys/<key> only).
 
 record AuditCheckpoint {
   checkpointId: Uuid                        // surrogate key; several checkpoints may record the same head
@@ -661,6 +663,8 @@ checkpoints() -> List<AuditCheckpoint>                             // as stored 
 // end of the chain fails (events were removed).
 verifyAuditChain(checkpoints: List<AuditCheckpoint>, trustedKeys: Map<String, Bytes>) -> UInt64
 ```
+
+**JSON form** (the external copy, and the C ABI): `"format": "AUDIT_CHECKPOINT:v1"` and the record's fields in snake case, `event_count` and `created_epoch_ms` as decimal strings, `last_row_hash` as lowercase hex, and `signature_b64` in standard base64. **Configuration:** `audit_checkpoints.signer` and `audit_checkpoints.trusted_keys` in the deployment configuration (`interfaces/schemas/deployment-config-v1.schema.json`); trusted keys come from there, never from the database. C ABI provisioning operations: `write_checkpoint`, `checkpoints`, `generate_checkpoint_key`, and `verify_audit_chain` with `checkpoints` (the external copies) and `include_stored` (also check the rows in `audit_checkpoints`).
 
 **Signer backends** (checked against each product's documentation, 2026-12; an adapter that meets an unsupported backend fails with an error naming the requirement):
 
@@ -741,16 +745,16 @@ Every adapter (SQL or NoSQL database, secrets store, KMS) reports a failure with
 
 **SQL databases.** Map the standard SQLSTATE (ISO/IEC 9075) first, then vendor error numbers where the SQLSTATE does not say (MySQL and MariaDB report `HY000` for many errors and `23000` for both duplicates and missing values):
 
-* Class `22` (data exception), `23` other than unique violations, and `42` other than `42501` â†’ `InvalidInput`.
-* `23505`, `40001`, `40P01` and the rest of class `40` â†’ `Conflict`.
-* `42501` and class `28` â†’ `Refused`.
-* `55P03`, `57014` and class `53` â†’ `Busy`.
-* Classes `08`, `57`, `58` â†’ `Unavailable`.
-* MySQL and MariaDB numbers: 1062, 1213, 1020 â†’ `Conflict`; 1205, 1040, 1203, 1226, 3024 â†’ `Busy`; 1044, 1045, 1129, 1142, 1143, 1227, 1370, 1698, 3118 â†’ `Refused`; 1048, 1054, 1146, 1264, 1265, 1292, 1366, 1406, 1411, 1452, 3140, 3819, 4025 â†’ `InvalidInput`; 1053, 1317, 1927, 2002, 2003, 2006, 2013 â†’ `Unavailable`.
-* Other products follow the same rule, for example SQL Server (2627 and 2601 unique, 1205 deadlock, 229 permission, 8152 truncation), Oracle (ORA-00001, ORA-00060, ORA-01031, ORA-12899, ORA-03113), and SQLite (`SQLITE_CONSTRAINT_UNIQUE` â†’ `Conflict`, `SQLITE_BUSY` and `SQLITE_LOCKED` â†’ `Busy`, `SQLITE_READONLY` and `SQLITE_PERM` â†’ `Refused`, `SQLITE_IOERR` â†’ `Unavailable`).
+* Class `22` (data exception), `23` other than unique violations, and `42` other than `42501` → `InvalidInput`.
+* `23505`, `40001`, `40P01` and the rest of class `40` → `Conflict`, except `40003` (statement completion unknown) → `Unavailable`: the statement may have committed, so retrying it at once could apply it twice.
+* `42501` and class `28` → `Refused`.
+* `55P03`, `57014` and class `53` → `Busy`.
+* Classes `08`, `57`, `58` → `Unavailable`.
+* MySQL and MariaDB numbers: 1062, 1213, 1020 → `Conflict`; 1205, 1040, 1203, 1226, 3024 → `Busy`; 1044, 1045, 1129, 1142, 1143, 1227, 1370, 1698, 3118 → `Refused`; 1048, 1054, 1146, 1264, 1265, 1292, 1366, 1406, 1411, 1452, 3140, 3819, 4025 → `InvalidInput`; 1053, 1317, 1927, 2002, 2003, 2006, 2013 → `Unavailable`.
+* Other products follow the same rule, for example SQL Server (2627 and 2601 unique, 1205 deadlock, 229 permission, 8152 truncation), Oracle (ORA-00001, ORA-00060, ORA-01031, ORA-12899, ORA-03113), and SQLite (`SQLITE_CONSTRAINT_UNIQUE` → `Conflict`, `SQLITE_BUSY` and `SQLITE_LOCKED` → `Busy`, `SQLITE_READONLY` and `SQLITE_PERM` → `Refused`, `SQLITE_IOERR` → `Unavailable`).
 
-**HTTP APIs** (secrets stores, KMS, cloud databases): 400, 413, 414, 422 â†’ `InvalidInput`; 401, 403 â†’ `Refused`; 409, 412 â†’ `Conflict`; 429 â†’ `Busy`; anything else â†’ `Unavailable`. Named service errors take precedence, for example AWS `AccessDenied*` â†’ `Refused`, `Throttling*` and `*LimitExceeded*` â†’ `Busy`, `ResourceExistsException` â†’ `Conflict`, `ValidationException` and `InvalidParameter*` â†’ `InvalidInput`.
+**HTTP APIs** (secrets stores, KMS, cloud databases): 400, 413, 414, 422 → `InvalidInput`; 401, 403 → `Refused`; 404 → `Refused` (a key, mount or path named in the configuration does not exist; an adapter that reads key material reports a missing secret as not found, or `Data` when the metadata says it exists); 409, 412 → `Conflict`; 429 → `Busy`; anything else → `Unavailable`. Named service errors take precedence, for example AWS `AccessDenied*` → `Refused`, `Throttling*` and `*LimitExceeded*` → `Busy`, `ResourceExistsException` → `Conflict`, `ValidationException` and `InvalidParameter*` → `InvalidInput`.
 
-**NoSQL stores** map by error code or label: MongoDB duplicate key (11000) and the `TransientTransactionError` label â†’ `Conflict`, `Unauthorized` (13) â†’ `Refused`, document validation (121) and `BadValue` (2) â†’ `InvalidInput`, network errors and `NotWritablePrimary` â†’ `Unavailable`; DynamoDB `ConditionalCheckFailedException` and `TransactionConflictException` â†’ `Conflict`, `ProvisionedThroughputExceededException` and `ThrottlingException` â†’ `Busy`, `ValidationException` â†’ `InvalidInput`, `AccessDeniedException` â†’ `Refused`.
+**NoSQL stores** map by error code or label: MongoDB duplicate key (11000) and the `TransientTransactionError` label → `Conflict`, `Unauthorized` (13) → `Refused`, document validation (121) and `BadValue` (2) → `InvalidInput`, network errors and `NotWritablePrimary` → `Unavailable`; DynamoDB `ConditionalCheckFailedException` and `TransactionConflictException` → `Conflict`, `ProvisionedThroughputExceededException` and `ThrottlingException` → `Busy`, `ValidationException` → `InvalidInput`, `AccessDeniedException` → `Refused`.
 
 Clients that retry throttling themselves and then report a timeout give `Unavailable`; that is acceptable. The adapter conformance scenarios EK-01 and EK-02 check the kinds through the ports.

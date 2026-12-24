@@ -22,6 +22,7 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 | [PostgreSQL schema](schema/postgresql/README.md) | PostgreSQL 19 variant, generated from the MySQL schema (native `uuid`, `NULLS NOT DISTINCT`, ICU collation); smoke tests, grant checks, and pack imports. |
 | [Runtime & provider compatibility matrix](docs/compatibility/runtime-and-provider-matrix.md) | Dated reference data: PQC support across Java, .NET, Node.js, Python, Go, Rust, PHP, Ruby, Swift, C/C++, and cryptographic libraries. |
 | [FIPS 140-3 validated modules](docs/compatibility/fips-modules.md) | Dated reference data: validated modules that include post-quantum algorithms. |
+| [Backend support matrix](docs/compatibility/backend-support.md) | Which feature works with which database, pooler, secrets store, key service, and cryptographic provider, with the evidence; reviewed at each release. |
 | [Architecture diagram](docs/assets/Topology-Agnostic-Post-Quantum-Cryptographic_Agility-Architecture.jpeg) | Overview of topologies, the wrapper library, three-way key isolation, and storage adapters. |
 
 ## Key Ideas

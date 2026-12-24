@@ -39,4 +39,6 @@ COMMENT ON COLUMN "security_keys"."audit_checkpoints"."signature_algorithm" IS '
 COMMENT ON COLUMN "security_keys"."audit_checkpoints"."signer_key_id" IS 'KMS key ARN, Transit key name and version, or key file fingerprint';
 COMMENT ON COLUMN "security_keys"."audit_checkpoints"."signature" IS 'Base64';
 
+-- SELECT ON ALL TABLES in 09_roles_and_grants.sql covered only the tables that existed then.
+GRANT SELECT ON "security_keys"."audit_checkpoints" TO pqca_runtime, pqca_provisioning, pqca_policy_admin, pqca_auditor;
 GRANT INSERT ON "security_keys"."audit_checkpoints" TO pqca_policy_admin;

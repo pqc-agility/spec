@@ -133,7 +133,7 @@
     "subject_values": {
       "type": "object", "additionalProperties": false,
       "properties": {
-        "accept_v1": { "type": "boolean", "default": true, "description": "Open Mode C values written before the subject key commitment (DB_FIELD_SUBJECT:v1). Set to false once a rotation has rewritten every Mode C value; the default becomes false at 1.0." }
+        "accept_v1": { "type": "boolean", "default": true, "description": "Open Mode C values written before the subject key commitment (DB_FIELD_SUBJECT:v1). Set to false once a rotation job (rotate_batch, validation, cutover) has completed for every Mode C column; re-wrapping subject keys alone does not rewrite values; the default becomes false at 1.0." }
       }
     },
     "audit_checkpoints": {
@@ -161,7 +161,7 @@
         },
         "trusted_keys": {
           "type": "object",
-          "description": "The public keys the verifier accepts, by signer_key_id: base64 ML-DSA-65 public keys (1952 bytes). From configuration, never from the database.",
+          "description": "The public keys the verifier accepts, by signer_key_id (an AWS KMS key ARN, a Transit {mount}/{key}:v{N} such as transit/audit:v1, or a key file sha256:<hex>): base64 ML-DSA-65 public keys (1952 bytes). From configuration, never from the database.",
           "additionalProperties": { "type": "string", "contentEncoding": "base64", "minLength": 2604, "maxLength": 2604 }
         }
       }
