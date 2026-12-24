@@ -567,6 +567,12 @@ record RotationRow { recordPk: RecordPk; value: StoredValue; dataSubjectId?: Uui
 //   among the indexes a lookup for that plaintext uses, and a cleared index stays cleared. Source values that cannot be
 //   opened (erased subject, altered value) are reported separately and not compared.
 // Engine: countValues(side: IRotationSource, tableName, columnName, orgId?) -> UInt64      // row_count check, all versions
+// Engine: countSubjectValues(source: IRotationSource, tableName, columnName, orgId?, after?, limit) -> SubjectValueCount
+//   Mode C fields only (else policy_not_supported); all versions, one page. Each value's signature is verified against
+//   its data subject's key record, as openSubjectField does, but the subject key is not unwrapped and nothing is
+//   decrypted. count { committed (DB_FIELD_SUBJECT:v2); uncommitted (v1); unverifiable: List<(RecordPk, reason)>
+//   (altered value, erased subject); nextAfter?; done }. Before setting subject_values.accept_v1 to false, uncommitted
+//   must be 0 for every Mode C column. Sans-I/O hosts count with verifySubjectField's committed flag.
 // ValidationReport.checks(sourceCount, targetCount) -> List<ValidationCheck>   // row_count, signature_verification,
 //   plaintext_hash_comparison, blind_index_result_set (standalone indexes); recorded with recordValidation per check.
 
