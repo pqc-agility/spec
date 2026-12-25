@@ -21,12 +21,12 @@
       "additionalProperties": false,
       "properties": {
         "backend": {
-          "enum": ["native", "core", "auto"], "default": "auto",
-          "description": "Who performs the cryptography: the language runtime (native), the Rust core through the C ABI (core), or per algorithm in provider_order (auto). Overrides never widen the effective algorithm set (registry, assigned profiles, installed backends)."
+          "enum": ["native", "core", "auto"], "default": "core",
+          "description": "Who performs the cryptography: the Rust core through the C ABI (core, the default; installed with every language package), the language runtime (native, only for algorithms it implements), or per algorithm in provider_order (auto). algorithm_backends pins single algorithms. Overrides never widen the effective algorithm set (registry, assigned profiles, installed backends)."
         },
         "provider_order": {
           "type": "array", "items": { "enum": ["core", "native"] }, "uniqueItems": true, "minItems": 1,
-          "description": "Order in which auto tries backends. Default: [\"core\", \"native\"] when the core is installed, otherwise [\"native\"]."
+          "description": "Order in which auto tries backends. Default: [\"core\", \"native\"]."
         },
         "algorithm_backends": {
           "type": "object",

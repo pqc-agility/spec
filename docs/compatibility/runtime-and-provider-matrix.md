@@ -24,11 +24,11 @@ Entries marked *unconfirmed* could not be verified against a primary source at t
 | **Swift** (Apple platforms) | Yes (768/1024) | Yes (65/87) | No | Post-quantum hybrid ML-DSA + EC shown in sample code | CryptoKit in iOS / iPadOS / macOS / tvOS / watchOS 26; also X-Wing post-quantum hybrid KEM | Apple corecrypto (*check status*) | Native |
 | **C / C++** | Yes | Yes | Yes | Via library | OpenSSL 3.5+, AWS-LC, BoringSSL, liboqs | OpenSSL FIPS provider, AWS-LC FIPS | Native |
 
-### 1.1 Installation Tier for the Preloaded Profile Defaults
+### 1.1 Native Coverage of the Preloaded Profile Defaults
 
-Each language package installs native-only by default and adds the Rust core as an optional component (Blueprint Section 6.4). The defaults of the preloaded profiles need, for `nist_default` (NIST_FIPS, RBI, UK_NCSC, SG_CSA_MAS): AES-256-CTR, ML-KEM-768, ML-DSA-65, HMAC-SHA512, HKDF-SHA-256, AES-256-KW, SHA-512; for `hybrid_lattice` (EU_BSI_HYBRID): additionally the post-quantum hybrid `X25519MLKEM768` and the composite `MLDSA65-Ed25519-SHA512` (RFC 10073). A composite or post-quantum hybrid can be assembled by the language package from its components when the runtime offers both; that construction is held to the same conformance vectors.
+Each language package installs with the Rust core, which serves every algorithm below and is the default backend (Blueprint Section 6.4). This table shows how much a runtime could serve natively, for developers who enable native implementations by configuration. The defaults of the preloaded profiles need, for `nist_default` (NIST_FIPS, RBI, UK_NCSC, SG_CSA_MAS): AES-256-CTR, ML-KEM-768, ML-DSA-65, HMAC-SHA512, HKDF-SHA-256, AES-256-KW, SHA-512; for `hybrid_lattice` (EU_BSI_HYBRID): additionally the post-quantum hybrid `X25519MLKEM768` and the composite `MLDSA65-Ed25519-SHA512` (RFC 10073). A composite or post-quantum hybrid can be assembled by the language package from its components when the runtime offers both; that construction is held to the same conformance vectors.
 
-| Language | `nist_default` with the native-only install | `hybrid_lattice` with the native-only install | Core component needed for |
+| Language | `nist_default` natively | `hybrid_lattice` natively | Only through the core |
 | :--- | :--- | :--- | :--- |
 | Java (JDK 24+) | Yes (AES key wrap: `AESWrap`) | Yes, assembling the composite and post-quantum hybrid from JDK primitives (Ed25519, X25519, ML-DSA, ML-KEM) | SLH-DSA without Bouncy Castle; a validated module path |
 | .NET 10 (Windows, Linux) | Yes, except AES key wrap (*unconfirmed* in the base class library) | Composite via `CompositeMLDsa` (experimental); X25519 *unconfirmed* | macOS; AES key wrap if absent |
@@ -42,7 +42,7 @@ Startup reports the effective algorithm set and the backend serving each algorit
 
 **Observations:**
 * Java, .NET, Node.js, and Go can use native PQC for most needs.
-* **PHP and Ruby need the Rust core** (or a third-party extension) for PQC.
+* **PHP and Ruby** rely on the Rust core for PQC.
 * **SLH-DSA is missing from Python and Go** standard offerings; composite ML-DSA is built into .NET only (experimental).
 * The dual-path design (single-language native or shared Rust core, Blueprint Section 6.1) exists precisely because of this uneven support.
 

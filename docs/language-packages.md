@@ -12,7 +12,8 @@ PQC Agility is delivered as one library per programming language, each with the 
 * It has **one API** and two settings (Blueprint Section 6.4):
   * `crypto.backend`: `native` (the runtime's own cryptography), `core` (the Rust core through the C ABI), or `auto` (per algorithm, in a provider order; per-algorithm pins allowed);
   * `io`: `native` (the language's own database drivers, secrets-store SDKs, and concurrency model) or `rust` (the Rust adapters behind the C ABI).
-* **Installation tiers:** the base install is native-only (no binaries beyond the runtime's own); the Rust core is an optional component. Application code is the same in both tiers.
+* **Installation:** every package installs with the Rust core (its C library for the platform), which is the default backend: the most algorithms and, in most workloads, the highest throughput. Native implementations are optional, offered only for algorithms the runtime has, and enabled by the application developer in the configuration (`algorithm_backends`, or `backend: native` / `auto`). Application code is the same whichever backend runs an algorithm.
+* **Same outcome:** a native implementation gives the core's output for the same input and steps in the same order: byte for byte with the same randomness ([`core-operations-v1`](../conformance/vectors/core-operations-v1.json)), and with real randomness each opens or verifies what the other produced, with the same content, and both refuse the same invalid inputs with the same reason. An algorithm is offered natively only after it passes both.
 * **Overrides never widen what is allowed:** the effective algorithm set is the registry ∩ the assigned policy profiles (including the minimum security category) ∩ what the installed backends serve. A missing pinned or required backend fails startup; startup reports which backend serves each algorithm.
 
 ### Ways to consume
@@ -29,7 +30,7 @@ PQC Agility is delivered as one library per programming language, each with the 
 | Ecosystem | Repository | Package | Import / namespace |
 | :--- | :--- | :--- | :--- |
 | Rust | `pqc-agility/pqc-agility-rust` (renamed from `core-rust` on 2026-12-21) | `pqc-agility-core`, `pqc-agility-store-postgres`, … (crates.io) | `pqc_agility_core` |
-| Python | `pqc-agility/pqc-agility-python` | `pqc-agility` (PyPI); core component `pqc-agility[core]` | `pqc_agility` |
+| Python | `pqc-agility/pqc-agility-python` | `pqc-agility` (PyPI) | `pqc_agility` |
 | Java | `pqc-agility/pqc-agility-java` | `dev.pqcagility:pqc-agility` (Maven Central) | `dev.pqcagility` |
 | .NET | `pqc-agility/pqc-agility-dotnet` | `PqcAgility` (NuGet) | `PqcAgility` |
 | Node.js | `pqc-agility/pqc-agility-node` | `@pqc-agility/pqc-agility` (npm) | `@pqc-agility/pqc-agility` |
@@ -105,9 +106,9 @@ Handles are thread-safe; slow operations (SLH-DSA signing, large files) are docu
 1. Create the repository from Section 3, with the spec submodule.
 2. Implement the API and configuration (Sections 1 and 5) with the `core` backend through the C ABI first: the quickest path to full functionality.
 3. Pass the conformance vectors and adapter scenarios.
-4. Add the native backend algorithm by algorithm, each passing the same vectors; enable `auto`.
+4. Add native implementations algorithm by algorithm, each passing `core-operations-v1` byte for byte and the cross-backend tests (both directions, real randomness, edge inputs); each is enabled by configuration, never by default.
 5. Add native I/O adapters, each passing the adapter scenarios.
-6. Package the native-only base install and the core component; publish a beta.
+6. Package the library with the core's C library for every supported platform; publish a beta.
 7. Benchmarks and documentation; add the language to the website and the compatibility matrix.
 
 **Order:** Python (reference), Java, Node.js, PHP, Go, then .NET, Ruby, and Swift.

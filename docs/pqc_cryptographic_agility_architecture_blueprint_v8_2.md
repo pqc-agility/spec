@@ -103,6 +103,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 94 | **Signed audit checkpoints:** the audit chain head is signed (`AUDIT_CHECKPOINT:v1`, ML-DSA-65) with a key held in AWS KMS, OpenBao Transit, or a key file kept outside the database, stored append-only in `audit_checkpoints` and copied outside the database; chain verification checks the chain against the checkpoints, so a rebuilt chain is detected. Configured in `audit_checkpoints` (signer and trusted keys). | contracts 4.5 |
 | 95 | **Backend support matrix** (`docs/compatibility/backend-support.md`): each feature against each backend, with the status (supported, supported from a version, paid edition only, not supported, not tested) and the evidence; an adapter that meets an unsupported backend fails with an error naming the requirement. Reviewed at each release. | 6.1 |
 | 96 | **Counting old Mode C values:** `count_subject_values` counts a Mode C column's values by format (`v2`, `v1`, unverifiable), checking signatures only and unwrapping no subject key, so an operator knows when `subject_values.accept_v1` can be set to `false`. | 9.2 |
+| 97 | **The Rust core is installed with every language package and is the default backend** (`crypto.backend` default `core`): the most algorithms and, in most workloads, the highest throughput. A native implementation of an algorithm is offered where the runtime has it and is enabled by configuration, per algorithm or for all; it gives the core's output for the same input and steps (byte for byte with the same randomness, conformance vectors `core-operations-v1`) and each opens what the other produces, so switching backend needs no migration. Replaces the native-only base install. | 6.4 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -385,29 +386,29 @@ Both architectures implement the **same interface contracts** and must pass the 
 
 | Layer | Contents | Who provides it |
 | :--- | :--- | :--- |
-| **Formats and rules** | Canonical encoding, envelopes, signed inputs, denylist, policy guardrails, identifier layout (UUIDv7) | Whichever backend performs the cryptography; the shared conformance vectors make every implementation byte-identical |
+| **Formats and rules** | Canonical encoding, envelopes, signed inputs, denylist, policy guardrails, identifier layout (UUIDv7) | Whichever backend performs the cryptography. Every native implementation gives the Rust core's output for the same input and steps (byte for byte with the same randomness, [`core-operations-v1`](../conformance/vectors/core-operations-v1.json)), and what either produces the other opens or verifies with the same content |
 | **Cryptography** | ML-KEM, ML-DSA, SLH-DSA, composites, AES, HMAC, KMAC, key derivation | Setting **`crypto.backend`**: `native` (the language runtime and its libraries), `core` (the Rust core through the C ABI), or `auto` (per algorithm, in a provider order) |
 | **I/O** | Metadata store, secrets store, key wrapping, field policies, concurrency model (synchronous, event loop, virtual threads), connection pools | Setting **`io`**: `native` (the language's own drivers and SDKs) or `rust` (the Rust adapters behind the C ABI) |
 
-**Installation tiers.** The base install of a language package is native only: no native binaries beyond the runtime's own, the fewest moving parts, and the algorithms the runtime provides. Where the enterprise permits it, the core is added as an optional component (for example, `pip install pqc-agility[core]`, a Maven classifier, an optional npm dependency); it brings algorithms the runtime lacks (such as SLH-DSA and composite signatures), FIPS-validated cryptography through AWS-LC (Section 6.2), and often higher throughput, to be confirmed by benchmarks for each workload. The application code is the same in both tiers: installing the core only widens what `auto` can use.
+**Installation.** Every language package installs with the Rust core: the package and the core's C library for the platform, so every registry algorithm is available from the start, with FIPS-validated cryptography through AWS-LC (Section 6.2) and, in most workloads, the highest throughput. The core is the default backend. Where the language's runtime implements an algorithm, the package may also offer a native implementation of it, which the application developer enables per algorithm, or for every algorithm the runtime has, in the configuration. Which backend runs an algorithm is a configuration choice, never in application code; switching it needs no data migration, because the two produce values that each opens. Native coverage differs by language (Java's is the widest, PHP's the narrowest); the core covers what a runtime lacks.
 
 **Defaults and overrides.** Every setting has a library default that a deployment may override in its configuration ([deployment configuration schema](../interfaces/schemas/deployment-config-v1.schema.json), with [examples](../interfaces/examples/deployment/); precedence: library default, then the deployment configuration, then the environment variable `PQCA_CRYPTO_BACKEND`):
 
 | Setting | Values | Default |
 | :--- | :--- | :--- |
-| `crypto.backend` | `native`, `core`, `auto` | `auto` |
-| `crypto.provider_order` | the order in which `auto` tries backends | `["core", "native"]` when the core is installed, otherwise `["native"]` |
+| `crypto.backend` | `native`, `core`, `auto` | `core` |
+| `crypto.provider_order` | the order in which `auto` tries backends | `["core", "native"]` |
 | `crypto.algorithm_backends` | pins an algorithm to one backend (for example, `{"SLH-DSA-SHA2-192s": "core"}`) | none |
 | `io` | `native`, `rust` | `native` where the package provides native I/O, otherwise `rust` |
 
 ```json
-"crypto": { "backend": "auto", "provider_order": ["core", "native"],
-            "algorithm_backends": { "SLH-DSA-SHA2-192s": "core" } },
+"crypto": { "backend": "core",
+            "algorithm_backends": { "ML-KEM-768": "native", "ML-DSA-65": "native" } },
 "io": "native"
 ```
 
 Overrides choose **who** runs an allowed algorithm; they never widen what is allowed:
-* **The effective algorithm set** is always the algorithm registry ∩ the assigned policy profiles (including the minimum security category, Section 7.7) ∩ the algorithms the installed backends serve. For example, PHP's native `sodium_compat` offers ML-KEM-768 (Category 3, usable) and ML-DSA-44 (Category 2, not in the registry), so a native-only PHP deployment under a preloaded profile has no permitted signature algorithm and needs the core for ML-DSA-65.
+* **The effective algorithm set** is always the algorithm registry ∩ the assigned policy profiles (including the minimum security category, Section 7.7) ∩ the algorithms the installed backends serve. For example, PHP's runtime has no ML-DSA, so a PHP deployment always signs with ML-DSA-65 through the core, and a pin of ML-DSA-65 to `native` in PHP is refused at startup.
 * **Fail closed:** if a pinned or required backend is not installed, startup refuses with a message naming the algorithm and the missing component; there is no silent fallback.
 * **Visible:** at startup the library reports which backend serves each enabled algorithm and records it in the provider inventory, where the policy evaluator sees it (Section 6.2).
 * **Validated modules:** when a profile sets `require_validated_module`, only backends running inside a validated module are eligible, whatever the override says (Section 6.2).
