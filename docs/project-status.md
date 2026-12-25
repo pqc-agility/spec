@@ -8,15 +8,16 @@
 | Repository | Role | State |
 | :--- | :--- | :--- |
 | [`pqc-agility/spec`](https://github.com/pqc-agility/spec) | Blueprint v8.2, interface contracts, conformance vectors, policy data packs, reference MySQL, PostgreSQL, and MariaDB schemas, engineering standards | Public, Apache-2.0; CI green at `70d45a1` |
-| [`pqc-agility/pqc-agility-rust`](https://github.com/pqc-agility/pqc-agility-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends, store adapters, C ABI | Public, Apache-2.0; `0.1.0-beta.5` on crates.io (15 crates, with the new `pqc-agility` crate); CI green at `0f07f52` (the examples run in CI; doc examples compile in `cargo test`; C ABI version 2.0); pins `spec` as a submodule |
-| [`pqc-agility/pqc-agility-python`](https://github.com/pqc-agility/pqc-agility-python) | PQC Agility for Python: `Engine`, `Provisioning`, `Erasure`, and `Core` over the C ABI (cffi); pins `pqc-agility-rust` as a submodule | Public, Apache-2.0; CI green at `1275444` (example programs run in CI); not yet on PyPI |
-| [`pqc-agility/pqc-agility-php`](https://github.com/pqc-agility/pqc-agility-php) | PQC Agility for PHP over the C ABI (PHP FFI), PHP 8.3 to 8.6; the signed native library is installed by `vendor/bin/pqca-install` | Public, Apache-2.0; `0.1.0-beta.5` on Packagist; CI green at `624b896` (C ABI 2; example programs run in CI) |
+| [`pqc-agility/pqc-agility-rust`](https://github.com/pqc-agility/pqc-agility-rust) | Rust core: canonical formats, provider chain, aws-lc-rs and RustCrypto backends, store adapters, C ABI | Public, Apache-2.0; `0.1.0-beta.6` on crates.io (15 crates); CI green at `a05bb99` (the examples run in CI; doc examples compile in `cargo test`; C ABI version 2.0); pins `spec` as a submodule |
+| [`pqc-agility/pqc-agility-python`](https://github.com/pqc-agility/pqc-agility-python) | PQC Agility for Python: `Engine`, `Provisioning`, `Erasure`, and `Core` over the C ABI (cffi); pins `pqc-agility-rust` as a submodule | Public, Apache-2.0; CI green at `cd09cf8` (example programs run in CI; Rust core at `0.1.0-beta.6`); not yet on PyPI |
+| [`pqc-agility/pqc-agility-php`](https://github.com/pqc-agility/pqc-agility-php) | PQC Agility for PHP over the C ABI (PHP FFI), PHP 8.3 to 8.6; the signed native library is installed by `vendor/bin/pqca-install` | Public, Apache-2.0; `0.1.0-beta.6` on Packagist; CI green at `8dc7cbd` (C ABI 2; example programs run in CI) |
+| [`pqc-agility/pqc-agility-node`](https://github.com/pqc-agility/pqc-agility-node) | PQC Agility for Node.js 24 and 26 over the C ABI (Koffi): `Engine`, `Provisioning` and `Erasure` return Promises and run off the event loop, `Core` returns directly; TypeScript declarations; the native library is installed by `npx pqca-install` | Public, Apache-2.0; CI green at `440e932` (Linux with PostgreSQL, macOS, Windows; example programs run in CI); not yet on npm (`@pqc-agility/pqc-agility`) |
 | [`pqc-agility/website`](https://github.com/pqc-agility/website) | [pqcagility.dev](https://pqcagility.dev): guides, configuration, performance, inventory, and cloud pages; schemas served at their `$id` URLs; pins `spec`, `pqc-agility-rust`, `pqc-agility-python`, and `pqc-agility-php` (example programs) as submodules | Public; deployed from `795584b` |
 | [`pqc-agility/cbom-tool-tests`](https://github.com/pqc-agility/cbom-tool-tests) | Samples and a workflow that test free CBOM tools; results on the website's inventory page | Public; `34285fd` |
 
 ## Resume Here
 
-**Current step:** after the first betas. Rust and PHP are at `0.1.0-beta.5` (2026-12-24); Python waits for a PyPI account. Roadmap steps 1-5 are complete for Rust and PHP. The next release is cut only on the author's go; the to-do list is "Next (in order)" below.
+**Current step:** after the first betas. Rust and PHP are at `0.1.0-beta.6` (2026-12-25); Python waits for a PyPI account. Roadmap steps 1-5 are complete for Rust and PHP. The next release is cut only on the author's go; the to-do list is "Next (in order)" below.
 
 | # | Release preparation item | Owner | State |
 | :--- | :--- | :--- | :--- |
@@ -24,7 +25,7 @@
 | 5.2 | Dry-run publish of every crate in dependency order; docs.rs build check | Claude Code | Done; CI job `release-readiness` keeps both checked on every push |
 | 5.3 | Python wheels bundling the native library (Linux, macOS, Windows), each installed and tested on its platform | Claude Code | Done (pqc-agility-python `93718e0`, workflow `wheels`) |
 | 5.4 | Long fuzzing run (several hours per target) before the beta | Claude Code | Done: 300 minutes per target, run 50723553375 passed with no findings |
-| 5.5 | Release workflows with trusted publishing (no stored tokens), provenance, SBOMs; signed policy data packs | Claude Code | Done for Rust (`0.1.0-beta.1` to `beta.5`; the first with a short-lived token, the rest by trusted publishing; the new `pqc-agility` crate's first version in `beta.5` also with a short-lived token, then a trusted publisher; each token revoked and the environment secret removed), PHP (signed native libraries for five platforms plus Alpine Linux), and policy packs (`a3cf7ee`). Python's workflow is written, not yet run |
+| 5.5 | Release workflows with trusted publishing (no stored tokens), provenance, SBOMs; signed policy data packs | Claude Code | Done for Rust (`0.1.0-beta.1` to `beta.6`; the first with a short-lived token, the rest by trusted publishing; the new `pqc-agility` crate's first version in `beta.5` also with a short-lived token, then a trusted publisher; each token revoked and the environment secret removed), PHP (signed native libraries for five platforms plus Alpine Linux), and policy packs (`a3cf7ee`). Python's workflow is written, not yet run |
 | 5.6 | Accounts: crates.io, PyPI, Packagist | Author | crates.io and Packagist done; PyPI account creation blocked by a sign-up problem reported to PyPI |
 | 5.7 | Independent review of the C ABI `unsafe` code and the cryptographic constructions | External | Recommended before 1.0, not required for the beta |
 
@@ -78,6 +79,7 @@
 | 2026-12-21 | Rust and PHP `0.1.0-beta.3` | C libraries for Alpine Linux (musl); PostgreSQL pool checks idle connections before reuse |
 | 2026-12-21 | Rust and PHP `0.1.0-beta.4` | PostgreSQL: a time limit for every statement, faster detection of a lost server, one round trip per statement, bounded pool waits; MySQL and MariaDB: a pool with bounded waits |
 | 2026-12-24 | Rust and PHP `0.1.0-beta.5` | C ABI 2.0 (checked handle numbers); typed store errors (`StoreErrorKind`); per-person values tied to their key (`DB_FIELD_SUBJECT:v2`); signed audit checkpoints (`AUDIT_CHECKPOINT:v1`); TLS 1.3 only in production, and to S3 by default; stricter JSON and stored-value checks; the `pqc-agility` crate (first publish); 15 crates and C libraries for seven platforms |
+| 2026-12-25 | Rust and PHP `0.1.0-beta.6` | Transition actions without SQL (`list_actions`, `set_action_state`), closed after a cut-over at the next policy evaluation; PostgreSQL pool: one break costs one error, an unanswered connection attempt gives up its place; each key read once with the key cache off; Mode C values counted by format (`count_subject_values`); failure tests and benchmarks |
 
 ### Rust core (`pqc-agility-rust`)
 | Date | Commit | Item |
@@ -217,7 +219,7 @@ Reviewed on 2026-12-23. Roadmap steps 1-5 are complete for Rust and PHP; the tem
 8. **Python without PyPI:** wheels on a GitHub release, installed with `pip install <url>`; examples and guide move to PyPI when the account exists.
 9. **Go:** a module over the C ABI (cgo), import path `pqcagility.dev/go` with its vanity page on the website; no registry account needed.
 10. **Java:** native backend from the JDK (ML-KEM and ML-DSA since JDK 24) where it serves an algorithm, and the Rust core through the Foreign Function & Memory API for the rest (SLH-DSA, composites, store adapters), with `crypto.backend = auto` choosing per algorithm; virtual threads for concurrency; Maven Central namespace `dev.pqcagility` (DNS TXT record by the domain owner).
-11. **Node.js,** once the author's npm account and `@pqc-agility` organization exist: a package over the C ABI (Node-API), prebuilt per platform, trusted publishing with provenance.
+11. **Node.js:** the package is built and tested over the C ABI through Koffi, which needs no compiler; next, a release workflow with npm trusted publishing and provenance under the `@pqc-agility` organization, then the guides' Node.js tabs.
 12. **CBOMkit Action v2.4.0 retest** (allowed from 22 December 2026; digest `sha256:e8a8cfbfbfe47c9e277bd7ab689f645314b838325216b1bc110f83f9cadcb38d`); update the inventory page.
 13. **Website demo:** the Rust core with its pure-Rust provider compiled to WebAssembly, so no server holds keys, with sample code beside each step; then a role-based entry on Home.
 
