@@ -106,7 +106,9 @@ interface IKeyResolver {                           // cached; synchronous and as
 // The engine chooses the binding: to write, the label's current active version
 // (IKeyMetadataRepository.currentVersion); to read, the binding the stored value carries, which must
 // belong to the field policy's key_label. A deployment that may only write (Mode B) has no
-// reference to the decapsulation key in its metadata.
+// reference to the decapsulation key in its metadata; opening a value with such keys fails with
+// decryption_key_missing (the same for a wire envelope opened with keys that hold only the
+// recipient's public key).
 
 record EncryptionKey {                           // message_encryption_keys + secrets store
   binding: KeyBinding                              // org_id, key_label, key_version
@@ -716,7 +718,7 @@ enum InternalReason {                       // logged, never returned to callers
   | envelope_malformed | context_mismatch | stale_timestamp | sequence_not_increasing | replay_detected
   | key_not_found | store_unavailable | store_conflict | store_busy | store_refused | store_data_invalid
   | fingerprint_mismatch | policy_not_found | policy_not_supported | io_failed | subject_erased
-  | subject_key_mismatch | subject_value_uncommitted
+  | subject_key_mismatch | subject_value_uncommitted | decryption_key_missing
 }
 
 interface IEventSink {                      // structured security events (Blueprint Section 9.6)

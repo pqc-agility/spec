@@ -111,4 +111,4 @@ Handles are thread-safe; slow operations (SLH-DSA signing, large files) are docu
 6. Package the library with the core's C library for every supported platform; publish a beta.
 7. Benchmarks and documentation; add the language to the website and the compatibility matrix.
 
-**Order:** Python (reference), Java, Node.js, PHP, Go, then .NET, Ruby, and Swift.
+**Order:** Python (reference), PHP, Node.js, Java, Go, then .NET, Ruby, and Swift. Each starts on the Rust core over the C ABI; native implementations follow only after the core integration is complete.
