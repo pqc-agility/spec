@@ -72,15 +72,20 @@ The core component never vendors Rust source: it downloads the signed, per-platf
 
 The `core` backend gets formats, rules, and cryptography from the Rust core; with `io = native` it uses the C ABI's sans-I/O form (`pqca_core_*`), with `io = rust` the engine form (`pqca_engine_*`). A native backend running `auto` delegates individual algorithms through the provider form on the same core handle.
 
-### Text across the C ABI
+### The binding as an adapter
 
-The Rust core reads every request as strict JSON: RFC 8259 with the limits of I-JSON (RFC 7493). It refuses a name repeated in one object, lone surrogates, control characters in strings, NaN and Infinity, numbers beyond the range of a double, and objects and arrays nested more than 127 levels deep. [`json-text-v1`](../conformance/vectors/json-text-v1.json) lists how it reads each of 79 texts. Every package:
+A binding is the inbound adapter for the C ABI ([interface contracts, Section 4.6](../interfaces/contracts.md#46-inbound-port-the-c-abi)). Every binding has the same three layers, so each rule lives in one known place in every language:
 
-* **Never sends a request the core would read differently.** It refuses NaN and infinite numbers before the call with reason `invalid_request`; a JSON writer that would write `null` instead (JavaScript) or `NaN` (Python) is not used unchecked. Numbers beyond the range of a double and nesting past 127 levels are refused by the core when the package does not refuse them first.
-* **Refuses text containing a NUL character** in anything passed as a C string (operation names, configuration, requests), with reason `invalid_request`: a C string ends at the first NUL, so the library would read only the part before it. Text inside a request is escaped by the JSON writer and reaches the core intact.
-* **Reads answers with the language's own JSON reader.** The core writes valid I-JSON, so no stricter reader or extra dependency is needed. A package that has its own reader (Java) passes `json-text-v1` exactly.
+| Layer | In Node.js | In Python | In PHP | In Java |
+| :--- | :--- | :--- | :--- | :--- |
+| Loader: find the library, check its SHA-256, declare the functions | `src/ffi.js` | `_ffi.py` | `Library.php` | `NativeLib.java` |
+| Boundary: handles, the operation list, writing requests, the adapter's refusals, reading answers, errors | `Handle` in `src/index.js` | `_Handle` in `__init__.py` | `Handle.php` | `Handle.java` (with `Json.java`) |
+| Facades: the language's API | `Engine`, `Provisioning`, `Erasure`, `Core` | the same | the same | the same |
 
-Status: Java, Node.js, Python and PHP follow this rule (Java and Node.js check their own readers against the core on every text).
+* **The core judges every request.** The boundary refuses only the five conditions of the contract, in its order, with its exact reasons and messages; facades build plain requests and refuse nothing the core judges.
+* **Answers** are read with the language's own JSON reader (the core writes valid I-JSON). A binding with a reader of its own (Java) passes [`json-text-v1`](../conformance/vectors/json-text-v1.json) exactly.
+* **Proof:** every binding runs [`binding-requests-v1`](../conformance/bindings/binding-requests-v1.json) in CI from its `rust/spec` submodule, mapping each case to its own values and naming the cases its language cannot express.
+* A new language (.NET, Go) starts from these three layers and these suites.
 
 ## 5. Configuration
 
@@ -119,7 +124,7 @@ Each layer is tested where it can go wrong, once. A language package does not re
 
 **A binding over the core** (the `core` backend, in every language package). It proves that it hands requests and answers across the C ABI correctly and safely:
 1. The declarations match the C header, and every method names an operation the library lists for its handle.
-2. Data conversion: bytes, large integers, optional fields, Unicode, and the error JSON (reason, message, correlation id); text across the C ABI as [Section 4](#text-across-the-c-abi) requires (NUL, NaN and Infinity refused before the call).
+2. Data conversion: bytes, large integers, optional fields, Unicode, and the error JSON (reason, message, correlation id); the adapter's refusals and their exact messages as [`binding-requests-v1`](../conformance/bindings/binding-requests-v1.json) lists them ([Section 4](#the-binding-as-an-adapter)).
 3. Handle lifetimes: use after close, double close, closing while calls run, handles never closed, invented handle numbers.
 4. Concurrency in the language's own model: threads, async tasks or an event loop, with a check that the loop is not blocked where there is one.
 5. The spec's invalid configuration examples are refused; unknown operation names are echoed only when they look like names.
@@ -162,8 +167,8 @@ Decided on 2026-12-26; the steps after the first are taken in this order, each w
 ## 10. Checklist for a New Language
 
 1. Create the repository from Section 3, with the spec submodule.
-2. Implement the API and configuration (Sections 1 and 5) with the `core` backend through the C ABI first: the quickest path to full functionality.
-3. Pass the binding tests of Section 8, the conformance vectors and the adapter scenarios.
+2. Implement the API and configuration (Sections 1 and 5) with the `core` backend through the C ABI first, in the three layers of [Section 4](#the-binding-as-an-adapter) (loader, boundary, facades): the quickest path to full functionality.
+3. Pass the binding tests of Section 8, `binding-requests-v1`, the conformance vectors and the adapter scenarios.
 4. Add native implementations algorithm by algorithm, each passing the native-implementation steps of [Section 8](#8-test-scope-by-layer) (among them `core-operations-v1` byte for byte and the cross-backend tests in both directions); each is enabled by configuration, never by default.
 5. Add native I/O adapters, each passing the adapter scenarios.
 6. Package the library with the core's C library for every supported platform; publish a beta.

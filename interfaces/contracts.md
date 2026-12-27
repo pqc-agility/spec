@@ -5,7 +5,8 @@
 The library is organized as **ports and adapters**. Application code calls the **runtime** and **provisioning** services (Sections 1–3). Those services depend only on **ports** (Section 4), which adapters implement for a concrete secrets store, database, or cryptographic provider. The reference MySQL adapter schema is in [`schema/mysql/`](../schema/mysql/).
 
 ```text
- Application code
+ Application code (Rust directly; other languages through a language package)
+   │  inbound port for other languages: the C ABI (Section 4.6), one adapter per language
    │  runtime operations                provisioning operations
    ▼                                    ▼
  ICryptoAgilityEngine  ICryptoAgilityProvisioning  IErasureService  IPolicyEvaluator
@@ -687,6 +688,40 @@ verifyAuditChain(checkpoints: List<AuditCheckpoint>, trustedKeys: Map<String, By
 * **Trust comes from outside the database:** the verifier takes the public keys from configuration, never from the database, and should check the external copies of the checkpoints, not only the rows in `audit_checkpoints` (which someone with database write access could delete).
 * **Cadence:** write a checkpoint after each batch of key changes and on a schedule (for example daily), and copy it (the JSON form) to a place the database administrators cannot change: a write-once object store bucket, a ticket, or a log service.
 * Writing a checkpoint does not append an audit event, so checkpoints never change the chain they describe.
+
+### 4.6 Inbound Port: the C ABI
+
+Sections 4.1–4.5 are the ports the library calls out through. The C ABI (`include/pqc_agility.h` in the Rust repository) is the port other languages call in through: the services of Sections 1–3, offered as handles and named operations. Each language package is an **inbound adapter** for it: it turns the language's types, errors, lifetimes and concurrency into calls on this port, and adds no behaviour of its own beyond what this section allows.
+
+**Shape of the port**
+
+* **Handles:** `engine`, `provisioning`, `erasure` and `core`, each with `pqca_<kind>_open(config_json)`, `pqca_<kind>_call(handle, operation, request_json)` and `pqca_<kind>_close(handle)`; plus `pqca_version`, `pqca_abi_major` and `pqca_string_free` (which wipes the string it frees). Handles are numbers the library checks on every use.
+* **Calls:** an operation name and a request (a JSON object) in; an answer (a JSON object) or an error out. The operation `operations` lists the handle's operations and the ABI version.
+* **Errors:** a JSON object with `reason` (the stable code of Section 6), `message` (never containing request values, keys or plaintext) and `correlation_id` where there is one.
+* **Text:** every string crosses as UTF-8 ending in NUL. Requests are read as I-JSON (RFC 7493): no repeated names, no lone surrogates, no NaN or infinities, numbers within the range of a double, at most 127 objects or arrays nested in one another. [`json-text-v1`](../conformance/vectors/json-text-v1.json) records how the core reads 79 texts.
+
+**The adapter's own refusals.** The core judges every request it receives. An adapter refuses only what its language would lose or change on the way, and only these, in this order, with exactly these reasons and messages:
+
+| # | Condition | Reason | Message |
+| :--- | :--- | :--- | :--- |
+| 1 | The handle is closed | `closed` | `the handle is closed` |
+| 2 | The operation is not in the library's list for the handle | `unsupported` | `the native library <version> has no pqca_<kind> operation <name>`, where `<name>` is shown only if it matches `[a-z_]{1,40}` and is `(name not shown)` otherwise |
+| 3 | A request value has no JSON form the core accepts: NaN, an infinity, a number beyond the range of a double, a key that is not text, text that is not valid Unicode, or a value of a type with no JSON form | `invalid_request` | `a value in the request has no JSON form` |
+| 4 | More than 127 objects or arrays nested in one another | `invalid_request` | `the request is nested more than 127 levels` |
+| 5 | Text passed as a C string contains a NUL character (a last safety net: a C string ends there) | `invalid_request` | `text contains a NUL character` |
+
+Every other request goes to the core unchanged, so its answer is the same in every language. A language's own convenience types (for example bytes written as Base64) belong to the facade, which builds plain requests; they are documented by the package.
+
+**Who owns what**
+
+| Layer | Owns | Must not |
+| :--- | :--- | :--- |
+| Core (behind the port) | Every rule of Sections 1–3 and 6; judging every request | Depend on the calling language |
+| Loader (in the adapter) | Finding the library, checking its SHA-256, declaring the functions, checking `pqca_abi_major` | Change requests or answers |
+| Boundary (in the adapter; one module or base class) | Opening and closing handles, the operation list, writing requests, the refusals above, reading answers, mapping errors to the language's error type | Add rules of its own, or differ from this table |
+| Facades (in the adapter) | The language's API: method names, types, options | Write JSON, touch the FFI, or refuse request values the core judges (host-side work such as reading a file stays allowed) |
+
+**Stability.** Within ABI major version 2, the port only grows: new operations and new optional request fields. Anything else is major version 3. An adapter that passes [`binding-requests-v1`](../conformance/bindings/binding-requests-v1.json) and the binding tests of [language packages, Section 8](../docs/language-packages.md#8-test-scope-by-layer) behaves as every other one does; its README names the suites it passes. A new rule reaches every adapter as a new case in a new version of the suite.
 
 ---
 

@@ -1,0 +1,30 @@
+{
+ "format": "pqca-conformance/v1",
+ "suite": "binding-requests",
+ "spec": "Interface contracts, Section 4.6 (Inbound Port: the C ABI)",
+ "note": "Each case is abstract: a binding maps it to values of its own language and runs it against a core handle ({\"config_version\": 1, \"profile\": \"development\"}). A case marked not_expressible for a language is one the language cannot build (for example a number beyond a double in a language whose numbers are doubles); the binding names such cases in its test. Every other case must give exactly the expected reason and message. Expectations with \"boundary\": false must pass the adapter and be answered by the core. <version> is pqca_version().",
+ "messages": {
+  "closed": "the handle is closed",
+  "unsupported": "the native library <version> has no pqca_<kind> operation <name>",
+  "no_json_form": "a value in the request has no JSON form",
+  "too_deep": "the request is nested more than 127 levels",
+  "nul": "text contains a NUL character"
+ },
+ "cases": [
+  {"id": "closed_handle", "call": "random_bytes {length: 4} on a closed handle", "reason": "closed", "message": "the handle is closed"},
+  {"id": "unknown_operation", "call": "operation not_an_operation", "reason": "unsupported", "message": "the native library <version> has no pqca_core operation not_an_operation"},
+  {"id": "unknown_operation_not_name_like", "call": "operation PQCA-CANARY-1", "reason": "unsupported", "message": "the native library <version> has no pqca_core operation (name not shown)"},
+  {"id": "operation_with_nul", "call": "operation random_bytes followed by NUL and x", "reason": "unsupported", "message": "the native library <version> has no pqca_core operation (name not shown)"},
+  {"id": "number_nan", "call": "random_bytes {length: NaN}", "reason": "invalid_request", "message": "a value in the request has no JSON form"},
+  {"id": "number_positive_infinity", "call": "random_bytes {length: +infinity}", "reason": "invalid_request", "message": "a value in the request has no JSON form"},
+  {"id": "number_negative_infinity", "call": "random_bytes {length: -infinity}", "reason": "invalid_request", "message": "a value in the request has no JSON form"},
+  {"id": "number_beyond_double", "call": "random_bytes {length: 10^400} (an integer, or a decimal number)", "reason": "invalid_request", "message": "a value in the request has no JSON form"},
+  {"id": "key_not_text", "call": "random_bytes {length: 4, 1: true} (a map key that is a number)", "reason": "invalid_request", "message": "a value in the request has no JSON form"},
+  {"id": "text_not_unicode", "call": "digest {algorithm: a lone surrogate U+D800, or bytes that are not UTF-8}", "reason": "invalid_request", "message": "a value in the request has no JSON form"},
+  {"id": "type_without_json_form", "call": "random_bytes {length: an object of a type with no JSON form (a set, a function, a big integer type, a class instance)}", "reason": "invalid_request", "message": "a value in the request has no JSON form"},
+  {"id": "nested_128", "call": "random_bytes {length: 4, x: 127 arrays nested in one another} (128 levels with the request)", "reason": "invalid_request", "message": "the request is nested more than 127 levels"},
+  {"id": "nested_127", "call": "random_bytes {length: 4, x: 126 arrays nested in one another} (127 levels with the request)", "boundary": false},
+  {"id": "nul_in_c_string", "call": "the adapter's C-string conversion given text with a NUL character", "reason": "invalid_request", "message": "text contains a NUL character"},
+  {"id": "nul_inside_request_text", "call": "digest {algorithm: SHA-256, data_b64: base64 of a NUL b}", "boundary": false, "answer": "a 32-byte digest"}
+ ]
+}
