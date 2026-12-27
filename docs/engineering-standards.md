@@ -62,15 +62,21 @@ Workspace Clippy lints (`pqc-agility-rust/Cargo.toml`, `[workspace.lints.clippy]
 
 ## 4. OWASP Mapping
 
-### 4.1 OWASP Top 10 (2021 edition)
+### 4.1 OWASP Top 10:2025
+The [OWASP Top 10:2025](https://top10.owasp.org/2025/) categories at library scope. Categories the host application owns are marked as such.
+
 | Category | Library-scope response |
 | :--- | :--- |
-| A02 Cryptographic Failures | Vetted algorithms only; denylist; two-step authenticated encryption with verify-before-decrypt; three-way key isolation; fresh IV per encryption; known-answer and conformance tests |
-| A04 Insecure Design | Threat model (Blueprint Section 3); interface-first contracts; fail-closed startup |
-| A05 Security Misconfiguration | Preloaded secure profiles; pack validation rejects unsafe settings; policy evaluator reports non-conformance |
-| A06 Vulnerable and Outdated Components | Pinned dependencies; registry lifecycle (`deprecated` → `withdrawn`) for algorithms; RustSec advisories, licenses, and sources checked in CI on every change and weekly (`cargo deny`, `cargo audit`); hash-pinned Python tool dependencies; a CycloneDX SBOM per crate |
-| A08 Software and Data Integrity Failures | Signatures bound to `record_pk` and context; hash-chained audit log; policy pack signing is a [gap](#9-gaps) |
-| A09 Security Logging and Monitoring Failures | Audit events for key lifecycle and policy; uniform external errors with internal reasons logged |
+| A01 Broken Access Control | The host's, for its users. Within the library: separate database roles for runtime, provisioning, policy administration and erasure, each refused what the others may do; a rotation is approved by a different person than the one who planned it (`same_actor`) |
+| A02 Security Misconfiguration | Preloaded secure profiles; fail-closed startup; pack validation rejects unsafe settings; the production profile refuses the development secret store; policy evaluator reports non-conformance |
+| A03 Software Supply Chain Failures | Pinned dependencies with lockfiles or hashes, at least two weeks old when added; RustSec advisories, licenses and sources checked in CI on every change and weekly (`cargo deny`, `cargo audit`); OSV-Scanner; a CycloneDX SBOM per crate; build provenance attestations and SHA-256 sums for release archives; language packages load a native library only if its SHA-256 matches the list they ship |
+| A04 Cryptographic Failures | Vetted algorithms only; denylist; two-step authenticated encryption with verify-before-decrypt; three-way key isolation; fresh IV per encryption; known-answer, NIST ACVP and conformance tests |
+| A05 Injection | Values are always bound as statement parameters; the only names placed into statements (schema names) must match `[a-z0-9_]{1,63}`; requests are strict JSON (a repeated name is refused) |
+| A06 Insecure Design | Threat model (Blueprint Section 3); interface-first contracts; fail-closed startup |
+| A07 Authentication Failures | The host's, for its users. The library authenticates to its databases and secrets stores over verified TLS, with short-lived dynamic credentials where the store offers them; credentials come from the environment or the secrets store, never from configuration |
+| A08 Software or Data Integrity Failures | Signatures bound to `record_pk` and context; hash-chained audit log with signed checkpoints; policy pack signing is a [gap](#9-gaps) |
+| A09 Security Logging and Alerting Failures | Audit events for key lifecycle and policy; uniform external errors with internal reasons logged; transition actions for keys that no longer meet their profile. Alerting on those events is the host's |
+| A10 Mishandling of Exceptional Conditions | No panics in library code, none across the C ABI; every failure is a typed error with a stable reason; partly built values that may hold secrets are wiped; checks fail closed |
 
 ### 4.2 OWASP ASVS
 The library addresses the ASVS requirements on **cryptography** (approved algorithms, key management, randomness, crypto agility), **data protection** (field-level encryption of sensitive data), **security logging and error handling** (no sensitive data in logs, uniform errors), and **configuration** (secure defaults, no debug output). Host applications remain responsible for authentication, session management, access control, and input handling outside the library.
@@ -93,7 +99,7 @@ An agent cannot weaken cryptography through configuration, because insecure opti
 | :--- | :--- |
 | I. Codebase | One repository per component (`spec`, `pqc-agility-rust`, future bindings); the specification is pinned by commit |
 | II. Dependencies | Declared explicitly with committed lockfiles; the only external system dependency is an optional FIPS module |
-| III. Config | Injected by the host (backend, profile, adapters); the library reads no hidden files or environment variables; secrets come from the secrets-store adapter, never from configuration |
+| III. Config | Injected by the host (backend, profile, adapters). The library reads no hidden files; it reads only the environment variables the host's configuration names (database settings under `env_prefix`) and, in the language packages, the documented library path (`PQCA_LIBRARY`). Secrets come from the secrets-store adapter or the environment, never from configuration |
 | IV. Backing services | Secrets stores, metadata stores, and audit logs are adapters selected by configuration |
 | V. Build, release, run | Library releases ship the algorithm registry; policy data packs are versioned separately and imported at run time |
 | VI. Processes | Stateless; caches (for example, keys under the key-cache lifetime) are bounded and disposable |
@@ -158,3 +164,4 @@ From the project's own security review (2026-12). Each practice exists because s
 ## 9. Gaps
 Tracked in the [project status and roadmap](project-status.md):
 * Signed policy data packs and signed library releases.
+* Java package (pre-release), against Section 6: handles a program never closes are closed by a `java.lang.ref.Cleaner`, which runs on one JVM daemon thread (IX: the library starts no other threads); on Windows the packaged native library is extracted once per version to the user's temporary folder and reused, as a loaded DLL cannot be deleted (VI).
