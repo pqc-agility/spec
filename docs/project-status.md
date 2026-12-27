@@ -217,11 +217,22 @@ Reviewed on 2026-12-23. Roadmap steps 1-5 are complete for Rust and PHP; the tem
 **Expand**
 
 8. **Python without PyPI:** wheels on a GitHub release, installed with `pip install <url>`; examples and guide move to PyPI when the account exists.
-9. **Go:** a module over the C ABI (cgo), import path `pqcagility.dev/go` with its vanity page on the website; no registry account needed.
-10. **Java:** native backend from the JDK (ML-KEM and ML-DSA since JDK 24) where it serves an algorithm, and the Rust core through the Foreign Function & Memory API for the rest (SLH-DSA, composites, store adapters), with `crypto.backend = auto` choosing per algorithm; virtual threads for concurrency; Maven Central namespace `dev.pqcagility` (DNS TXT record by the domain owner).
-11. **Node.js:** the package is built and tested over the C ABI through Koffi, which needs no compiler; next, a release workflow with npm trusted publishing and provenance under the `@pqc-agility` organization, then the guides' Node.js tabs.
+9. **Java** (in progress; the path is in [language packages, Section 9](language-packages.md#9-java)): the binding over the C ABI through JNA for Java 17 and later, with tests on Java 17, 21 and 25 and on Alpine (musl), and against PostgreSQL; next, framework and deployment tests (Spring Boot, ActiveJ, Tomcat and Jetty with servlets and JSP, Docker images), packaging for Maven Central under `dev.pqcagility` (namespace verified by a DNS TXT record by the domain owner), then a beta. Later, each when its condition holds: an FFM loader for Java 22 and later (measured first, same API), and a native backend with the JDK's ML-KEM and ML-DSA (Java 24 and later).
+10. **Go:** a module over the C ABI (cgo), import path `pqcagility.dev/go` with its vanity page on the website; no registry account needed. After .NET.
+11. **Node.js:** released as `0.1.0-beta.7` on npm with provenance, with the core in seven platform packages; next, the guides' Node.js tabs, and moving the platform packages to trusted publishing at the next release.
 12. **CBOMkit Action v2.4.0 retest** (allowed from 22 December 2026; digest `sha256:e8a8cfbfbfe47c9e277bd7ab689f645314b838325216b1bc110f83f9cadcb38d`); update the inventory page.
 13. **Website demo:** the Rust core with its pure-Rust provider compiled to WebAssembly, so no server holds keys, with sample code beside each step; then a role-based entry on Home.
+
+**Test coverage by language** (layers as in [language packages, Section 8](language-packages.md#8-test-scope-by-layer); reviewed 2026-12-27). ✓ done, — missing.
+* Header and operation lists, data conversion, configuration errors, every operation family through the core: ✓ Python, PHP, Node.js, Java.
+* Handle lifetimes: ✓ Python, PHP (including copies refused and forked processes), Node.js, Java (including 64 calls closed while running and 200 calls across threads).
+* PostgreSQL end to end on a fresh database: ✓ Python, PHP, Node.js, Java.
+* Keys in OpenBao or Vault, dynamic database users, AWS Secrets Manager: ✓ Python; — PHP, Node.js, Java.
+* Packaging and the library's hash check: ✓ PHP (installer), Node.js (platform packages), Java (extraction and refusal); Python (the library is inside the wheel, which pip checks; wheels are built in CI, release pending).
+* Runtime integration: ✓ PHP (FPM, Swoole, FrankenPHP, Workerman, amphp), Node.js (event loop not blocked); — Python (asyncio), Java (Spring Boot, ActiveJ, servlet containers; planned).
+* Examples and documentation code run in CI: ✓ Python, PHP, Node.js; — Java.
+* Benchmarks and memory checks: ✓ Python, PHP; — Node.js, Java.
+* Native implementations: none offered yet in any language; each will take the steps of Section 8 before it is.
 
 **When it fits:** RoadRunner tests; a draft report to PHP about the FFI memory growth in long-running workers (worked around in `b2f53b7`); ProxySQL with MariaDB; connection reuse for Vault and AWS HTTP calls; caching of the policy and current key version (a security trade-off, discussed first); IAM database authentication; a category 5 post-quantum hybrid for stored data (`SecP384r1MLKEM1024`); Python benchmarks; a Python native backend (`cryptography`); a deployment guide (PostgreSQL with OpenBao on Kubernetes), configuration reference, and API reference; .NET, Ruby, and Swift; a recheck of the cloud page every few months; the beta announcement; an independent review of the C ABI and the cryptographic constructions before 1.0.
 

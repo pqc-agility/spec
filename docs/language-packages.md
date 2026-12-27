@@ -85,7 +85,7 @@ The `core` backend gets formats, rules, and cryptography from the Rust core; wit
 | Runtime | Guidance |
 | :--- | :--- |
 | Python | Synchronous API; asyncio programs call it with `asyncio.to_thread` until a native asyncio I/O layer exists; C ABI calls release the GIL |
-| Java | Synchronous API; safe with virtual threads; no thread pinning in native calls |
+| Java | Synchronous API; handles are shared between threads. A native call pins a virtual thread to its carrier thread for the whole call, database round trip included, so applications on virtual threads bound how many calls run at once (a semaphore or a fixed pool). Event-loop frameworks (ActiveJ, Vert.x, Netty) never call on the loop thread: they move calls to a worker pool |
 | .NET | `async` I/O methods; CPU-bound cryptography on the thread pool for large or slow operations |
 | Node.js | Promise-based API; cryptography and C ABI calls off the event loop (worker threads or the libuv pool) |
 | Go | Synchronous API; goroutine-safe; cgo calls bounded in duration |
@@ -101,12 +101,60 @@ Handles are thread-safe; slow operations (SLH-DSA signing, large files) are docu
 * **Release:** published from CI with trusted publishing and signed provenance; packages for every supported platform (Linux glibc and musl on x64 and arm64, macOS, Windows) when the core component is included; semantic versioning with a stated stability policy.
 * **Benchmarks:** latency and throughput per algorithm and operation, per backend, with the method published.
 
-## 8. Checklist for a New Language
+## 8. Test Scope by Layer
+
+Each layer is tested where it can go wrong, once. A language package does not repeat the Rust core's tests of the core; it proves its own layer, and repeats the Rust steps only for what it implements natively.
+
+**The Rust core** (tested in `pqc-agility-rust`, [engineering standards, Section 8](engineering-standards.md#8-testing-standards)): known-answer tests and NIST ACVP vectors for every primitive; conformance vectors for every byte format; cross-provider tests; end-to-end tests with tampering of every stored field; the adapter conformance suite against PostgreSQL, MySQL and MariaDB; key stores (OpenBao or Vault, AWS); fuzzing of every parser; stress with many threads and a failing network; benchmarks and soak runs; memory checks of the C ABI.
+
+**A binding over the core** (the `core` backend, in every language package). It proves that it hands requests and answers across the C ABI correctly and safely:
+1. The declarations match the C header, and every method names an operation the library lists for its handle.
+2. Data conversion: bytes, large integers, optional fields, Unicode, and the error JSON (reason, message, correlation id).
+3. Handle lifetimes: use after close, double close, closing while calls run, handles never closed, invented handle numbers.
+4. Concurrency in the language's own model: threads, async tasks or an event loop, with a check that the loop is not blocked where there is one.
+5. The spec's invalid configuration examples are refused; unknown operation names are echoed only when they look like names.
+6. Every operation family once through the core: fields, blind indexes, log fields, files, messages, Mode C, provider operations.
+7. End to end against a fresh PostgreSQL over TLS, each part under its own database role: provisioning, protect, search, open, transition actions, messages between two organizations.
+8. Packaging: the library is found, its SHA-256 is checked, and a mismatched one is refused, on every released platform (Linux glibc and musl, macOS, Windows).
+9. Runtime integration: the servers, frameworks and deployments the language is used with (for PHP: FPM, Swoole, FrankenPHP; for Java: Spring Boot, ActiveJ, servlet containers).
+10. The examples and the code in the documentation run in CI.
+
+**A native implementation in a language** (an algorithm on `backend: native`, or an `io = native` adapter). It takes the same steps the Rust core took for that algorithm or adapter, with the language's own libraries and tools:
+1. Known-answer tests from the published source (NIST, RFCs), and NIST ACVP vectors where the runtime allows.
+2. [`core-operations-v1`](../conformance/vectors/core-operations-v1.json) byte for byte with the same randomness.
+3. Cross-backend tests in both directions with real randomness: each opens or verifies what the other produced; edge inputs (empty, largest allowed, every size boundary).
+4. The shared malformed-input list for each operation, refused with the same reasons as the core.
+5. Fuzzing of every parser the implementation adds, with the language's coverage-guided fuzzer.
+6. For an I/O adapter: the adapter scenarios (`conformance/adapters`), fault injection (unreachable, slow, refusing servers), and stress in the language's concurrency model.
+7. Benchmarks against the `core` backend on the same machine, published with the method.
+
+An algorithm or adapter is offered natively only after all of these pass; until then the core serves it.
+
+### Filling a missing test
+
+1. Find the gap: compare the language's tests with the lists above and with the coverage table in the [project status](project-status.md).
+2. Port the test from the reference: the Rust test for a native implementation, or the most complete binding's test for a binding (today Python's or Node.js's).
+3. Show that it fails without the code it guards (remove the check, or feed the bad input), then restore the code.
+4. Run it where it counts: on a freshly created database loaded as CI loads it, and on every platform in the release matrix.
+5. Record it in the coverage table.
+
+## 9. Java
+
+Decided on 2026-12-26; the steps after the first are taken in this order, each when its condition holds.
+
+* **Java 17 and later, through JNA** (now). JNA calls the C ABI from Java 8 upward, so one code path serves every supported Java version. The Foreign Function and Memory API (`java.lang.foreign`) is final only from Java 22.
+* **Maven Central** under `dev.pqcagility`: `pqc-agility` (the API, depends on JNA), `pqc-agility-native-<platform>` (the core's C library for one platform, for example `linux-x64-gnu`), and `pqc-agility-native-all` (every platform; the default in the documentation). The library is extracted to a private temporary folder and loaded only if its SHA-256 matches the list in the package; `PQCA_LIBRARY` names a library of the application's choosing instead.
+* **An FFM loader for Java 22 and later** (after the first beta, when measurements show a gain): in a multi-release JAR, with the same API and the same tests, so applications change nothing. JNA stays for Java 17 to 21.
+* **A native backend** (after the core integration is complete): the JDK's ML-KEM and ML-DSA (Java 24 and later), opt-in per algorithm, after the native-implementation tests in Section 8; the core serves everything else.
+* **Deployments** documented and tested: an executable Spring Boot JAR, Tomcat and Jetty (the library in the server's shared library folder when web applications are redeployed without a restart: JNA's helper is a JNI library, which a JVM loads in one class loader only), Jakarta EE servers, and container images on glibc and Alpine (musl).
+* **Not supported yet:** GraalVM native images (JNA needs its own configuration there).
+
+## 10. Checklist for a New Language
 
 1. Create the repository from Section 3, with the spec submodule.
 2. Implement the API and configuration (Sections 1 and 5) with the `core` backend through the C ABI first: the quickest path to full functionality.
-3. Pass the conformance vectors and adapter scenarios.
-4. Add native implementations algorithm by algorithm, each passing `core-operations-v1` byte for byte and the cross-backend tests (both directions, real randomness, edge inputs); each is enabled by configuration, never by default.
+3. Pass the binding tests of Section 8, the conformance vectors and the adapter scenarios.
+4. Add native implementations algorithm by algorithm, each passing the native-implementation steps of [Section 8](#8-test-scope-by-layer) (among them `core-operations-v1` byte for byte and the cross-backend tests in both directions); each is enabled by configuration, never by default.
 5. Add native I/O adapters, each passing the adapter scenarios.
 6. Package the library with the core's C library for every supported platform; publish a beta.
 7. Benchmarks and documentation; add the language to the website and the compatibility matrix.
