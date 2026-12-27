@@ -1,0 +1,337 @@
+{
+ "format": "pqca-conformance/v1",
+ "suite": "json-text",
+ "spec": "language-packages.md, Text across the C ABI; RFC 8259 and I-JSON (RFC 7493)",
+ "note": "How the Rust core reads each request text: parsed, not_json, or duplicate_name. A binding that reads or writes JSON for the core must agree: never send a text the core reads otherwise. Nested entries stand for that many arrays or objects ({\"a\": ... 1 ... }) inside one another. A NUL character cannot cross the C ABI (C strings end at NUL), so bindings refuse text containing one before the call (reason invalid_request).",
+ "generated_by": "the Rust core 0.1.0-beta.7, over its C ABI",
+ "texts": [
+  {
+   "text": "0",
+   "core": "parsed"
+  },
+  {
+   "text": "-0",
+   "core": "parsed"
+  },
+  {
+   "text": "01",
+   "core": "not_json"
+  },
+  {
+   "text": "-01",
+   "core": "not_json"
+  },
+  {
+   "text": "1.",
+   "core": "not_json"
+  },
+  {
+   "text": ".5",
+   "core": "not_json"
+  },
+  {
+   "text": "1.5",
+   "core": "parsed"
+  },
+  {
+   "text": "-1.5e3",
+   "core": "parsed"
+  },
+  {
+   "text": "1e5",
+   "core": "parsed"
+  },
+  {
+   "text": "1E+5",
+   "core": "parsed"
+  },
+  {
+   "text": "1e-5",
+   "core": "parsed"
+  },
+  {
+   "text": "1e308",
+   "core": "parsed"
+  },
+  {
+   "text": "2e308",
+   "core": "not_json"
+  },
+  {
+   "text": "1e400",
+   "core": "not_json"
+  },
+  {
+   "text": "-1e400",
+   "core": "not_json"
+  },
+  {
+   "text": "1e-400",
+   "core": "parsed"
+  },
+  {
+   "text": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "core": "not_json"
+  },
+  {
+   "text": "-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "core": "not_json"
+  },
+  {
+   "text": "123456789012345678901234567890",
+   "core": "parsed"
+  },
+  {
+   "text": "-123456789012345678901234567890",
+   "core": "parsed"
+  },
+  {
+   "text": "18446744073709551615",
+   "core": "parsed"
+  },
+  {
+   "text": "18446744073709551616",
+   "core": "parsed"
+  },
+  {
+   "text": "-9223372036854775809",
+   "core": "parsed"
+  },
+  {
+   "text": "0x10",
+   "core": "not_json"
+  },
+  {
+   "text": "+1",
+   "core": "not_json"
+  },
+  {
+   "text": "NaN",
+   "core": "not_json"
+  },
+  {
+   "text": "Infinity",
+   "core": "not_json"
+  },
+  {
+   "text": "-",
+   "core": "not_json"
+  },
+  {
+   "text": "1e",
+   "core": "not_json"
+  },
+  {
+   "text": "true",
+   "core": "parsed"
+  },
+  {
+   "text": "false",
+   "core": "parsed"
+  },
+  {
+   "text": "null",
+   "core": "parsed"
+  },
+  {
+   "text": "True",
+   "core": "not_json"
+  },
+  {
+   "text": "nul",
+   "core": "not_json"
+  },
+  {
+   "text": "\"\"",
+   "core": "parsed"
+  },
+  {
+   "text": "\"a\"",
+   "core": "parsed"
+  },
+  {
+   "text": "\"\\u0000\"",
+   "core": "parsed"
+  },
+  {
+   "text": "\"\\ud83d\\ude00\"",
+   "core": "parsed"
+  },
+  {
+   "text": "\"\\ud800\"",
+   "core": "not_json"
+  },
+  {
+   "text": "\"\\udc00\"",
+   "core": "not_json"
+  },
+  {
+   "text": "\"\\ud800\\u0041\"",
+   "core": "not_json"
+  },
+  {
+   "text": "\"\\x\"",
+   "core": "not_json"
+  },
+  {
+   "text": "\"\\'\"",
+   "core": "not_json"
+  },
+  {
+   "text": "\"\\/\"",
+   "core": "parsed"
+  },
+  {
+   "text": "\"\u0001\"",
+   "core": "not_json"
+  },
+  {
+   "text": "\"\u001f\"",
+   "core": "not_json"
+  },
+  {
+   "text": "\"\"",
+   "core": "parsed"
+  },
+  {
+   "text": "\"\t\"",
+   "core": "not_json"
+  },
+  {
+   "text": "\" \"",
+   "core": "parsed"
+  },
+  {
+   "text": "\"unterminated",
+   "core": "not_json"
+  },
+  {
+   "text": "[]",
+   "core": "parsed"
+  },
+  {
+   "text": "[1,]",
+   "core": "not_json"
+  },
+  {
+   "text": "[,1]",
+   "core": "not_json"
+  },
+  {
+   "text": "[1 2]",
+   "core": "not_json"
+  },
+  {
+   "text": "{}",
+   "core": "parsed"
+  },
+  {
+   "text": "{\"a\":1}",
+   "core": "parsed"
+  },
+  {
+   "text": "{\"a\":1,}",
+   "core": "not_json"
+  },
+  {
+   "text": "{a:1}",
+   "core": "not_json"
+  },
+  {
+   "text": "{'a':1}",
+   "core": "not_json"
+  },
+  {
+   "text": "{\"a\":1,\"a\":2}",
+   "core": "duplicate_name"
+  },
+  {
+   "text": "{\"a\":{\"b\":1,\"b\":1}}",
+   "core": "duplicate_name"
+  },
+  {
+   "text": "[{\"a\":1},{\"a\":1}]",
+   "core": "parsed"
+  },
+  {
+   "text": "{\"a\":1,\"\\u0061\":2}",
+   "core": "duplicate_name"
+  },
+  {
+   "text": "{\"\":1,\"\":2}",
+   "core": "duplicate_name"
+  },
+  {
+   "text": "{\"a\" 1}",
+   "core": "not_json"
+  },
+  {
+   "text": "",
+   "core": "not_json"
+  },
+  {
+   "text": " ",
+   "core": "not_json"
+  },
+  {
+   "text": "1 2",
+   "core": "not_json"
+  },
+  {
+   "text": "{} x",
+   "core": "not_json"
+  },
+  {
+   "text": " {} ",
+   "core": "parsed"
+  },
+  {
+   "text": "\t\n\r{}\t\n\r",
+   "core": "parsed"
+  },
+  {
+   "text": " {}",
+   "core": "not_json"
+  },
+  {
+   "text": "﻿{}",
+   "core": "not_json"
+  },
+  {
+   "text": "/*c*/{}",
+   "core": "not_json"
+  },
+  {
+   "text": "[1]//c",
+   "core": "not_json"
+  },
+  {
+   "nested": {
+    "kind": "arrays",
+    "depth": 127
+   },
+   "core": "parsed"
+  },
+  {
+   "nested": {
+    "kind": "objects",
+    "depth": 127
+   },
+   "core": "parsed"
+  },
+  {
+   "nested": {
+    "kind": "arrays",
+    "depth": 128
+   },
+   "core": "not_json"
+  },
+  {
+   "nested": {
+    "kind": "objects",
+    "depth": 128
+   },
+   "core": "not_json"
+  }
+ ]
+}
