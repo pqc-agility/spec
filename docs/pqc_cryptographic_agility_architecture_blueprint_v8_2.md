@@ -104,6 +104,7 @@ v8.2 tightens the v8.1 blueprint after a design review. The architecture is unch
 | 95 | **Backend support matrix** (`docs/compatibility/backend-support.md`): each feature against each backend, with the status (supported, supported from a version, paid edition only, not supported, not tested) and the evidence; an adapter that meets an unsupported backend fails with an error naming the requirement. Reviewed at each release. | 6.1 |
 | 96 | **Counting old Mode C values:** `count_subject_values` counts a Mode C column's values by format (`v2`, `v1`, unverifiable), checking signatures only and unwrapping no subject key, so an operator knows when `subject_values.accept_v1` can be set to `false`. | 9.2 |
 | 97 | **The Rust core is installed with every language package and is the default backend** (`crypto.backend` default `core`): the most algorithms and, in most workloads, the highest throughput. A native implementation of an algorithm is offered where the runtime has it and is enabled by configuration, per algorithm or for all; it gives the core's output for the same input and steps (byte for byte with the same randomness, conformance vectors `core-operations-v1`) and each opens what the other produces, so switching backend needs no migration. Replaces the native-only base install. | 6.4 |
+| 98 | **Key labels and per-field settings defined:** labels by purpose (one per kind of store first, split by readers, rules, rotation or mode; never per column); three independent settings per field (who decrypts, key scope, storage binding); values store only the key binding, so mode and algorithm changes are new key versions. | 8.5 |
 
 ### How to Read This Document
 * **Part I — Architecture & Rationale (Sections 1–6):** the problem, design principles, threat model, regulatory and sector context, and deployment choices.
@@ -714,6 +715,23 @@ Blind indexes exist only to support **searchable encryption**: the application c
   | `nfc_trim_lower` | NFC, trim, then Unicode default lowercase (full case mapping, locale-independent) |
 
   An unknown rule is rejected; adding a rule is a specification change, because every implementation must produce identical blind indexes.
+
+### 8.5 Key Labels & Per-Field Settings
+
+A `key_label` names one key purpose and all its versions; values under different labels never share key material. Tenants are separated by `org_id`, so labels do not repeat the tenant.
+
+* **Naming (guidance):** start with one label per kind of store (`db.<area>`, `files.<area>`, `logs.<area>`), and give data its own label when its readers, regulatory regime, rotation schedule or retention, or mode differ (e.g. `db.customer-contact`, `db.payment-card`). Labels are not created per column. Labels match `^[a-z0-9][a-z0-9._:-]*$`, at most 200 characters.
+* **Three independent settings per field:**
+
+  | Setting | Values | Defined by |
+  | :--- | :--- | :--- |
+  | Who can decrypt | Symmetric (Modes A, C) or KEM private key (Mode B) | The label's key version (`kem_algorithm`) |
+  | Key scope | `purpose` (Modes A, B) or `data_subject` (Mode C) | The field policy (`key_scope`) |
+  | Storage binding | Inline or sidecar (Section 10) | The application's schema; `storage_binding` records it, and the engine returns the same stored form for both |
+
+* **Stored key binding:** every protected value carries `org_id`, `key_label` and `key_version` (plus `data_subject_id` for Mode C). Mode and algorithms are properties of the key version and are never stored with the value, so changing either is a new key version followed by rotation (Section 11), with no change to the stored layout or to application code.
+* **Not yet defined:** KEM private key with `data_subject` scope (the writer cannot read, and each person's values are erasable) needs design; Mode C requires a Mode A label.
+* **Algorithms:** application calls name no algorithm. Algorithms are named when a key version is provisioned and are checked against the tenant's assigned policy profiles; a key version cannot be added for a tenant without one.
 
 ## 9. Cryptographic Workflows Across Channels
 
