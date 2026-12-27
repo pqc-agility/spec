@@ -217,7 +217,7 @@ Reviewed on 2026-12-23. Roadmap steps 1-5 are complete for Rust and PHP; the tem
 **Expand**
 
 8. **Python without PyPI:** wheels on a GitHub release, installed with `pip install <url>`; examples and guide move to PyPI when the account exists.
-9. **Java** (in progress; the path is in [language packages, Section 9](language-packages.md#9-java)): the binding over the C ABI through JNA for Java 17 and later, with tests on Java 17, 21 and 25 and on Alpine (musl), and against PostgreSQL; next, framework and deployment tests (Spring Boot, ActiveJ, Tomcat and Jetty with servlets and JSP, Docker images), packaging for Maven Central under `dev.pqcagility` (namespace verified by a DNS TXT record by the domain owner), then a beta. Later, each when its condition holds: an FFM loader for Java 22 and later (measured first, same API), and a native backend with the JDK's ML-KEM and ML-DSA (Java 24 and later).
+9. **Java** (in progress; the path is in [language packages, Section 9](language-packages.md#9-java)): the binding over the C ABI through JNA for Java 17 and later, with tests on Java 17, 21 and 25 and on Alpine (musl), and against PostgreSQL, and framework and deployment tests (Spring Boot, ActiveJ, Tomcat and Jetty with servlets and JSP, the Tomcat container image with redeploys); next, a CI workflow, packaging for Maven Central under `dev.pqcagility` (namespace verified by a DNS TXT record by the domain owner), then a beta. Later, each when its condition holds: an FFM loader for Java 22 and later (measured first, same API), and a native backend with the JDK's ML-KEM and ML-DSA (Java 24 and later).
 10. **Go:** a module over the C ABI (cgo), import path `pqcagility.dev/go` with its vanity page on the website; no registry account needed. After .NET.
 11. **Node.js:** released as `0.1.0-beta.7` on npm with provenance, with the core in seven platform packages; the guides show it beside Rust, Python and PHP; next, moving the platform packages to trusted publishing at the next release.
 12. **CBOMkit Action v2.4.0 retest** (allowed from 22 December 2026; digest `sha256:e8a8cfbfbfe47c9e277bd7ab689f645314b838325216b1bc110f83f9cadcb38d`); update the inventory page.
@@ -245,6 +245,10 @@ Reviewed on 2026-12-23. Roadmap steps 1-5 are complete for Rust and PHP; the tem
 * cdxgen #5118 and cryptarium #29, from the CBOM tool tests.
 
 ## Planned (backlog)
+
+### Design first, after a brainstorm
+* **Mode overlaps** (after a brainstorm; a written plan before any code): which combinations of the two choices behind the modes (who can decrypt: symmetric or private key; key scope: purpose or person) are practical, which need design, and which are out of scope. The current list is in the website's guide [Choosing a mode](https://pqcagility.dev/docs/guides/modes/#overlaps-between-modes). Candidates: a public key per person (writer cannot read, erasable per person), several readers for one value. Any of them becomes a setting per key version and field, not a new mode with its own code.
+* **Store-and-forward messages and a verify-only device profile** (a written plan before any code): devices that send after being offline, outside the freshness window.
 
 ### When a deployment needs them
 * **Key wrapping:** Google Cloud KMS and Azure Key Vault adapters (`IKeyWrapper`), each a separate crate tested against a live or emulated service with fault injection, like the Transit and AWS KMS crates.
