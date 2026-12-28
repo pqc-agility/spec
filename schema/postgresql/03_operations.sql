@@ -137,6 +137,7 @@ CREATE TABLE "crypto_provider_inventory" (
   "algorithms_json" jsonb NOT NULL,
   "observed_datetime" timestamp(6) NOT NULL,
   "observed_datetime_epoch" bigint NOT NULL,
+  "connections_json" jsonb DEFAULT NULL,
   PRIMARY KEY ("observation_id")
 );
 CREATE INDEX "idx_cpi_node_time" ON "security_keys"."crypto_provider_inventory" ("node_id", "observed_datetime");
@@ -145,4 +146,5 @@ COMMENT ON COLUMN "security_keys"."crypto_provider_inventory"."node_id" IS 'Host
 COMMENT ON COLUMN "security_keys"."crypto_provider_inventory"."language_runtime" IS 'e.g., Java 25, .NET 10, Node.js 24.7, Go 1.26';
 COMMENT ON COLUMN "security_keys"."crypto_provider_inventory"."provider_name" IS 'e.g., OpenSSL FIPS Provider, aws-lc-rs, JDK SunJCE';
 COMMENT ON COLUMN "security_keys"."crypto_provider_inventory"."algorithms_json" IS 'Algorithms this provider serves on this node: [{algorithm, role (direct | pq_component | classical_component), validated}]';
+COMMENT ON COLUMN "security_keys"."crypto_provider_inventory"."connections_json" IS 'Outbound connections of the node and the TLS each accepts: [{connection, env_prefix, tls: [{version, cipher_suites, key_exchange_groups}]}]; NULL when not recorded (engines before 0.1.0-beta.10)';
 

@@ -40,6 +40,7 @@ load() { # files...
 upgrade() { # files...: as load, but notes such as "table already exists" (IF NOT EXISTS on a
   # repeat) are expected; warnings and errors still fail
   for f in "$@"; do
+    [ -f "$f" ] || { fail "$f: no such file"; continue; }
     out=$(root --show-warnings < "$f" | grep -v "^Note "); [ -n "$out" ] && fail "$f: $out"
   done
 }

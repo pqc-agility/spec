@@ -16,6 +16,10 @@
       "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[\\x21-\\x7e]+$",
       "description": "The service whose field policies the engine applies (required to open an engine)."
     },
+    "language_runtime": {
+      "type": "string", "minLength": 1, "maxLength": 100,
+      "description": "The language and runtime of this part, recorded in the provider inventory when an engine starts (for example \"Python 3.14.2\"). Each language package sets it; Rust programs leave it out and get \"Rust\"."
+    },
     "crypto": {
       "type": "object",
       "additionalProperties": false,

@@ -127,6 +127,7 @@ CREATE TABLE `crypto_provider_inventory` (
   `algorithms_json`        json NOT NULL COMMENT 'Algorithms this provider serves on this node: [{algorithm, role (direct | pq_component | classical_component), validated}]',
   `observed_datetime`      datetime(6) NOT NULL,
   `observed_datetime_epoch` bigint NOT NULL,
+  `connections_json`       json DEFAULT NULL COMMENT 'Outbound connections of the node and the TLS each accepts: [{connection, env_prefix, tls: [{version, cipher_suites, key_exchange_groups}]}]; NULL when not recorded (engines before 0.1.0-beta.10)',
   PRIMARY KEY (`observation_id`),
   KEY `idx_cpi_node_time` (`node_id`, `observed_datetime`),
   KEY `idx_cpi_service` (`service_name`, `observed_datetime`)
