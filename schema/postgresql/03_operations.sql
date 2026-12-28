@@ -138,7 +138,9 @@ CREATE TABLE "crypto_provider_inventory" (
   "observed_datetime" timestamp(6) NOT NULL,
   "observed_datetime_epoch" bigint NOT NULL,
   "connections_json" jsonb DEFAULT NULL,
-  PRIMARY KEY ("observation_id")
+  "content_sha256" char(64) COLLATE "C" DEFAULT NULL,
+  PRIMARY KEY ("observation_id"),
+  CONSTRAINT "uk_cpi_content" UNIQUE ("content_sha256")
 );
 CREATE INDEX "idx_cpi_node_time" ON "security_keys"."crypto_provider_inventory" ("node_id", "observed_datetime");
 CREATE INDEX "idx_cpi_service" ON "security_keys"."crypto_provider_inventory" ("service_name", "observed_datetime");
@@ -147,4 +149,5 @@ COMMENT ON COLUMN "security_keys"."crypto_provider_inventory"."language_runtime"
 COMMENT ON COLUMN "security_keys"."crypto_provider_inventory"."provider_name" IS 'e.g., OpenSSL FIPS Provider, aws-lc-rs, JDK SunJCE';
 COMMENT ON COLUMN "security_keys"."crypto_provider_inventory"."algorithms_json" IS 'Algorithms this provider serves on this node: [{algorithm, role (direct | pq_component | classical_component), validated}]';
 COMMENT ON COLUMN "security_keys"."crypto_provider_inventory"."connections_json" IS 'Outbound connections of the node and the TLS each accepts: [{connection, env_prefix, tls: [{version, cipher_suites, key_exchange_groups}]}]; NULL when not recorded (engines before 0.1.0-beta.10)';
+COMMENT ON COLUMN "security_keys"."crypto_provider_inventory"."content_sha256" IS 'SHA-256 (hex) of the observation without its time: node, service, library version, runtime, backend, provider, version, validation, certificate, algorithms and connections. One row per distinct observation; its time is refreshed at most hourly. NULL for rows written before 0.1.0-beta.11';
 

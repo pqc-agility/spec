@@ -17,9 +17,10 @@
 
 CREATE ROLE IF NOT EXISTS 'pqca_runtime', 'pqca_provisioning', 'pqca_policy_admin', 'pqca_auditor', 'pqca_erasure_operator';
 
--- Runtime: read key metadata and policy; record provider observations; Mode C subject keys.
+-- Runtime: read key metadata and policy; record provider observations (a new row when one
+-- changes, else its time refreshed at most hourly); Mode C subject keys.
 GRANT SELECT ON `security_keys`.* TO 'pqca_runtime';
-GRANT INSERT ON `security_keys`.`crypto_provider_inventory` TO 'pqca_runtime';
+GRANT INSERT, UPDATE (`observed_datetime`, `observed_datetime_epoch`) ON `security_keys`.`crypto_provider_inventory` TO 'pqca_runtime';
 GRANT SELECT, INSERT ON `security_subject_keys`.`data_subject_keys` TO 'pqca_runtime';
 
 -- Provisioning: key versions, lifecycle states, counterparty keys, field and wire policies,

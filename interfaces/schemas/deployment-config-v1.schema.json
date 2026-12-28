@@ -18,7 +18,8 @@
     },
     "language_runtime": {
       "type": "string", "minLength": 1, "maxLength": 100,
-      "description": "The language and runtime of this part, recorded in the provider inventory when an engine starts (for example \"Python 3.14.2\"). Each language package sets it; Rust programs leave it out and get \"Rust\"."
+      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u0600-\\u0605\\u061C\\u06DD\\u070F\\u0890\\u0891\\u08E2\\u180E\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u206F\\uFEFF\\uFFF9-\\uFFFB]+$",
+      "description": "The language and runtime of this part, recorded in the provider inventory when an engine starts (for example \"Python 3.14.2\"). Each language package sets it; Rust programs leave it out and get \"Rust\". No control or Unicode format characters (such as bidirectional overrides); the library also refuses those outside this pattern's range."
     },
     "crypto": {
       "type": "object",

@@ -534,9 +534,15 @@ interface IProviderChain {
 // algorithm (crypto_provider_inventory), with node_id (<database prefix>_NODE_ID, else HOSTNAME, else COMPUTERNAME,
 // else the Linux host name; refused in production when none is set), language_runtime (set by each language package),
 // and connections_json (each outbound connection and the TLS versions, cipher suites and key exchange groups it
-// offers). If the record cannot be written, the engine does not start. In the production profile, each connection
-// that accepts TLS 1.2 (<prefix>_TLS_MIN_VERSION=1.2) also writes one JSON line to standard error at startup:
-// {"pqca_warning": "tls12_allowed", "part", "connection", "env_prefix", "message"}. The policy
+// offers). One row is kept per distinct observation (content_sha256, the SHA-256 of the observation without its
+// time): an unchanged observation only has its time refreshed, at most hourly, so an engine opened per request
+// (PHP-FPM, serverless) adds no rows. A process also skips the write for an hour after recording the same
+// observation of the same database. node_id and language_runtime refuse control and Unicode format characters.
+// The inventory is evidence, not a protection: if it cannot be written, the engine still opens and writes one JSON
+// line to standard error: {"pqca_warning": "inventory_not_recorded", "part", "reason", "message"}. In the production
+// profile, each connection that accepts TLS 1.2 (<prefix>_TLS_MIN_VERSION=1.2) also writes one JSON line to standard
+// error at startup: {"pqca_warning": "tls12_allowed", "part", "connection", "env_prefix", "message"}. A standard
+// error that cannot be written is ignored. The policy
 // evaluator reads the latest observation per node, service, and provider within a window (default 7 days) and, for
 // profiles with require_validated_module, adds validated_module_required findings (severity violation):
 //  * per service and provider: algorithms served directly, or as the post-quantum component, outside a validated module

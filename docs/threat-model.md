@@ -1,7 +1,7 @@
 # Threat model
 
 Status: draft for the expert review (Road to 1.0, step 4), 2026-12-28. It covers PQC Agility as
-built today (Rust core `0.1.0-beta.9`, the C ABI and the Python, PHP, Node.js and Java packages).
+built today (Rust core `0.1.0-beta.11`, the C ABI and the Python, PHP, Node.js and Java packages).
 
 The product-level model is [Blueprint v8.2, Section 3](pqc_cryptographic_agility_architecture_blueprint_v8_2.md#3-threat-model):
 assets, trust boundaries, adversaries and what is out of scope. This document makes it concrete
@@ -45,7 +45,8 @@ Every protected field, file and message is encrypted with AES-256 and then signe
 authenticated with a MAC. The signature or MAC is checked before anything is decrypted. It covers
 the value's context:
 * table, column and record key (and the row version where used);
-* for files, the file identity and every chunk, through a signed footer (`FILE_FOOTER:v1`);
+* for files, the file identity and every chunk, through a footer (`FILE_FOOTER:v1`) carrying the
+  signature over `FILE:v1`;
 * for messages, sender, receiver, channel, endpoint, message identifier and time.
 
 Algorithms and keys come only from the metadata store and the algorithm registry, never from the
@@ -155,8 +156,9 @@ import, policy packs, text decoding and the C ABI).
 
 ### 4.3 Language packages (Python, PHP, Node.js, Java)
 
-* **Must:** add no behaviour of their own (Conventions Section 6); install only the native library
-  whose hash the release lists; keep the reason codes; never log values.
+* **Must:** add no behaviour of their own (Conventions Section 6); the one exception is naming
+  their runtime (`language_runtime`) in the engine's provider inventory; install only the native
+  library whose hash the release lists; keep the reason codes; never log values.
 * **Threats:** loading a substituted native library; a package that silently changes a default.
 * **Checks:**
   * each package's CI runs the same reference vectors and request tests as the core;
@@ -186,7 +188,9 @@ import, policy packs, text decoding and the C ABI).
   files (`_TOKEN_FILE`, `_PASSWORD_FILE`), never from the configuration file; bounded retries and
   timeouts; a key cache with a lifetime (`cache.key_ttl_seconds`, default 300).
 * **Threats:** plain HTTP; a token in a file that is committed; a long outage of the store.
-* **Checks:** plain HTTP is refused in production; CI runs the adapters against OpenBao
+* **Checks:** plain HTTP is refused in production; a connection allowed TLS 1.2 writes a JSON
+  warning line (`tls12_allowed`) when its part starts and is listed in the CBOM as TLS 1.2; CI runs
+  the adapters against OpenBao
   (Transit, KV, Kubernetes authentication); stress tests cover a server that stops answering
   (`crates/pqc-agility-ffi/tests/stress.rs`).
 * **Remains:** the cache keeps keys in process memory for its lifetime (A3).
@@ -195,7 +199,9 @@ import, policy packs, text decoding and the C ABI).
 
 * **Must:**
   * separate the runtime (read-only) from provisioning, policy administration and erasure, each
-    with its own credential;
+    with its own credential; the provisioning part may run without a secrets store for policy
+    administration only, and then refuses to add, import or destroy key material
+    (`invalid_config`); the erasure part needs none;
   * require a second person to approve a rotation;
   * check every new key version against the tenant's policy profile;
   * keep the history of every change.
@@ -238,8 +244,10 @@ import, policy packs, text decoding and the C ABI).
 * **Remains:**
   * fixed choices in the `v1` formats (HKDF-SHA-256) and the public key fingerprint (SHA-256);
     Section 6 lists them as questions for the review;
-  * engines do not yet record their inventory at startup, so the CBOM's module section is filled
-    only where an application records it (Conventions, audit item 4).
+  * engines record their provider inventory and connections when they open (one row per distinct
+    observation, refreshed at most hourly); if that write fails, the engine still opens and warns
+    (`inventory_not_recorded`), so the CBOM's module section can lag behind a node that cannot
+    write it.
 
 ### 4.10 Releases and supply chain
 
@@ -264,7 +272,7 @@ As in Blueprint Section 3.4:
 ## 6. Questions for the expert review
 
 1. Are the context bindings of Section 2 complete for each format, including the row version and
-   the file manifest?
+   the file footer?
 2. Is HKDF-SHA-256 inside the `v1` formats acceptable where a regime ends SHA-256 after 2030 (ASD),
    and should the fingerprint carry an algorithm label?
 3. Is the Mode B separation sound when the writer also signs, and what should the documentation

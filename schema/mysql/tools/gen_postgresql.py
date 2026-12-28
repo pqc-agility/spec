@@ -273,6 +273,7 @@ def convert_grants(text):
         m = ROLE_GRANT.match(s)
         if m:
             privs, schema, _, table, role = m.groups()
+            privs = privs.replace('`', '"')  # column lists, as in UPDATE (`a`, `b`)
             if (schema, role) not in usage:
                 usage.add((schema, role))
                 out.append(f'GRANT USAGE ON SCHEMA {q(schema)} TO {role};')

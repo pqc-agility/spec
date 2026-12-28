@@ -22,10 +22,11 @@ DO $$ BEGIN CREATE ROLE pqca_policy_admin NOLOGIN; EXCEPTION WHEN duplicate_obje
 DO $$ BEGIN CREATE ROLE pqca_auditor NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE pqca_erasure_operator NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
--- Runtime: read key metadata and policy; record provider observations; Mode C subject keys.
+-- Runtime: read key metadata and policy; record provider observations (a new row when one
+-- changes, else its time refreshed at most hourly); Mode C subject keys.
 GRANT USAGE ON SCHEMA "security_keys" TO pqca_runtime;
 GRANT SELECT ON ALL TABLES IN SCHEMA "security_keys" TO pqca_runtime;
-GRANT INSERT ON "security_keys"."crypto_provider_inventory" TO pqca_runtime;
+GRANT INSERT, UPDATE ("observed_datetime", "observed_datetime_epoch") ON "security_keys"."crypto_provider_inventory" TO pqca_runtime;
 GRANT USAGE ON SCHEMA "security_subject_keys" TO pqca_runtime;
 GRANT SELECT, INSERT ON "security_subject_keys"."data_subject_keys" TO pqca_runtime;
 
