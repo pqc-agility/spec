@@ -1,8 +1,8 @@
 # Conventions
 
-Status: draft for review (2026-12-28). Once accepted, every new name, option and message follows
-these rules, and a change to an existing one is proposed with a design note (Section 9) and
-listed in the changelogs.
+Status: accepted (2026-12-28). Every new name, option and message follows these rules, and a
+change to an existing one is proposed with a design note (Section 9) and listed in the
+changelogs.
 
 PQC Agility adds cryptographic agility on top of established cryptographic libraries; it does not
 implement algorithms. Its value is that application code stays the same while algorithms, keys and
@@ -63,10 +63,16 @@ stable and predictable, which is what these rules are for.
 
 * Every failure has a reason code from one closed list (`crypto_core.rs`, `Reason`), the same in
   every language; applications branch on the reason, never on the message.
-* `invalid_request`: the request itself is malformed (shape, type, unknown field).
-  `invalid_input`: the request is well formed but its values or the environment cannot be used
-  (for example a missing application table). `store_*`: the database or secrets store failed, with
-  what to do in the configuration guide.
+* `invalid_request`: the request does not match the operation (a missing, unknown or misspelt
+  field, a value of the wrong type or form); the caller corrects the call.
+  `invalid_input`: the request is well formed, but a value cannot be used, or the environment lacks
+  what the part needs (a required variable such as `<PREFIX>_HOST` or `<PREFIX>_APP_SCHEMA`, or a
+  table in the application schema).
+  `invalid_config`: the configuration file cannot be used (an unknown or missing section or option,
+  a setting the profile refuses), or the part is not configured for the operation.
+  `store_*`: the database or secrets store failed.
+  Every guide's table of reasons uses these definitions, and the configuration guide lists what to
+  do for each.
 * Cryptographic failures (`mac_invalid`, `signature_invalid`, `decryption_failed`, ...) give only
   their reason: no detail that could tell one failure from another.
 * Store failures may name a fixed table and the SQLSTATE. No message ever contains a value, a key,
@@ -107,19 +113,21 @@ interacts with the production profile.
 Consistent: operation names, request fields and units, `_FILE` secrets, production TLS 1.3 for
 every connection, no plain HTTP in production, reasons the same in every language.
 
-To resolve, each to be proposed on its own:
-1. The website's OpenBao/Vault table reads as if TLS 1.2 were the default; production applies TLS
-   1.3 to these connections too. Documentation fix.
-2. The policy-administration part needs a `secrets` section although it never reads key material
-   (try-out finding 31). Proposal: make `secrets` optional for that part.
-3. Java `Erasure.processDue` returns `Object`, where the other languages return a typed result
-   (try-out finding 22). Proposal: a typed result.
+Resolved or in progress:
+1. The website's OpenBao/Vault table read as if TLS 1.2 were the default. Fixed: production
+   applies TLS 1.3 to these connections too.
+2. The policy-administration part needed a `secrets` section although it never reads key material
+   (try-out finding 31). Done for beta.10: `secrets` is optional for the provisioning and erasure
+   parts; without it, provisioning refuses to write or destroy key material with `invalid_config`.
+   The engine still requires it.
+3. Java `Erasure.processDue` returned `Object` (try-out finding 22). Done for beta.10: a list of
+   maps with `request_id`, `org_id`, `data_subject_id` and `key_label`, as in the other languages.
 4. TLS 1.2 stays available in production through `_TLS_MIN_VERSION=1.2`, with no end date. TLS 1.2
    has no post-quantum key exchange, but no authority sets one end date for it (see
-   [regulatory sources](regulatory-sources.md); Australia's ASD requires TLS 1.3 only, and BSI ends TLS 1.2 after 2031).
-   Proposal: keep TLS 1.3 as the default and TLS 1.2 as an explicit opt-out; make the opt-out
-   visible (a warning event at startup and a finding in the CBOM); record each regime's date as a
-   policy-pack milestone, so the policy evaluator reports TLS 1.2 connections against the regimes
-   an organisation chooses. No date is built into the library.
-5. `invalid_request` and `invalid_input` are easy to confuse. Proposal: keep both, as defined in
-   Section 5, and add the definitions to the reasons table of every guide.
+   [regulatory sources](regulatory-sources.md); Australia's ASD requires TLS 1.3 only, and BSI ends
+   TLS 1.2 after 2031). Decided: TLS 1.3 is the default and TLS 1.2 an explicit opt-out; each
+   regime's date is a policy-pack milestone (pack 2026.12.6); no date is built into the library.
+   Still to do: make the opt-out visible at startup and in the CBOM. This needs the parts to
+   record their inventory at startup, which they do not do yet (Blueprint Section 6.2).
+5. `invalid_request` and `invalid_input` were easy to confuse. Done: both kept, defined in
+   Section 5 together with `invalid_config`, and used in every guide's table of reasons.

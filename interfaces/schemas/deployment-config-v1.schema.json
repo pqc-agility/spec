@@ -5,7 +5,7 @@
   "description": "One configuration format for the C ABI and every language package (Blueprint v8.2, Section 6.4; docs/language-packages.md, Section 5). The file holds no secrets and nothing environment-specific: hosts, ports, user names, passwords, tokens, and other connection settings come from environment variables named by each env_prefix, so the same file serves development, test, and production. Options an implementation does not provide are refused at startup with a message naming them.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["config_version", "profile", "database", "secrets"],
+  "required": ["config_version", "profile", "database"],
   "properties": {
     "config_version": { "const": 1 },
     "profile": {
@@ -83,7 +83,7 @@
       ]
     },
     "secrets": {
-      "description": "Where key material is stored and read.",
+      "description": "Where key material is stored and read. Required to open the engine. The provisioning part may leave it out when it only administers policy (it then refuses to add, import or destroy key material with invalid_config), and the erasure part never uses it.",
       "oneOf": [
         {
           "type": "object", "additionalProperties": false, "required": ["kind"],

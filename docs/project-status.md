@@ -18,7 +18,7 @@
 
 ## Resume Here
 
-**Current step:** after `0.1.0-beta.8` (2026-12-27): Rust, PHP, Node.js and Java released; Python's `0.1.0b8` is ready and waits for a PyPI account. Roadmap steps 1-5 are complete for Rust, PHP, Node.js and Java. The next release is cut only on the author's go; the to-do list is "Next (in order)" below.
+**Current step:** after `0.1.0-beta.9` (2026-12-28): Rust, PHP, Node.js and Java released; Python installs from its GitHub commit until a PyPI account exists. Road to 1.0 steps 1-3 are done or in progress (Conventions accepted 2026-12-28; policy pack 2026.12.6). Roadmap steps 1-5 are complete for Rust, PHP, Node.js and Java. The next release is cut only on the author's go; the to-do list is "Next (in order)" below.
 
 | # | Release preparation item | Owner | State |
 | :--- | :--- | :--- | :--- |
@@ -80,6 +80,7 @@
 | 2026-12-21 | Rust and PHP `0.1.0-beta.3` | C libraries for Alpine Linux (musl); PostgreSQL pool checks idle connections before reuse |
 | 2026-12-21 | Rust and PHP `0.1.0-beta.4` | PostgreSQL: a time limit for every statement, faster detection of a lost server, one round trip per statement, bounded pool waits; MySQL and MariaDB: a pool with bounded waits |
 | 2026-12-24 | Rust and PHP `0.1.0-beta.5` | C ABI 2.0 (checked handle numbers); typed store errors (`StoreErrorKind`); per-person values tied to their key (`DB_FIELD_SUBJECT:v2`); signed audit checkpoints (`AUDIT_CHECKPOINT:v1`); TLS 1.3 only in production, and to S3 by default; stricter JSON and stored-value checks; the `pqc-agility` crate (first publish); 15 crates and C libraries for seven platforms |
+| 2026-12-28 | Rust, PHP, Node.js, Java `0.1.0-beta.9` | Store errors name the application table and SQLSTATE; public key fingerprints, checked on import; `key_version` and `row_version` as digit strings; the Java rotation fix |
 | 2026-12-27 | Rust, PHP, Node.js, Java `0.1.0-beta.8` | The C ABI as the inbound port (contracts Section 4.6) with the shared `binding-requests-v1` tests in every package; framework tests (FastAPI, Django, Express, Fastify, Spring Boot, ActiveJ, Tomcat, Jetty); Java's first release, on Maven Central; Rust library unchanged since beta.7 |
 | 2026-12-26 | Rust, PHP, Node.js `0.1.0-beta.7` | Requests refuse fields their operation does not read; `decryption_key_missing` for keys without the private part; Node.js on npm with the core in platform packages |
 | 2026-12-25 | Rust and PHP `0.1.0-beta.6` | Transition actions without SQL (`list_actions`, `set_action_state`), closed after a cut-over at the next policy evaluation; PostgreSQL pool: one break costs one error, an unanswered connection attempt gives up its place; each key read once with the key cache off; Mode C values counted by format (`count_subject_values`); failure tests and benchmarks |
@@ -207,8 +208,8 @@
 PQC Agility builds cryptographic agility on well-vetted libraries (AWS-LC, OpenSSL, RustCrypto); it implements no algorithms. It is meant for the long haul, so every convention and configuration option is designed once, with its reason written down. Docs stay clear, encouraging and factual, for startups to enterprises. Expert reviewers' time is scarce, so the review is prepared to make each hour count.
 
 1. **Developer try-outs** (first pass done 2026-12-28: Java/Spring Boot, Node.js/Express, PHP, Python/FastAPI; second pass: erasure, MySQL 8.4, messages between two organizations, OpenBao 2.7.3; left: Windows and macOS installs). Findings fixed in code and on the website as they come.
-2. **Beta.9:** the Java rotation fix, `key_version` and `row_version` as digit strings, PHP's preload error, and two changes from the try-outs: store errors that name the application table and error code (structured, so they cannot carry a value; cryptographic failures stay reason-only), and `public_keys` with a fingerprint plus an optional `expected_fingerprint` on import.
-3. **Conventions:** one document for names (methods, columns, environment variables per part), error reasons and messages, configuration options and defaults, and what may change before 1.0; a design note (why, alternatives, default) for every new option; an audit of today's options against it, changes proposed in one batch.
+2. **Beta.9** (released 2026-12-28): the Java rotation fix, `key_version` and `row_version` as digit strings, PHP's preload error, and two changes from the try-outs: store errors that name the application table and error code (structured, so they cannot carry a value; cryptographic failures stay reason-only), and `public_keys` with a fingerprint plus an optional `expected_fingerprint` on import.
+3. **Conventions** ([accepted 2026-12-28](conventions.md); audit items 1, 2, 3 and 5 done, 4 in progress): one document for names (methods, columns, environment variables per part), error reasons and messages, configuration options and defaults, and what may change before 1.0; a design note (why, alternatives, default) for every new option; an audit of today's options against it, changes proposed in one batch.
 4. **Threat model,** per mode, component and assumption.
 5. **Red-team and blind-newcomer agents** (two models; newcomers see only the website and the package registries); findings kept private.
 6. **Tested documentation:** the website's code blocks and one framework application per language run in CI.
@@ -235,9 +236,9 @@ Reviewed on 2026-12-23. Roadmap steps 1-5 are complete for Rust and PHP; the tem
 **Expand**
 
 8. **Python without PyPI:** wheels on a GitHub release, installed with `pip install <url>`; examples and guide move to PyPI when the account exists.
-9. **Java:** released as `0.1.0-beta.8` on Maven Central (`dev.pqcagility`: `pqc-agility`, one `pqc-agility-native-<platform>` per platform, `pqc-agility-native-all`), every file signed; tested on Java 17, 21 and 25, on Alpine (musl), against PostgreSQL, and in Spring Boot, ActiveJ, Tomcat and Jetty with redeploys (the path is in [language packages, Section 9](language-packages.md#9-java)). Next, each when its condition holds: an FFM loader for Java 22 and later (measured first, same API), and a native backend with the JDK's ML-KEM and ML-DSA (Java 24 and later). Proposal only: an unload call for servlet containers with the package inside the WAR.
+9. **Java:** released as `0.1.0-beta.9` on Maven Central (`dev.pqcagility`: `pqc-agility`, one `pqc-agility-native-<platform>` per platform, `pqc-agility-native-all`), every file signed; tested on Java 17, 21 and 25, on Alpine (musl), against PostgreSQL, and in Spring Boot, ActiveJ, Tomcat and Jetty with redeploys (the path is in [language packages, Section 9](language-packages.md#9-java)). Next, each when its condition holds: an FFM loader for Java 22 and later (measured first, same API), and a native backend with the JDK's ML-KEM and ML-DSA (Java 24 and later). Proposal only: an unload call for servlet containers with the package inside the WAR.
 10. **Go:** a module over the C ABI (cgo), import path `pqcagility.dev/go` with its vanity page on the website; no registry account needed. After .NET.
-11. **Node.js:** released as `0.1.0-beta.8` on npm with provenance (tag `beta`; `latest` still `0.1.0-beta.6`), with the core in seven platform packages published by trusted publishing; the guides show it beside Rust, Python and PHP.
+11. **Node.js:** released as `0.1.0-beta.9` on npm with provenance (`latest`), with the core in seven platform packages published by trusted publishing; the guides show it beside Rust, Python and PHP.
 12. **CBOMkit Action v2.4.0 retest** (allowed from 22 December 2026; digest `sha256:e8a8cfbfbfe47c9e277bd7ab689f645314b838325216b1bc110f83f9cadcb38d`); update the inventory page.
 13. **Website demo:** the Rust core with its pure-Rust provider compiled to WebAssembly, so no server holds keys, with sample code beside each step; then a role-based entry on Home.
 
