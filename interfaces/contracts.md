@@ -396,6 +396,14 @@ interface ICbomExporter {
   // CycloneDX 1.6+ CBOM of the current state, from the metadata store, the registry, and provider
   // inventory. No key material or secret-store references. Keep each export to have a history.
   // includeTenants and includeNodes default to false: keys are then counted over tenants.
+  // Algorithms carry oid (from their standard; none where none is assigned) and
+  // classicalSecurityLevel (NIST SP 800-57 Part 1; none for post-quantum hybrids and composites).
+  // Keys carry id (label/version/purpose), size in bits for symmetric keys only, creationDate and
+  // activationDate (a key version is active from its creation). The TLS each node's connections
+  // accept (connections_json) becomes one protocol entry per offer: version, cipher suites, key
+  // exchange groups, and quantum-vulnerable = true when no post-quantum group is offered (TLS 1.2).
+  // Each service depends on the protocol entries of its nodes. Nothing is refused for TLS 1.2:
+  // the dates by which regimes end it are policy-pack milestones.
   exportCycloneDx(includeTenants: Boolean, includeNodes: Boolean) -> String
 }
 ```
@@ -522,7 +530,13 @@ interface IProviderChain {
   observe(report: CapabilityReport) -> List<ProviderObservation>   // per provider: [{algorithm, role, validated}]
                                                  // role: direct | pq_component | classical_component
 }
-// The runtime records its observations after the startup capability check (crypto_provider_inventory). The policy
+// The engine records its observations when it starts, after the startup capability check over every registry
+// algorithm (crypto_provider_inventory), with node_id (<database prefix>_NODE_ID, else HOSTNAME, else COMPUTERNAME,
+// else the Linux host name; refused in production when none is set), language_runtime (set by each language package),
+// and connections_json (each outbound connection and the TLS versions, cipher suites and key exchange groups it
+// offers). If the record cannot be written, the engine does not start. In the production profile, each connection
+// that accepts TLS 1.2 (<prefix>_TLS_MIN_VERSION=1.2) also writes one JSON line to standard error at startup:
+// {"pqca_warning": "tls12_allowed", "part", "connection", "env_prefix", "message"}. The policy
 // evaluator reads the latest observation per node, service, and provider within a window (default 7 days) and, for
 // profiles with require_validated_module, adds validated_module_required findings (severity violation):
 //  * per service and provider: algorithms served directly, or as the post-quantum component, outside a validated module
