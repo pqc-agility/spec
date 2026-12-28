@@ -15,8 +15,9 @@
 set -u -o pipefail
 EXEC=${PG_EXEC-}; ARGS=${PG_ARGS-}; PW=${ROOT_PW:?set ROOT_PW}; DB=${PG_DATABASE:-pqca}
 # The spec commits of the released versions (the commit each Rust release pins as `spec`):
-# 0.1.0-beta.4, 0.1.0-beta.5. Add each new release here.
-BASELINES=${BASELINES:-"a50ca31082e91dba23002252a7b2628953ff0935 759fd4ee61daf26be933ef9393e5f39e3dbe9d34"}
+# 0.1.0-beta.4, 0.1.0-beta.5, 0.1.0-beta.11 (beta.6 to beta.9 have beta.5's schema; beta.10 was not
+# released). Add each new release whose schema changes here.
+BASELINES=${BASELINES:-"a50ca31082e91dba23002252a7b2628953ff0935 759fd4ee61daf26be933ef9393e5f39e3dbe9d34 2309b47c783328009fc5ec04563e792ce86c7d2c"}
 admin() { $EXEC env PGPASSWORD="$PW" psql $ARGS -U postgres -d postgres -q -v ON_ERROR_STOP=1 "$@" 2>&1; }
 root()  { $EXEC env PGPASSWORD="$PW" psql $ARGS -U postgres -d "$DB" -q -v ON_ERROR_STOP=1 "$@" 2>&1; }
 status=0
