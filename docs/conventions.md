@@ -116,7 +116,7 @@ To resolve, each to be proposed on its own:
    (try-out finding 22). Proposal: a typed result.
 4. TLS 1.2 stays available in production through `_TLS_MIN_VERSION=1.2`, with no end date. TLS 1.2
    has no post-quantum key exchange, but no authority sets one end date for it (see
-   [regulatory sources](regulatory-sources.md); BSI's end of 2031 is the only firm date found).
+   [regulatory sources](regulatory-sources.md); Australia's ASD requires TLS 1.3 only, and BSI ends TLS 1.2 after 2031).
    Proposal: keep TLS 1.3 as the default and TLS 1.2 as an explicit opt-out; make the opt-out
    visible (a warning event at startup and a finding in the CBOM); record each regime's date as a
    policy-pack milestone, so the policy evaluator reports TLS 1.2 connections against the regimes

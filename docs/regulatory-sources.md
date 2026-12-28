@@ -25,12 +25,12 @@ Quotes are short and verbatim. Dates are as the document gives them.
 | Payment cards | PCI SSC FAQ 1491 (July 2026) | primary | PCI DSS does not name TLS versions; SSL and TLS 1.0/1.1 are not strong cryptography; post-quantum key exchange is "best practice". |
 | Payment cards | PCI DSS v4.0.1, requirement 4.2.1 | not read | The PDF is served only after accepting the PCI SSC license agreement in a browser. |
 | France | ANSSI, TLS recommendations (ANSSI-PA-035) | not read | The site renders only with JavaScript. |
-| Australia | ASD Information Security Manual (December 2026), "Using the cyber security framework" | primary | The introductory chapter; it says nothing on TLS or cryptography. The "Guidelines for cryptography" chapter is not read yet. |
+| Australia | ASD Information Security Manual, "Guidelines for cryptography" (December 2026, first published 03 December 2026) | primary | "Secure Sockets Layer and TLS version 1.2 and earlier are no longer considered suitable for use as an AACP. As such, an organisation implementing TLS should use only the latest version of TLS (i.e. TLS version 1.3)." ISM-1139: "Only the latest version of TLS is used for TLS connections." ISM-1369: AES-GCM for TLS. The strictest TLS rule found. |
 | India | CERT-In; RBI | primary, partial | No TLS-version guidance found in the pages read (see Section 2 for RBI Q-SAFE). |
 | Web browsers (not a regulator) | Chrome Security Team, "Keeping HTTPS connections safe in Chrome" (2026-12-03) | primary | From 15 March 2027 Chrome intends to stop trusting ECDSA P-256 CA keys chaining to the Chrome Root Store; it does not concern TLS versions; private PKIs are not affected. |
 
-**What PQC Agility infers:** no authority sets one end date for TLS 1.2. BSI's end of 2031 is the
-only firm date found. Every source read prefers TLS 1.3, and the UK NCSC and BSI tie that to
+**What PQC Agility infers:** no authority sets one end date for TLS 1.2 for everyone. Australia's
+ASD already requires TLS 1.3 only; BSI's end of 2031 is the other firm date found. Every source read prefers TLS 1.3, and the UK NCSC and BSI tie that to
 post-quantum key exchange, which exists only for TLS 1.3. So the library defaults to TLS 1.3, keeps
 TLS 1.2 as a visible opt-out, and leaves deadlines to the policy pack of each regime.
 
@@ -46,9 +46,27 @@ TLS 1.2 as a visible opt-out, and leaves deadlines to the policy pack of each re
 | India (all sectors) | DST, report on a quantum-safe ecosystem in India (May 2026) | secondary (as reported by RBI Q-SAFE 3.2.2) | Critical sectors: foundations 2027, high-priority migration 2028, full adoption 2029; other enterprises 2028, 2030, 2033; vendors to submit CBOMs from FY 2027-28. |
 | Australia (finance) | APRA, as reported by RBI Q-SAFE | secondary | Transition plans by end-2026, critical systems from 2028, migration complete by 2030, "in line with Australian Signals Directorate (ASD) milestones". |
 | G7 | G7 Cybersecurity Working Group, "Preparing for the Post-Quantum Era: A Call to Action" (September 2026) | primary | No dates and no TLS guidance. Organisations "should begin planning their PQC transition now and should aim to complete their transitions within any the timelines set out by their national cybersecurity authorities"; inventory, dependencies, a phased and risk-based plan; PQC as "a foreseeable evolution of cryptographic best practices rather than a standalone compliance obligation". |
+| Australia | ASD ISM, "Guidelines for cryptography" (December 2026) | primary | ML-KEM-768 and ML-KEM-1024 approved, "preferably ML-KEM-1024" (ISM-1995); ML-DSA-65 and ML-DSA-87, "preferably ML-DSA-87" (ISM-1991); "ML-KEM-768 will not be approved beyond 2030", likewise ML-DSA-65; ECDH, ECDSA, RSA and DH "will not be approved beyond 2030"; "SHA-224 and SHA-256 will not be approved beyond 2030"; AES-128 and AES-192 likewise; HMAC-SHA256 likewise (IPsec section). SHA-3 and SHAKE approved only inside ML-DSA and ML-KEM. Hybrid schemes: "not recommended; however, it is not prohibited"; ISM-1996: at least one component is ASD-approved. ISM-1917: new libraries "ensure support for the use of ML-DSA-87, ML-KEM-1024, SHA-384, SHA-512 and AES-256 by no later than 2030". ISM-2073: a PQC transition plan. |
 | United States | NIST IR 8547; CNSA 2.0 | see policy pack `core/2026.12.5` | Recorded with their verification status in the pack. |
 
-## 3. Still to read
+## 3. What these sources mean for PQC Agility
+
+* **Regimes disagree on algorithms, not only on dates.** The EU roadmap and the UK NCSC recommend
+  post-quantum hybrid schemes during the transition; Australia's ASD does not recommend them and
+  prefers pure ML-KEM-1024 and ML-DSA-87. A single built-in default cannot satisfy both; this is
+  the case for algorithms chosen by policy.
+* **An ASD profile is possible today.** The library already offers ML-KEM-1024, ML-DSA-87,
+  AES-256, SHA-384 and SHA-512 (ISM-1917); a policy-pack profile can select them as defaults and
+  record the end-2030 milestones for ML-KEM-768, ML-DSA-65, SHA-256 and HMAC-SHA256.
+* **Fixed SHA-256 uses, to review for 2030.** Some uses are fixed by the `v1` formats or the schema,
+  not chosen by policy: HKDF-SHA-256 inside the formats, and the public key fingerprint
+  (`public_key_fingerprint`, SHA-256 in hex, without an algorithm label). Under ASD's rules SHA-256
+  is not approved for general-purpose use beyond 2030. Each is a question for the next format
+  version and for the expert review, not a change now.
+* **TLS.** ASD requires TLS 1.3 only; BSI ends TLS 1.2 after 2031; others prefer TLS 1.3 without
+  an end date. A per-regime milestone in the policy pack covers all of them.
+
+## 4. Still to read
 
 * PCI DSS v4.0.1 (requirement 4.2.1): the PCI SSC document library asks for a registration form before download; until then, PCI SSC FAQ 1491 is the source.
 * ANSSI TLS recommendations and PQC position papers: need downloaded copies.
