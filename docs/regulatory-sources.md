@@ -48,6 +48,7 @@ TLS 1.2 as a visible opt-out, and leaves deadlines to the policy pack of each re
 | India | CERT-In, "Technical Guidelines on SBOM, QBOM & CBOM, AIBOM and HBOM", version 2.0 (2025-07-09) | primary, partial | Section 8 and Tables 8 and 9 set the minimum elements of a CBOM; for algorithms: name, asset type, primitive, mode, crypto functions, classical security level, OID; for keys: name, asset type, id, state and more. These match CycloneDX 1.6 cryptographic properties. |
 | Australia (finance) | APRA, as reported by RBI Q-SAFE | secondary | Transition plans by end-2026, critical systems from 2028, migration complete by 2030, "in line with Australian Signals Directorate (ASD) milestones". |
 | G7 | G7 Cybersecurity Working Group, "Preparing for the Post-Quantum Era: A Call to Action" (September 2026) | primary | No dates and no TLS guidance. Organisations "should begin planning their PQC transition now and should aim to complete their transitions within any the timelines set out by their national cybersecurity authorities"; inventory, dependencies, a phased and risk-based plan; PQC as "a foreseeable evolution of cryptographic best practices rather than a standalone compliance obligation". |
+| Canada (federal) | CCCS, "Cryptographic algorithms for UNCLASSIFIED, PROTECTED A, and PROTECTED B information (ITSP.40.111)", version 5 (effective 2026-05-29) | primary, partial (verbatim to Section 11.1) | ML-KEM (512, 768, 1024), ML-DSA (44, 65, 87) and SLH-DSA are recommended, with no preferred parameter set; ML-KEM "will replace" RSA, FFC and ECC key establishment "for most use cases". RSA, FFC DH, ECC CDH, ECDSA and EdDSA "without a post-quantum ... scheme should be phased out by the end of 2035"; P-224, binary curves, DSA, SHA-224 and SHA3-224 by the end of 2030; RSA and FFC at least 3072 bits by the end of 2030. AES-128, 192 and 256; CTR, CBC, GCM, CCM; SHA-2 and SHA-3; HMAC and KMAC with keys of at least 128 bits by the end of 2030. Hybrid schemes are not mentioned. |
 | Australia | ASD ISM, "Guidelines for cryptography" (December 2026) | primary | ML-KEM-768 and ML-KEM-1024 approved, "preferably ML-KEM-1024" (ISM-1995); ML-DSA-65 and ML-DSA-87, "preferably ML-DSA-87" (ISM-1991); "ML-KEM-768 will not be approved beyond 2030", likewise ML-DSA-65; ECDH, ECDSA, RSA and DH "will not be approved beyond 2030"; "SHA-224 and SHA-256 will not be approved beyond 2030"; AES-128 and AES-192 likewise; HMAC-SHA256 likewise (IPsec section). SHA-3 and SHAKE approved only inside ML-DSA and ML-KEM. Hybrid schemes: "not recommended; however, it is not prohibited"; ISM-1996: at least one component is ASD-approved. ISM-1917: new libraries "ensure support for the use of ML-DSA-87, ML-KEM-1024, SHA-384, SHA-512 and AES-256 by no later than 2030". ISM-2073: a PQC transition plan. |
 | United States | NIST IR 8547; CNSA 2.0 | see policy pack `core/2026.12.5` | Recorded with their verification status in the pack. |
 
@@ -57,6 +58,10 @@ TLS 1.2 as a visible opt-out, and leaves deadlines to the policy pack of each re
   post-quantum hybrid schemes during the transition; Australia's ASD does not recommend them and
   prefers pure ML-KEM-1024 and ML-DSA-87. A single built-in default cannot satisfy both; this is
   the case for algorithms chosen by policy.
+* **Canada differs from Australia.** CCCS ITSP.40.111 keeps ML-KEM-768, ML-DSA-65 and SHA-256
+  without an end date and phases out traditional algorithms used *without* a post-quantum scheme
+  by 2035, which allows post-quantum hybrid schemes; ASD prefers the 1024 and 87 sets and ends the
+  768 and 65 sets after 2030.
 * **An ASD profile is possible today.** The library already offers ML-KEM-1024, ML-DSA-87,
   AES-256, SHA-384 and SHA-512 (ISM-1917); a policy-pack profile can select them as defaults and
   record the end-2030 milestones for ML-KEM-768, ML-DSA-65, SHA-256 and HMAC-SHA256.
@@ -73,7 +78,6 @@ TLS 1.2 as a visible opt-out, and leaves deadlines to the policy pack of each re
 * PCI DSS v4.0.1 (requirement 4.2.1): the PCI SSC document library asks for a registration form before download; until then, PCI SSC FAQ 1491 is the source.
 * ANSSI TLS recommendations and PQC position papers: need downloaded copies.
 * ASD ISM (December 2026 edition, https://www.cyber.gov.au/ism/2026-12): the chapter "Guidelines for cryptography".
-* CCCS ITSP.40.111 (algorithms for UNCLASSIFIED, PROTECTED A and B).
 * RBI IT and cyber security directions.
 * CERT-In Section 70B directions; the CERT-In and SISA white paper "Transitioning to Quantum Cyber Readiness" (July 2025).
 * Compare `export_cbom` field by field with CERT-In Table 9.
