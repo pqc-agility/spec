@@ -1,0 +1,275 @@
+# Threat model
+
+Status: draft for the expert review (Road to 1.0, step 4), 2026-12-28. It covers PQC Agility as
+built today (Rust core `0.1.0-beta.9`, the C ABI and the Python, PHP, Node.js and Java packages).
+
+The product-level model is [Blueprint v8.2, Section 3](pqc_cryptographic_agility_architecture_blueprint_v8_2.md#3-threat-model):
+assets, trust boundaries, adversaries and what is out of scope. This document makes it concrete
+in three ways:
+* the **assumptions** everything else depends on;
+* each **mode** of protection;
+* each **component** of the implementation.
+
+For each it says what is protected, against whom, by which mechanism, what remains, and which test
+checks it. PQC Agility implements no cryptographic algorithm. It uses established libraries
+(AWS-LC through aws-lc-rs, OpenSSL 3.5, RustCrypto), so a flaw in an algorithm or its
+implementation is a provider risk, reduced by choice of provider and by rotation (Section 4.9).
+
+## 1. Assumptions
+
+If one of these does not hold, the protections that depend on it do not hold either.
+
+* **A1. Providers are correct.** The cryptographic libraries implement their algorithms correctly
+  and in constant time where they claim to. Checked in part: NIST and project reference vectors
+  run against every provider in CI.
+* **A2. The secrets store and KMS are the root of trust.** Vault or OpenBao, AWS Secrets Manager
+  and AWS KMS keep key material confidential and enforce their own access policies. The library
+  cannot protect data from someone who controls them.
+* **A3. The process is not compromised.** Code running inside the application, with its rights,
+  can decrypt whatever the application may decrypt (Blueprint Section 3.4).
+* **A4. Database roles are as granted.** Each part connects with its own account holding only its
+  role from `schema/*/09_roles_and_grants.sql`. The runtime role reads key metadata and cannot
+  change it.
+* **A5. TLS is configured as documented.** In the production profile every outbound connection
+  verifies the server and uses TLS 1.3, unless an operator sets `<PREFIX>_TLS_MIN_VERSION=1.2`.
+* **A6. Clocks are roughly right.** Message timestamps are checked against each channel's replay
+  window; hosts keep time with NTP.
+* **A7. Identifiers are surrogates.** Record keys and data-subject identifiers are opaque values
+  (such as UUIDv7), not personal data such as email addresses.
+* **A8. Organizations confirm partner keys out of band.** A partner's public key is imported
+  after its fingerprint is confirmed over a second channel.
+
+## 2. What every protected value gets
+
+Every protected field, file and message is encrypted with AES-256 and then signed, or
+authenticated with a MAC. The signature or MAC is checked before anything is decrypted. It covers
+the value's context:
+* table, column and record key (and the row version where used);
+* for files, the file identity and every chunk, through a signed footer (`FILE_FOOTER:v1`);
+* for messages, sender, receiver, channel, endpoint, message identifier and time.
+
+Algorithms and keys come only from the metadata store and the algorithm registry, never from the
+value. So a value cannot ask for a weaker algorithm (downgrade), and it cannot be moved to another
+row, column, tenant or message without failing verification.
+
+Tested by tampering and swap tests in the core and the store adapters, the conformance vectors in
+`conformance/`, and fuzzing of every parser (`fuzz/fuzz_targets`: fields, files, messages, key
+import, policy packs, text decoding and the C ABI).
+
+## 3. Per mode
+
+### 3.1 Mode A: purpose key
+
+* **Protects against:** database administrators and operators, holders of backups and replicas,
+  stolen database passwords, and altered or swapped values.
+* **Mechanism:** one symmetric key per key label and version, held by the services that both write
+  and read; per-value context binding (Section 2).
+* **Remains:**
+  * every service holding the key can read every value under that label;
+  * blind indexes reveal which rows share a value, and the distribution of values (Blueprint
+    Section 8.4);
+  * deleting rows is not prevented.
+
+### 3.2 Mode B: public-key envelope
+
+* **Protects against:** everything in Mode A, and a compromised writer. A writer holds only the
+  readers' public keys and its own signing key, so what it holds cannot open stored values.
+* **Mechanism:** a new data key for each value, encapsulated to the reader's ML-KEM-768,
+  ML-KEM-1024 or X25519MLKEM768 public key.
+* **Remains:**
+  * the separation depends on the secrets store's access policy giving the writer no private key
+    (A2), which the library does not control;
+  * a writer that also holds the blind-index key can confirm guesses of a value;
+  * a writer with a MAC instead of a signature can create values its readers will accept.
+
+### 3.3 Mode C: key per person
+
+* **Protects against:** everything in Mode A, and the copies that survive deletion. After erasure,
+  every copy of that person's values, including those in backups and replicas, stays unreadable.
+* **Mechanism:**
+  * a random key per data subject and purpose, wrapped by a key-encryption key (local, Vault or
+    OpenBao Transit, or AWS KMS) and bound to the value (`DB_FIELD_SUBJECT:v2`);
+  * erasure destroys the wrapped key and records a tombstone, so the label cannot be silently
+    reused;
+  * retention rules and legal holds defer erasure until nothing keeps the data.
+* **Remains:**
+  * values the application keeps outside Mode C fields (other columns, blind indexes, logs,
+    caches) must be deleted by the application; `process_due` reports what it erased for that
+    reason;
+  * a copy of the wrapped key taken before erasure, together with the key-encryption key, can
+    still open values.
+
+### 3.4 Messages between organizations (`WIRE:v1`)
+
+* **Protects against:**
+  * network attackers, including "harvest now, decrypt later";
+  * relays that read or alter payloads;
+  * replay;
+  * misdelivery to another receiver, channel or endpoint.
+* **Mechanism:**
+  * payloads signed by the sender's registered key and encrypted to the receiver's KEM key;
+  * the receiver checks the signature against keys it imported, the binding to receiver, channel
+    and endpoint, the timestamp against the channel's replay window, and records each message
+    identifier in its replay table;
+  * partner keys can be checked against a fingerprint on import (`fingerprint_mismatch`).
+* **Remains:**
+  * a partner acting within its own registered keys;
+  * traffic metadata (timing, sizes, endpoints);
+  * a partner key imported without confirming its fingerprint (A8).
+
+### 3.5 Files
+
+* **Protects against:** storage and cloud-provider insiders who read, cut, reorder or replace
+  parts of a file.
+* **Mechanism:** chunked encryption with a signed footer that lists the chunk count, the total
+  length and every chunk's hash, so a range can be read and verified without the whole file.
+* **Remains:** object sizes and access patterns.
+
+## 4. Per component
+
+### 4.1 Cryptographic core (`pqc-agility-core`)
+
+* **Must:**
+  * verify before decrypt and bind context;
+  * take algorithms only from the registry and metadata;
+  * wipe secrets from memory after use (`zeroize`);
+  * compare tags in constant time through the providers.
+* **Threats:** forged or moved values, context confusion, downgrade, secret residue, misuse of a
+  primitive (nonce reuse, weak key-derivation input).
+* **Checks:** reference and conformance vectors, tampering tests, fuzzing; `unsafe` is forbidden
+  outside the permitted modules, and CI checks this (`ci/check-unsafe.sh`).
+
+### 4.2 C ABI (`pqc-agility-ffi`)
+
+* **Must:**
+  * never let a panic cross into C;
+  * validate every pointer and UTF-8 input;
+  * give every returned string one owner, and wipe it when freed;
+  * refuse a handle after it is closed, or in a forked child;
+  * refuse unknown operations and unknown request fields;
+  * never put secrets in error JSON.
+* **Checks:**
+  * the boundary tests and the end-to-end tests against PostgreSQL run under Valgrind in CI;
+  * fuzzing of the C ABI (`fuzz_targets/c_abi.rs`);
+  * the shared `binding-requests-v1` tests in every language package.
+
+### 4.3 Language packages (Python, PHP, Node.js, Java)
+
+* **Must:** add no behaviour of their own (Conventions Section 6); install only the native library
+  whose hash the release lists; keep the reason codes; never log values.
+* **Threats:** loading a substituted native library; a package that silently changes a default.
+* **Checks:**
+  * each package's CI runs the same reference vectors and request tests as the core;
+  * PHP, Node.js and Java check native archives against the SHA-256 hashes in `native.json`.
+
+### 4.4 Store adapters (PostgreSQL, MySQL, MariaDB)
+
+* **Must:**
+  * use only parameterized SQL, with identifiers checked against a fixed pattern;
+  * use each part's least-privilege role;
+  * use verified TLS in production;
+  * bound every wait (pool, connect, statement);
+  * report failures as typed reasons with no driver text.
+* **Threats:**
+  * SQL injection through table, column or schema names;
+  * a runtime credential that can change key metadata;
+  * hanging calls during an outage;
+  * error messages that leak data.
+* **Checks:**
+  * tests of each role's grants on all three databases;
+  * fault tests with the database cut, slowed or restarted;
+  * the reference schema's grants (`09_roles_and_grants.sql`).
+
+### 4.5 Secrets store and KMS clients (Vault, OpenBao, AWS)
+
+* **Must:** verified TLS (TLS 1.3 in production); tokens and passwords only from the environment or
+  files (`_TOKEN_FILE`, `_PASSWORD_FILE`), never from the configuration file; bounded retries and
+  timeouts; a key cache with a lifetime (`cache.key_ttl_seconds`, default 300).
+* **Threats:** plain HTTP; a token in a file that is committed; a long outage of the store.
+* **Checks:** plain HTTP is refused in production; CI runs the adapters against OpenBao
+  (Transit, KV, Kubernetes authentication); stress tests cover a server that stops answering
+  (`crates/pqc-agility-ffi/tests/stress.rs`).
+* **Remains:** the cache keeps keys in process memory for its lifetime (A3).
+
+### 4.6 Key metadata, provisioning and policy
+
+* **Must:**
+  * separate the runtime (read-only) from provisioning, policy administration and erasure, each
+    with its own credential;
+  * require a second person to approve a rotation;
+  * check every new key version against the tenant's policy profile;
+  * keep the history of every change.
+* **Threats:** an attacker with the provisioning credential registers its own keys, or weakens a
+  profile.
+* **Remains:** this is detected (audit log, policy evaluation, CBOM), not prevented (Blueprint
+  Section 3.3).
+
+### 4.7 Audit log and checkpoints
+
+* **Must:** chain every key lifecycle event by hash; detect a rebuilt chain through checkpoints
+  signed with ML-DSA-65 keys that the checker trusts.
+* **Checks:** tests alter, delete and rebuild events with a test-only account that has write
+  access, and require verification to fail.
+
+### 4.8 Policy data packs
+
+* **Must:** carry only published facts, each with its source and how it was checked; never edit a
+  fact in place; reach installations with a verifiable origin.
+* **Mechanism:** every pack file has a Sigstore build-provenance attestation from this repository's
+  workflow; an import adds rows and never changes those already there.
+* **Threats:** a forged or altered pack that enables a weak algorithm or moves a date.
+* **Checks:**
+  * strict validation in CI: every enabled algorithm must be permitted by a publication its
+    profile follows;
+  * the post-import checks on MySQL, MariaDB and PostgreSQL.
+
+### 4.9 Agility itself
+
+* **Must:**
+  * algorithms change through policy and rotation, never through code;
+  * values of old and new key versions coexist and stay readable until migrated;
+  * the policy evaluator and the CBOM show what still uses an algorithm that a followed
+    publication deprecates.
+* **Threats:** a rotation that leaves values unreadable; a migration nobody can see.
+* **Checks:**
+  * the rotation tests, including the fault test that cuts the database at every step;
+  * the live CBOM checked against the CycloneDX 1.6 schema;
+  * policy resolution vectors.
+* **Remains:**
+  * fixed choices in the `v1` formats (HKDF-SHA-256) and the public key fingerprint (SHA-256);
+    Section 6 lists them as questions for the review;
+  * engines do not yet record their inventory at startup, so the CBOM's module section is filled
+    only where an application records it (Conventions, audit item 4).
+
+### 4.10 Releases and supply chain
+
+* **Must:** reproducible builds from pinned dependencies; signed and attested releases; no stored
+  publishing tokens where trusted publishing exists.
+* **Mechanism and checks:**
+  * crates.io and npm by trusted publishing with provenance;
+  * Maven Central files signed with a published key;
+  * native archives listed with SHA-256 in each release;
+  * dependency advisories, licences and sources checked in CI (`supply-chain`, OSV-Scanner);
+  * CodeQL and OpenSSF Scorecard.
+
+## 5. Out of scope
+
+As in Blueprint Section 3.4:
+* a compromised application process or secrets store;
+* insiders acting within their authority (made auditable, not impossible);
+* denial of service, traffic analysis, and side channels outside the providers;
+* compromised user devices;
+* legal compulsion.
+
+## 6. Questions for the expert review
+
+1. Are the context bindings of Section 2 complete for each format, including the row version and
+   the file manifest?
+2. Is HKDF-SHA-256 inside the `v1` formats acceptable where a regime ends SHA-256 after 2030 (ASD),
+   and should the fingerprint carry an algorithm label?
+3. Is the Mode B separation sound when the writer also signs, and what should the documentation
+   require of the secrets store's access policy?
+4. Is Mode C erasure complete given key caches, Transit or KMS key versions, and backups of the
+   subject-key table?
+5. Are the replay window and the replay table's retention enough against delayed replays across
+   failovers?
