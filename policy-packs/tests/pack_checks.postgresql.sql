@@ -22,9 +22,10 @@ CREATE FUNCTION recommendation_on(pub text, alg text, d date) RETURNS text LANGU
   ORDER BY r.effective_from DESC LIMIT 1;
 $f$;
 
-SELECT expect_true('2026.12.5 recorded as a data pack', (SELECT COUNT(*) FROM security_keys.crypto_policy_data_packs WHERE pack_version = '2026.12.5') = 1);
-SELECT expect_true('Every preloaded profile has minimum security category 3',
-  (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles WHERE is_preloaded = TRUE AND minimum_security_category <> 3) = 0);
+SELECT expect_true('2026.12.6 recorded as a data pack', (SELECT COUNT(*) FROM security_keys.crypto_policy_data_packs WHERE pack_version = '2026.12.6') = 1);
+SELECT expect_true('Every preloaded profile has minimum security category 3, except AU_ASD at 5',
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles WHERE is_preloaded = TRUE AND profile_name <> 'AU_ASD' AND minimum_security_category <> 3) = 0
+  AND (SELECT minimum_security_category FROM security_keys.crypto_policy_profiles WHERE profile_name = 'AU_ASD') = 5);
 SELECT expect_true('No enabled cipher, KEM, signature, or key wrap is below its profile minimum category',
   (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings s
      JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id)
@@ -45,22 +46,22 @@ SELECT expect_true('Every enabled algorithm is permitted by a publication its pr
 SELECT expect_true('EU_BSI_HYBRID follows NIST IR 8547',
   (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_publications pp JOIN security_keys.crypto_policy_profiles p USING (profile_id)
    JOIN security_keys.policy_publications pub USING (publication_id) WHERE p.profile_name = 'EU_BSI_HYBRID' AND pub.short_ref = 'NIST IR 8547') = 1);
-SELECT expect_true('11 authorities', (SELECT COUNT(*) FROM security_keys.policy_authorities) = 11);
-SELECT expect_true('17 publications', (SELECT COUNT(*) FROM security_keys.policy_publications) = 17);
-SELECT expect_true('45 algorithm rules stored, 44 current (one superseded)',
-  (SELECT COUNT(*) FROM security_keys.publication_algorithm_rules) = 45
-  AND (SELECT COUNT(*) FROM security_keys.v_current_publication_algorithm_rules) = 44);
-SELECT expect_true('31 milestones stored, 29 current (two superseded)',
-  (SELECT COUNT(*) FROM security_keys.publication_milestones) = 31
-  AND (SELECT COUNT(*) FROM security_keys.v_current_publication_milestones) = 29);
-SELECT expect_true('14 requirements stored, 11 current (three superseded)',
-  (SELECT COUNT(*) FROM security_keys.publication_requirements) = 14
-  AND (SELECT COUNT(*) FROM security_keys.v_current_publication_requirements) = 11);
-SELECT expect_true('5 preloaded profiles', (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles WHERE is_preloaded = TRUE) = 5);
+SELECT expect_true('13 authorities', (SELECT COUNT(*) FROM security_keys.policy_authorities) = 13);
+SELECT expect_true('23 publications', (SELECT COUNT(*) FROM security_keys.policy_publications) = 23);
+SELECT expect_true('96 algorithm rules stored, 95 current (one superseded)',
+  (SELECT COUNT(*) FROM security_keys.publication_algorithm_rules) = 96
+  AND (SELECT COUNT(*) FROM security_keys.v_current_publication_algorithm_rules) = 95);
+SELECT expect_true('41 milestones stored, 39 current (two superseded)',
+  (SELECT COUNT(*) FROM security_keys.publication_milestones) = 41
+  AND (SELECT COUNT(*) FROM security_keys.v_current_publication_milestones) = 39);
+SELECT expect_true('19 requirements stored, 16 current (three superseded)',
+  (SELECT COUNT(*) FROM security_keys.publication_requirements) = 19
+  AND (SELECT COUNT(*) FROM security_keys.v_current_publication_requirements) = 16);
+SELECT expect_true('7 preloaded profiles', (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles WHERE is_preloaded = TRUE) = 7);
 SELECT expect_true('Every profile has a setting for every registry algorithm',
-  (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings) = 5 * (SELECT COUNT(*) FROM security_keys.crypto_algorithm_registry));
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings) = 7 * (SELECT COUNT(*) FROM security_keys.crypto_algorithm_registry));
 SELECT expect_true('Every preloaded profile and every setting version has a history snapshot',
-  (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles_history) = 5
+  (SELECT COUNT(*) FROM security_keys.crypto_policy_profiles_history) = 7
   AND (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_algorithm_settings s WHERE NOT EXISTS (
     SELECT 1 FROM security_keys.crypto_policy_profile_algorithm_settings_history h
     WHERE h.profile_id = s.profile_id AND h.algorithm_id = s.algorithm_id AND h.record_version = s.record_version AND h.enabled = s.enabled)) = 0
@@ -125,6 +126,35 @@ SELECT expect_true('RBI defaults unchanged: ML-KEM-768 and ML-DSA-65',
   (SELECT a.algorithm_name FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'RBI' AND d.purpose = 'kem') = 'ML-KEM-768'
   AND (SELECT a.algorithm_name FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'RBI' AND d.purpose = 'signature') = 'ML-DSA-65');
 
+-- Australia, Canada and TLS (2026.12.6)
+SELECT expect_true('AU_ASD defaults: ML-KEM-1024, ML-DSA-87, SHA-512',
+  (SELECT a.algorithm_name FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'AU_ASD' AND d.purpose = 'kem') = 'ML-KEM-1024'
+  AND (SELECT a.algorithm_name FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'AU_ASD' AND d.purpose = 'signature') = 'ML-DSA-87'
+  AND (SELECT a.algorithm_name FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'AU_ASD' AND d.purpose = 'file_hash') = 'SHA-512');
+SELECT expect_true('AU_ASD disables ML-KEM-768, ML-DSA-65, the hybrid KEM, SHA-256 and KMAC256',
+  (SELECT s.enabled FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'AU_ASD' AND a.algorithm_name = 'ML-KEM-768') = FALSE AND (SELECT s.enabled FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'AU_ASD' AND a.algorithm_name = 'ML-DSA-65') = FALSE
+  AND (SELECT s.enabled FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'AU_ASD' AND a.algorithm_name = 'X25519MLKEM768') = FALSE AND (SELECT s.enabled FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'AU_ASD' AND a.algorithm_name = 'SHA-256') = FALSE
+  AND (SELECT s.enabled FROM security_keys.crypto_policy_profile_algorithm_settings s JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'AU_ASD' AND a.algorithm_name = 'KMAC256') = FALSE);
+SELECT expect_true('ASD: ML-KEM-768 approved through 2030, disallowed from 2031',
+  rule_on('ASD ISM Cryptography', 'ML-KEM-768', '2030-12-31') = 'approved' AND rule_on('ASD ISM Cryptography', 'ML-KEM-768', '2031-01-01') = 'disallowed');
+SELECT expect_true('ASD prefers ML-KEM-1024 and ML-DSA-87',
+  recommendation_on('ASD ISM Cryptography', 'ML-KEM-1024', '2026-12-28') = 'recommended_default' AND recommendation_on('ASD ISM Cryptography', 'ML-DSA-87', '2026-12-28') = 'recommended_default');
+SELECT expect_true('ASD: HKDF-SHA-256 needs verification and has no end date',
+  rule_on('ASD ISM Cryptography', 'HKDF-SHA-256', '2040-01-01') = 'approved'
+  AND (SELECT r.verification_status FROM security_keys.v_current_publication_algorithm_rules r JOIN security_keys.policy_publications p USING (publication_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.short_ref = 'ASD ISM Cryptography' AND a.algorithm_name = 'HKDF-SHA-256') = 'needs_verification');
+SELECT expect_true('CCCS: ECDSA-P384 approved, then hybrid-only from 2036',
+  rule_on('CCCS ITSP.40.111', 'ECDSA-P384', '2035-12-31') = 'approved' AND rule_on('CCCS ITSP.40.111', 'ECDSA-P384', '2036-01-01') = 'approved_hybrid_only');
+SELECT expect_true('Canada roadmap: high-priority systems by 2031, the rest by 2035',
+  (SELECT due_date FROM security_keys.v_current_publication_milestones m JOIN security_keys.policy_publications p USING (publication_id) WHERE p.short_ref = 'CCCS ITSM.40.001' AND m.milestone_type = 'migration_completed' ORDER BY due_date LIMIT 1) = '2031-12-31'
+  AND (SELECT MAX(m.due_date) FROM security_keys.v_current_publication_milestones m JOIN security_keys.policy_publications p USING (publication_id) WHERE p.short_ref = 'CCCS ITSM.40.001') = '2035-12-31');
+SELECT expect_true('CA_CCCS follows ITSP.40.111, the roadmap and NIST IR 8547, with NIST defaults',
+  (SELECT COUNT(*) FROM security_keys.policy_publications p JOIN security_keys.crypto_policy_profile_publications pp USING (publication_id) JOIN security_keys.crypto_policy_profiles pr USING (profile_id) WHERE pr.profile_name = 'CA_CCCS' AND p.short_ref = 'CCCS ITSP.40.111') = 1 AND (SELECT COUNT(*) FROM security_keys.policy_publications p JOIN security_keys.crypto_policy_profile_publications pp USING (publication_id) JOIN security_keys.crypto_policy_profiles pr USING (profile_id) WHERE pr.profile_name = 'CA_CCCS' AND p.short_ref = 'CCCS ITSM.40.001') = 1
+  AND (SELECT COUNT(*) FROM security_keys.policy_publications p JOIN security_keys.crypto_policy_profile_publications pp USING (publication_id) JOIN security_keys.crypto_policy_profiles pr USING (profile_id) WHERE pr.profile_name = 'CA_CCCS' AND p.short_ref = 'NIST IR 8547') = 1 AND (SELECT a.algorithm_name FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profiles p USING (profile_id) JOIN security_keys.crypto_algorithm_registry a USING (algorithm_id) WHERE p.profile_name = 'CA_CCCS' AND d.purpose = 'kem') = 'ML-KEM-768');
+SELECT expect_true('BSI: TLS 1.2 until the end of 2031, followed by EU_BSI_HYBRID',
+  (SELECT MAX(m.due_date) FROM security_keys.v_current_publication_milestones m JOIN security_keys.policy_publications p USING (publication_id) WHERE p.short_ref = 'BSI TR-02102-2') = '2031-12-31' AND (SELECT COUNT(*) FROM security_keys.policy_publications p JOIN security_keys.crypto_policy_profile_publications pp USING (publication_id) JOIN security_keys.crypto_policy_profiles pr USING (profile_id) WHERE pr.profile_name = 'EU_BSI_HYBRID' AND p.short_ref = 'BSI TR-02102-2') = 1);
+SELECT expect_true('NIST_FIPS follows SP 800-52r2 and UK_NCSC follows the NCSC TLS guidance',
+  (SELECT COUNT(*) FROM security_keys.policy_publications p JOIN security_keys.crypto_policy_profile_publications pp USING (publication_id) JOIN security_keys.crypto_policy_profiles pr USING (profile_id) WHERE pr.profile_name = 'NIST_FIPS' AND p.short_ref = 'NIST SP 800-52r2') = 1 AND (SELECT COUNT(*) FROM security_keys.policy_publications p JOIN security_keys.crypto_policy_profile_publications pp USING (publication_id) JOIN security_keys.crypto_policy_profiles pr USING (profile_id) WHERE pr.profile_name = 'UK_NCSC' AND p.short_ref = 'NCSC Using TLS') = 1);
+
 -- Recommendations (2026.12.1)
 SELECT expect_true('NIST IR 8547 recommends ML-KEM-768 as the default', recommendation_on('NIST IR 8547', 'ML-KEM-768', '2026-12-18') = 'recommended_default');
 SELECT expect_true('Recommendation does not change approval status', rule_on('NIST IR 8547', 'ML-KEM-768', '2026-12-18') = 'acceptable');
@@ -133,8 +163,8 @@ SELECT expect_true('Superseding rule points at the rule it replaces',
   (SELECT COUNT(*) FROM security_keys.publication_algorithm_rules WHERE supersedes_rule_id IS NOT NULL) = 1);
 
 -- Profile defaults (2026.12.1)
-SELECT expect_true('Every profile has a default for each of the 8 purposes', (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_defaults) = 40);
-SELECT expect_true('Every default has a history snapshot', (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_defaults_history) = 40);
+SELECT expect_true('Every profile has a default for each of the 8 purposes', (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_defaults) = 56);
+SELECT expect_true('Every default has a history snapshot', (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_defaults_history) = 56);
 SELECT expect_true('Every default is enabled in its profile',
   (SELECT COUNT(*) FROM security_keys.crypto_policy_profile_defaults d JOIN security_keys.crypto_policy_profile_algorithm_settings s USING (profile_id, algorithm_id) WHERE s.enabled = FALSE) = 0);
 SELECT expect_true('Every default matches its purpose',
