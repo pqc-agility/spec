@@ -1,0 +1,60 @@
+# Regulatory and standards sources
+
+Status: working register, started 2026-12-28. Every statement on pqcagility.dev about what a
+regulator or standards body requires is taken from a source in this register. Policy packs record
+the same sources in `publications` and `milestones`, with `verification_status`.
+
+How each entry was read:
+* **primary**: the authority's own document, read in full or in the cited section.
+* **primary, partial**: the authority's own document, only the cited part read.
+* **secondary**: reported by others; not to be stated on the website without "reported".
+* **not read**: the document is known but could not be read yet; nothing is taken from it.
+
+Quotes are short and verbatim. Dates are as the document gives them.
+
+## 1. TLS versions
+
+| Jurisdiction | Source | Read | What it says about TLS 1.2 and 1.3 |
+| :--- | :--- | :--- | :--- |
+| Germany | BSI TR-02102-2, version 2026-01 (2026-01-27) | primary | Table 2: TLS 1.3 "2032+", TLS 1.2 "2031". "TLS 1.3 should be used in preference." "TLS 1.2 is only recommended until the end of 2031, since, based on current knowledge, no quantum-safe key agreement mechanisms will be standardized for TLS 1.2." |
+| United States (federal) | NIST SP 800-52 Rev. 2 (August 2019), Section 3.1 | primary | Servers "shall be configured to use TLS 1.2 and should be configured to use TLS 1.3". "Agencies shall support TLS 1.3 by January 1, 2024." "TLS 1.2 may be disabled on servers that support TLS 1.3 if it has been determined that TLS 1.2 is not needed". |
+| United States (federal) | NIST, "NIST to Revise SP 800-52 Rev. 2" (2026-11-19) | primary | The revision "will recommend that servers 'may' support, rather than 'should' support, TLS 1.2"; "The CMVP will define a timeline after which cryptographic modules must have a strong justification in order to include TLS 1.2"; "Add support for post-quantum algorithms". No date yet. |
+| United States (national security systems) | IETF draft-becker-cnsa2-tls-profile-06 (October 2026, NSA authors) | primary, partial; a draft | A CNSA 2.0 connection is TLS 1.3; a connection "negotiated to TLS version 1.2 or lower cannot be CNSA compliant". Not final. |
+| United Kingdom | NCSC, "Using TLS to protect data", version 1.2 (2026-10-15) | primary | "Only TLS 1.3 provides protection against quantum attacks when configured correctly." "If you use TLS 1.2, develop a plan to migrate to TLS 1.3 so you can adopt PQC." Hybrid key agreement "as an interim measure"; clients to offer "X25519MLKEM768 and secp256r1". No end date for TLS 1.2. |
+| Canada | CCCS ITSP.40.062, version 3 (January 2025), Section 3 | primary, partial | "we recommend configuring TLS servers and clients to use TLS 1.3." TLS 1.2 "is sufficient if it is required for wider compatibility". End dates, if any, are in ITSP.40.111 (not read). |
+| Payment cards | PCI SSC FAQ 1491 (July 2026) | primary | PCI DSS does not name TLS versions; SSL and TLS 1.0/1.1 are not strong cryptography; post-quantum key exchange is "best practice". |
+| Payment cards | PCI DSS v4.0.1, requirement 4.2.1 | not read | The PDF is served only after accepting the PCI SSC license agreement in a browser. |
+| France | ANSSI, TLS recommendations (ANSSI-PA-035) | not read | The site renders only with JavaScript. |
+| Australia | ASD Information Security Manual (December 2026), "Using the cyber security framework" | primary | The introductory chapter; it says nothing on TLS or cryptography. The "Guidelines for cryptography" chapter is not read yet. |
+| India | CERT-In; RBI | primary, partial | No TLS-version guidance found in the pages read (see Section 2 for RBI Q-SAFE). |
+| Web browsers (not a regulator) | Chrome Security Team, "Keeping HTTPS connections safe in Chrome" (2026-12-03) | primary | From 15 March 2027 Chrome intends to stop trusting ECDSA P-256 CA keys chaining to the Chrome Root Store; it does not concern TLS versions; private PKIs are not affected. |
+
+**What PQC Agility infers:** no authority sets one end date for TLS 1.2. BSI's end of 2031 is the
+only firm date found. Every source read prefers TLS 1.3, and the UK NCSC and BSI tie that to
+post-quantum key exchange, which exists only for TLS 1.3. So the library defaults to TLS 1.3, keeps
+TLS 1.2 as a visible opt-out, and leaves deadlines to the policy pack of each regime.
+
+## 2. Post-quantum migration milestones
+
+| Jurisdiction | Source | Read | Milestones |
+| :--- | :--- | :--- | :--- |
+| European Union | NIS Cooperation Group, "A Coordinated Implementation Roadmap for the Transition to Post-Quantum Cryptography", Part 1, version 1.1 (2025-06-11) | primary | National strategies "by the end of 2026"; high-risk use cases "no later than the end of 2030"; "By 2035, the transition should be completed for as many systems as practically feasible". "quantum-vulnerable public-key mechanisms shall not be used stand-alone after the end of 2030" for high-risk use cases, "after the end of 2035 for medium-risk use cases". Hybrid "whenever feasible and suitable". |
+| European Union | Commission Recommendation C(2024) 2393 (2024-04-11) | primary, partial | Calls for a coordinated roadmap; hybrid schemes in public administration and critical infrastructure. |
+| European Union | NIS Cooperation Group, "EU Roadmap on PQC – Frequently Asked Questions" (2026-04-15) | primary, partial | Defines hybrid as a post-quantum plus a classical scheme; different guidance for hybrid KEMs and hybrid signatures. |
+| United Kingdom | NCSC, "Timelines for migration to post-quantum cryptography" (2025-03-20) | primary | 2028: discovery and initial plan; 2031: highest-priority migrations; 2035: migration complete. |
+| India (banking) | RBI, "Q-SAFE Committee Report: Framework for a Quantum Secure and Adaptive Financial Ecosystem" (2026-12-09) | primary | Recommendations timed "Short-term actions - December 2027", "Medium-term actions - December 2028", "Long-term actions - December 2029", aligned with the DST roadmap ("foundations by 2027, high-priority migration by 2028, and full PQC adoption by 2029 for CII sectors, including BFSI"). 4.3.21: "Entities should establish a baseline CBOM for their critical systems no later than December 31, 2027". Workstream table: networks "Test hybrid TLS/VPN" in 2026-2027. Pillar 3 is "Cryptographic Agility and Resilience". No TLS version guidance. |
+| India (all sectors) | DST, report on a quantum-safe ecosystem in India (May 2026) | secondary (as reported by RBI Q-SAFE 3.2.2) | Critical sectors: foundations 2027, high-priority migration 2028, full adoption 2029; other enterprises 2028, 2030, 2033; vendors to submit CBOMs from FY 2027-28. |
+| Australia (finance) | APRA, as reported by RBI Q-SAFE | secondary | Transition plans by end-2026, critical systems from 2028, migration complete by 2030, "in line with Australian Signals Directorate (ASD) milestones". |
+| G7 | G7 Cybersecurity Working Group, "Preparing for the Post-Quantum Era: A Call to Action" (September 2026) | primary | No dates and no TLS guidance. Organisations "should begin planning their PQC transition now and should aim to complete their transitions within any the timelines set out by their national cybersecurity authorities"; inventory, dependencies, a phased and risk-based plan; PQC as "a foreseeable evolution of cryptographic best practices rather than a standalone compliance obligation". |
+| United States | NIST IR 8547; CNSA 2.0 | see policy pack `core/2026.12.5` | Recorded with their verification status in the pack. |
+
+## 3. Still to read
+
+* PCI DSS v4.0.1 (requirement 4.2.1): the PCI SSC document library asks for a registration form before download; until then, PCI SSC FAQ 1491 is the source.
+* ANSSI TLS recommendations and PQC position papers: need downloaded copies.
+* ASD ISM (December 2026 edition, https://www.cyber.gov.au/ism/2026-12): the chapter "Guidelines for cryptography".
+* CCCS ITSP.40.111 and the Government of Canada PQC roadmap.
+* RBI IT and cyber security directions.
+* DST report on a quantum-safe ecosystem in India (May 2026), to read in the original.
+* CERT-In technical guidelines on SBOM, QBOM and CBOM (CISG-2024-02) and the Section 70B directions.
+* ENISA guidance on TLS, if any.

@@ -40,7 +40,7 @@
 * Commit messages end with the attribution line used throughout the history.
 * Schema changes are verified on MySQL 8.4 in a disposable environment (`schema/mysql/tests/run_all.sh`).
 * Heavy runs (benchmarks, stress tests, long runs) run on the author's computer, not on GitHub; GitHub CI is kept lean. A commit with no library code is pushed with `[skip ci]`, after the checks GitHub would run (formatting, Clippy, `ci/check-unsafe.sh`) pass locally.
-* Terms follow Blueprint Section 7.1: each algorithm is named by its job, and "post-quantum hybrid" is used in text; configuration values keep their `hybrid` names.
+* Terms follow Blueprint v8.2, Section 7.1: each algorithm is named by its job, and "post-quantum hybrid" is used in text; configuration values keep their `hybrid` names.
 * The live article (raghuveer.page, WordPress) is updated manually by the author; Blueprint v8.1 stays unchanged because the article references it.
 
 ## Completed
