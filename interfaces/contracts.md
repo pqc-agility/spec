@@ -699,6 +699,7 @@ Sections 4.1–4.5 are the ports the library calls out through. The C ABI (`incl
 * **Calls:** an operation name and a request (a JSON object) in; an answer (a JSON object) or an error out. The operation `operations` lists the handle's operations and the ABI version.
 * **Errors:** a JSON object with `reason` (the stable code of Section 6), `message` (never containing request values, keys or plaintext) and `correlation_id` where there is one.
 * **Text:** every string crosses as UTF-8 ending in NUL. Requests are read as I-JSON (RFC 7493): no repeated names, no lone surrogates, no NaN or infinities, numbers within the range of a double, at most 127 objects or arrays nested in one another. [`json-text-v1`](../conformance/vectors/json-text-v1.json) records how the core reads 79 texts.
+* **Versions read back from a database:** `key_version` and `row_version` are accepted as a JSON number or as a string of ASCII digits only (`"7"`), because database drivers return `bigint` columns as strings. Signs, spaces, decimals, exponents, empty strings and values above 2<sup>32</sup> − 1 are refused with `invalid_request`. Answers always give them as numbers.
 
 **The adapter's own refusals.** The core judges every request it receives. An adapter refuses only what its language would lose or change on the way, and only these, in this order, with exactly these reasons and messages:
 
