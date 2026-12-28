@@ -98,6 +98,10 @@ interface IKeyResolver {                           // cached; synchronous and as
                                                    // also drops the binding's cached wire keys
   clear()
 }
+// Unwrapped subject keys (Mode C) are cached for the same lifetime, at most 10,000 per engine (the
+// oldest dropped first); an expired key is removed, not kept. An erasure run by this engine drops
+// the subject's keys at once. An erasure run elsewhere (the erasure part, or another engine) reaches
+// a running engine when its cached key expires: within key_cache_ttl_seconds.
 // Wire envelopes cache, for the same lifetime: this deployment's signing and recipient keys (each
 // secrets-store load happens once per lifetime), counterparty records, wire channel policies, and
 // partners' current key versions and registered keys. Only existing records are cached; the replay
@@ -109,7 +113,10 @@ interface IKeyResolver {                           // cached; synchronous and as
 // belong to the field policy's key_label. A deployment that may only write (Mode B) has no
 // reference to the decapsulation key in its metadata; opening a value with such keys fails with
 // decryption_key_missing (the same for a wire envelope opened with keys that hold only the
-// recipient's public key).
+// recipient's public key). Keys are loaded for what a call does: protecting loads the signing or
+// MAC secret and never the decapsulation key; opening loads the decapsulation key and a MAC
+// secret, and checks a signature with the public key alone, so the secrets store can refuse
+// readers the signing key and they still open.
 
 record EncryptionKey {                           // message_encryption_keys + secrets store
   binding: KeyBinding                              // org_id, key_label, key_version
@@ -538,6 +545,8 @@ interface IProviderChain {
 // time): an unchanged observation only has its time refreshed, at most hourly, so an engine opened per request
 // (PHP-FPM, serverless) adds no rows. A process also skips the write for an hour after recording the same
 // observation of the same database. node_id and language_runtime refuse control and Unicode format characters.
+// Rows are self-reported: each runtime account can insert them. The CBOM export and policy evaluation leave out a
+// row whose algorithms_json or connections_json does not parse, so one such row cannot stop them.
 // The inventory is evidence, not a protection: if it cannot be written, the engine still opens and writes one JSON
 // line to standard error: {"pqca_warning": "inventory_not_recorded", "part", "reason", "message"}. In the production
 // profile, each connection that accepts TLS 1.2 (<prefix>_TLS_MIN_VERSION=1.2) also writes one JSON line to standard
@@ -617,7 +626,10 @@ interface IPolicyRepository {                      // MySQL: policy_* tables and
 interface IReplayGuardStore {                      // MySQL: wire_replay_guard / wire_sequence_state, or a cache
   seen(senderOrgId: Uuid, channel: WireChannel, messageId: Uuid) -> Boolean
   // false if already recorded: a concurrent receiver accepted the message first, and openWire
-  // then fails as a replay. Rows remain until purged after expiresAt.
+  // then fails as a replay. Rows remain until purged after expiresAt. openWire passes
+  // expiresAt = max(now, message timestamp) + window + 60 s, so an id is kept for as long as its
+  // message passes the freshness check, also when the sender's clock runs ahead, with a margin
+  // for the clock of the host that purges.
   record(senderOrgId: Uuid, channel: WireChannel, messageId: Uuid, expiresAt: Instant) -> Boolean
   lastSequence(senderOrgId: Uuid, channel: WireChannel, sessionId: String, streamId: UInt64) -> UInt64?
   advanceSequence(senderOrgId: Uuid, channel: WireChannel, sessionId: String, streamId: UInt64, sequence: UInt64) -> Boolean  // false if not greater
