@@ -202,6 +202,21 @@
 
 ## Next (in order)
 
+### Road to 1.0 (approved 2026-12-28)
+
+PQC Agility builds cryptographic agility on well-vetted libraries (AWS-LC, OpenSSL, RustCrypto); it implements no algorithms. It is meant for the long haul, so every convention and configuration option is designed once, with its reason written down. Docs stay clear, encouraging and factual, for startups to enterprises. Expert reviewers' time is scarce, so the review is prepared to make each hour count.
+
+1. **Developer try-outs** (first pass done 2026-12-28: Java/Spring Boot, Node.js/Express, PHP, Python/FastAPI; second pass: erasure, MySQL 8.4, messages between two organizations, OpenBao 2.7.3; left: Windows and macOS installs). Findings fixed in code and on the website as they come.
+2. **Beta.9:** the Java rotation fix, `key_version` and `row_version` as digit strings, PHP's preload error, and two changes from the try-outs: store errors that name the application table and error code (structured, so they cannot carry a value; cryptographic failures stay reason-only), and `public_keys` with a fingerprint plus an optional `expected_fingerprint` on import.
+3. **Conventions:** one document for names (methods, columns, environment variables per part), error reasons and messages, configuration options and defaults, and what may change before 1.0; a design note (why, alternatives, default) for every new option; an audit of today's options against it, changes proposed in one batch.
+4. **Threat model,** per mode, component and assumption.
+5. **Red-team and blind-newcomer agents** (two models; newcomers see only the website and the package registries); findings kept private.
+6. **Tested documentation:** the website's code blocks and one framework application per language run in CI.
+7. **Human newcomers,** then an **expert review** with a review pack: threat model, Conventions, the frozen draft specification, the agility layer's code with its safety arguments, test evidence (NIST values, conformance, fuzzing, mutation testing) and the questions most worth an expert's answer. Scope: how the agility layer uses the cryptographic libraries, key handling, formats, policy and migration; not the algorithms.
+8. **PQC Agility Specification 1.0** as an open specification with an implementer's guide and the conformance suite; an IETF Internet-Draft later, only for the formats exchanged between organizations (`WIRE:v1`, stored values, key encapsulation).
+9. **.NET and Go** after 1.0, from the frozen specification and conformance suite.
+
+
 Reviewed on 2026-12-23. Roadmap steps 1-5 are complete for Rust and PHP; the template for each language is [language packages](language-packages.md). Order: stability first, then expand.
 
 **Stability**
@@ -286,6 +301,7 @@ Reviewed on 2026-12-23. Roadmap steps 1-5 are complete for Rust and PHP; the tem
 
 | Decision | Rationale | Where recorded |
 | :--- | :--- | :--- |
+| Road to 1.0: try-outs, beta.9, Conventions, threat model, agent reviews, tested docs, human newcomers, expert review, then Specification 1.0; RFC work and .NET/Go after 1.0 (2026-12-28) | Expert time is scarce; conventions must be settled before reviewers and other implementers rely on them | Next, Road to 1.0 |
 | Key labels by purpose (start with one per kind of store: `db.`, `files.`, `logs.`; split by readers, rules, rotation or mode), never per column; each field has three independent settings (who decrypts: key version; key scope: field policy; storage: the application's schema), and every value stores only `org_id`, `key_label`, `key_version` (+ `data_subject_id`) (2026-12-27) | Mode and algorithms belong to the key version, so changing either never changes the stored layout or code; the schema stays the application's | Blueprint Section 8.5; website guides "Adding policy" and "Choosing a mode" |
 | Each algorithm is named by its job; "post-quantum hybrid" in text, which the IETF calls PQ/T hybrid (RFC 9794); configuration values keep their `hybrid` names (2026-12-22) | "Symmetric" and "asymmetric" describe algorithms, not a set of them, and "hybrid encryption" also means public-key encryption in general; renaming values would break deployments | Blueprint Section 7.1; website Concepts |
 | Key encapsulation (Mode B) and the signature or MAC are chosen independently (2026-12-22) | Each gives one property: the writer cannot read, or others can check who wrote it; measured cost of each | Blueprint Section 9.2; Performance page |
