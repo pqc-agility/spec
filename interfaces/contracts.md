@@ -550,8 +550,9 @@ interface IProviderChain {
 // The inventory is evidence, not a protection: if it cannot be written, the engine still opens and writes one JSON
 // line to standard error: {"pqca_warning": "inventory_not_recorded", "part", "reason", "message"}. In the production
 // profile, each connection that accepts TLS 1.2 (<prefix>_TLS_MIN_VERSION=1.2) also writes one JSON line to standard
-// error at startup: {"pqca_warning": "tls12_allowed", "part", "connection", "env_prefix", "message"}. A standard
-// error that cannot be written is ignored. The policy
+// error at startup: {"pqca_warning": "tls12_allowed", "part", "connection", "env_prefix", "message"}; the
+// checkpoint signer's connection writes it when the signer is connected (part "checkpoints", connection
+// "checkpoint_signer"). A standard error that cannot be written is ignored. The policy
 // evaluator reads the latest observation per node, service, and provider within a window (default 7 days) and, for
 // profiles with require_validated_module, adds validated_module_required findings (severity violation):
 //  * per service and provider: algorithms served directly, or as the post-quantum component, outside a validated module
