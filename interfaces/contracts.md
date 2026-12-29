@@ -117,7 +117,9 @@ interface IKeyResolver {                           // cached; synchronous and as
 // with t the start of the last successful check less 120 seconds for other hosts' clocks, and drops
 // the cached keys of each label and counterparty returned. No background thread; of concurrent
 // calls one runs the check; a failed check is counted (operation key_change_check) and does not
-// fail the operation; otherwise, within key_cache_ttl_seconds.
+// fail the operation; otherwise, within key_cache_ttl_seconds. A key loaded while an invalidation
+// ran is used for that call but not cached. Erasures are not reported by the check (the erasing
+// host's application calls invalidateKeys on the others if it must take effect at once).
 // The engine chooses the binding: to write, the label's current active version
 // (IKeyMetadataRepository.currentVersion); to read, the binding the stored value carries, which must
 // belong to the field policy's key_label. A deployment that may only write (Mode B) has no
@@ -456,8 +458,9 @@ interface IKeyMetadataRepository {                 // MySQL: message_encryption_
   findCounterpartyByPartnerOrg(orgId?: Uuid, partnerOrgId: Uuid) -> Counterparty?   // sender_org_id / receiver_org_id in WIRE:v1
   currentVersion(keyLabel: String, orgId?: Uuid) -> UInt32                 // status active
   usableVersions(keyLabel: String, orgId?: Uuid) -> List<UInt32>           // active + verify_decrypt_only
-  keyChangesSince(epochMs: UInt64) -> KeyChanges   // (orgId, keyLabel) of key rows, and counterparties, whose
-                                                   // last_updated_datetime_epoch >= epochMs (key change check)
+  keyChangesSince(epochMs: UInt64) -> KeyChanges   // (orgId, keyLabel) of key rows, and counterparties (with
+                                                   // their key rows), whose last_updated_datetime_epoch, or
+                                                   // created_datetime_epoch when unset, >= epochMs
   // provisioning-only (separate credential):
   insertKeyVersionSet(enc: EncryptionKeyMetadata, sig: SignatureKeyMetadata, bi?: BlindIndexKeyMetadata)   // one transaction
   updateStatus(binding: KeyBinding, status: KeyStatus)
