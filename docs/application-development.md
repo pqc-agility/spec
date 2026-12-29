@@ -101,6 +101,7 @@ Avoid patterns for their own sake, deep inheritance, and global objects that hol
 * **Secrets:** from a secrets store or the environment, never in code or in the configuration repository; each component has its own credential with the least privilege it needs.
 * **Data protection:** TLS 1.3 in transit; sensitive fields encrypted at the application level where the threat model needs it; no secrets or personal data in logs or errors.
 * **Dependencies:** only those the organisation's policy allows, pinned, with advisories checked on every change.
+* **Microservices:** follow the security strategies of [NIST SP 800-204](https://doi.org/10.6028/NIST.SP.800-204): authentication and authorisation at the gateway and again at each service, mutual TLS between services, monitoring at both, and the gateway and service mesh configured securely. [Framework development](framework-development.md#5-security) lists them.
 
 ## 5. Data
 * Classify data before designing tables: what is personal, sensitive or regulated, and who owns each store.

@@ -31,7 +31,7 @@ A framework states which of these it supports, and tests each with a reference a
 | :--- | :--- |
 | **Modular monolith** | Module boundaries that are checked, and per-module configuration |
 | **Event-driven** | A message abstraction with its delivery guarantee stated (usually at least once); idempotency helpers; a transactional outbox; dead-letter handling; versioned event schemas (for example CloudEvents) |
-| **Microservices** | Service-to-service authentication (mutual TLS or tokens); default timeouts, limited retries and circuit breakers; health checks; trace propagation; guidance after NIST SP 800-204 |
+| **Microservices** | Service-to-service authentication (mutual TLS, and signed, short-lived tokens); default timeouts, limited retries and circuit breakers; rate limits; health checks; trace propagation; the security strategies of [NIST SP 800-204](https://doi.org/10.6028/NIST.SP.800-204) (Section 5) |
 | **Scheduled jobs** | A job runner whose jobs can be switched on and off and tuned without a deployment, with a lock so one instance runs each job |
 | **Serverless functions** | Fast start-up, no background threads, and no state kept between calls |
 
@@ -45,6 +45,19 @@ A framework states which of these it supports, and tests each with a reference a
 * Built-in protections are on by default: authentication and authorisation hooks, cross-site request forgery protection, output encoding, and data access through bound parameters.
 * Map which OWASP ASVS requirements the framework meets and which it leaves to the application.
 * A security advisory process, and a support window for each release line.
+
+For a framework that supports microservices, [NIST SP 800-204](https://doi.org/10.6028/NIST.SP.800-204) (Security Strategies for Microservices-based Application Systems, 2019) sets out the strategies; the framework provides them or leaves a documented place for them:
+* **Authentication** (MS-SS-1): signed or verifiable tokens, not API keys alone, for services that reach sensitive data; short token lifetimes; signing keys from a secrets store, never in code.
+* **Authorisation** (MS-SS-2, MS-SS-12): coarse checks at the gateway, fine-grained checks at or near the service; internal tokens scoped to the one transaction, exchanged for narrower ones between gateways; mutual authentication so no one reaches a service by going around the gateway. A cached policy is used only while the access server is unavailable, and expires.
+* **Communication** (MS-SS-4): clients call the gateway, not services directly; mutual TLS from client to gateway and between services (TLS 1.3 today), with connections kept alive between services that talk often.
+* **Service discovery** (MS-SS-3): the registry is reached over TLS, accepts only legitimate services, and registers an instance only after a health check, by a third party rather than the service itself.
+* **Monitoring** (MS-SS-5): at the gateway and at each service, including input validation failures, unexpected parameters and token reuse, with a baseline of normal behaviour to compare against.
+* **Resilience** (MS-SS-6 to MS-SS-8): circuit breakers preferably in a proxy (a gateway or a mesh) rather than in each client; load balancer health checks in the background; rate limits from defined usage plans, and replay detection for high-security services.
+* **Releases and sessions** (MS-SS-9, MS-SS-10): canary releases routed and monitored through a central point; session data stored securely; internal tokens never returned to users, and users' session tokens not passed beyond the gateway.
+* **Internet-facing attacks** (MS-SS-11): limits on login attempts, and detection of credential stuffing and token reuse.
+* **Service mesh** (MS-SS-13): access control on by default; resource limits for the mesh's own components; for highly sensitive systems, network segmentation beneath the mesh, in case a sidecar proxy is bypassed.
+
+The later publications in the series, SP 800-204A to 204D, cover service meshes, attribute-based access control in a mesh, DevSecOps for microservices, and software supply chain security in CI/CD pipelines.
 
 ## 6. Testing
 * The framework's own unit and integration tests, on every supported platform and runtime.
