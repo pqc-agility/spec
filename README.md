@@ -11,6 +11,8 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 | [Blueprint v8.2](docs/pqc_cryptographic_agility_architecture_blueprint_v8_2.md) | **Current.** See "What Changed in v8.2" at the top of the document. |
 | [Blueprint v8.1](docs/pqc_cryptographic_agility_architecture_blueprint_v8_1.md) | Kept unchanged as the version referenced by the published article. |
 | [Engineering standards](docs/engineering-standards.md) | Rules for every implementation: interface-first architecture, secure coding, no panics, `unsafe` policy, OWASP, LLM/agent, and Twelve-Factor mapping at library scope, with gaps. |
+| [Application development](docs/application-development.md) | The same approach for applications: choosing an architecture and design patterns, security, data, operations, testing and releases. |
+| [Framework development](docs/framework-development.md) | The same approach for frameworks and platforms that other teams build on: extension points, compatibility, and support for event-driven and microservice applications. |
 | [Language packages](docs/language-packages.md) | Template for PQC Agility in each language: naming, repository layout, backends (native, core, auto) and I/O settings, configuration, concurrency, quality and release requirements, and the order of languages |
 | [Security policy](SECURITY.md) | How to report security problems in the specification privately. |
 | [Project status and roadmap](docs/project-status.md) | Completed work, next steps, backlog, and the decisions log for resuming work. |
