@@ -1,7 +1,7 @@
 # Threat model
 
-Status: draft for the expert review (Road to 1.0, step 4), 2026-12-28. It covers PQC Agility as
-built today (Rust core `0.1.0-beta.11`, the C ABI and the Python, PHP, Node.js and Java packages).
+Status: draft for the expert review (Road to 1.0, step 4), 2026-12-29. It covers PQC Agility as
+built today (Rust core `0.1.0-beta.12`, the C ABI and the Python, PHP, Node.js and Java packages).
 
 The product-level model is [Blueprint v8.2, Section 3](pqc_cryptographic_agility_architecture_blueprint_v8_2.md#3-threat-model):
 assets, trust boundaries, adversaries and what is out of scope. This document makes it concrete
@@ -51,7 +51,11 @@ the value's context:
 
 Algorithms and keys come only from the metadata store and the algorithm registry, never from the
 value. So a value cannot ask for a weaker algorithm (downgrade), and it cannot be moved to another
-row, column, tenant or message without failing verification.
+row, column, tenant or message without failing verification. The binding names the table and
+column, not the schema or database: a value copied to a table of the same name in another schema or
+database, under the same keys, still verifies (a known limit of the `v1` formats). An older value
+of the same cell is refused only when the application passes a `row_version` that the attacker
+cannot roll back too.
 
 Tested by tampering and swap tests in the core and the store adapters, the conformance vectors in
 `conformance/`, and fuzzing of every parser (`fuzz/fuzz_targets`: fields, files, messages, key
@@ -79,7 +83,9 @@ import, policy packs, text decoding and the C ABI).
   ML-KEM-1024 or X25519MLKEM768 public key.
 * **Remains:**
   * the separation depends on the secrets store's access policy giving the writer no private key
-    (A2), which the library does not control;
+    (A2), which the library does not control; readers check signatures with the public key and
+    never load the signing key (from 0.1.0-beta.12), so the policy can also refuse readers the
+    signing key;
   * a writer that also holds the blind-index key can confirm guesses of a value;
   * a writer with a MAC instead of a signature can create values its readers will accept.
 
@@ -98,7 +104,10 @@ import, policy packs, text decoding and the C ABI).
     caches) must be deleted by the application; `process_due` reports what it erased for that
     reason;
   * a copy of the wrapped key taken before erasure, together with the key-encryption key, can
-    still open values.
+    still open values: backups of the subject-key table, and older versions of a Transit or KMS
+    key-encryption key that can still unwrap, last as long as they are kept;
+  * an engine in another process keeps an unwrapped subject key for up to
+    `cache.key_ttl_seconds` after the erasure (at most 10,000 keys per engine).
 
 ### 3.4 Messages between organizations (`WIRE:v1`)
 
@@ -116,7 +125,10 @@ import, policy packs, text decoding and the C ABI).
 * **Remains:**
   * a partner acting within its own registered keys;
   * traffic metadata (timing, sizes, endpoints);
-  * a partner key imported without confirming its fingerprint (A8).
+  * a partner key imported without confirming its fingerprint (A8);
+  * replay after a failover to a database without the replay table's recent rows: the table must
+    be replicated with the rest. A message identifier is kept until the message is no longer
+    fresh, counted from the later of its arrival and its timestamp.
 
 ### 3.5 Files
 
@@ -124,7 +136,11 @@ import, policy packs, text decoding and the C ABI).
   parts of a file.
 * **Mechanism:** chunked encryption with a signed footer that lists the chunk count, the total
   length and every chunk's hash, so a range can be read and verified without the whole file.
-* **Remains:** object sizes and access patterns.
+* **Remains:**
+  * object sizes and access patterns;
+  * replacement of a whole object by another valid one under the same key, or an older version
+    of it, unless the application passes the `file_id` it expects when opening
+    (`open_file_expecting`, from 0.1.0-beta.12).
 
 ## 4. Per component
 
@@ -143,7 +159,8 @@ import, policy packs, text decoding and the C ABI).
 ### 4.2 C ABI (`pqc-agility-ffi`)
 
 * **Must:**
-  * never let a panic cross into C;
+  * never let a panic cross into C, including hidden ones such as `eprintln!` on a closed standard
+    error (warnings write with errors ignored);
   * validate every pointer and UTF-8 input;
   * give every returned string one owner, and wipe it when freed;
   * refuse a handle after it is closed, or in a forked child;
@@ -272,7 +289,7 @@ As in Blueprint Section 3.4:
 ## 6. Questions for the expert review
 
 1. Are the context bindings of Section 2 complete for each format, including the row version and
-   the file footer?
+   the file footer? Should a `v2` field format bind the schema or database name (Section 2)?
 2. Is HKDF-SHA-256 inside the `v1` formats acceptable where a regime ends SHA-256 after 2030 (ASD),
    and should the fingerprint carry an algorithm label?
 3. Is the Mode B separation sound when the writer also signs, and what should the documentation
