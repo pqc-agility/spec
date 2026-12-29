@@ -83,9 +83,10 @@ Use a pattern for a named reason, and name the pattern in the code or the decisi
 
 | Pattern | Use when | Watch for |
 | :--- | :--- | :--- |
-| Sidecar, ambassador | Cross-cutting work (proxying, TLS, telemetry, retries) belongs in a separate process beside the application | One more component per instance to run, update and secure |
+| Sidecar | Cross-cutting work (TLS, telemetry, log shipping, secrets fetching, configuration reload) runs in a separate process or container beside each instance, sharing its lifecycle, in any language | One more component per instance to run, update, secure and size; calls to it add a little latency; it shares the instance's trust, so give it only the access it needs |
+| Ambassador | Outbound calls to other services go through a local proxy that adds retries, circuit breaking, routing or TLS | The proxy's retries and timeouts must agree with the application's own |
 | Gateway routing, offloading, aggregation | Clients reach several services through one entry point, which may handle TLS, authentication and rate limits | The gateway must not become a bottleneck or hold business rules |
-| Backends for frontends | Web, mobile and partner clients need different APIs | Duplicated logic among the backends |
+| Backends for frontends (BFF) | Web, mobile and partner clients need different APIs, each owned by the team of that client. For browser applications, the BFF also keeps OAuth tokens on the server and gives the browser only a secure, HTTP-only session cookie | Shared business rules belong in the services behind, not copied into each BFF; with cookies, protect against cross-site request forgery |
 | External configuration store | Configuration is shared, or changes without a deployment | Access control and audit of changes; a fallback when it is down |
 | Federated identity, valet key | Authentication by an identity provider; short-lived, narrowly scoped access to one resource | Token lifetime and scope |
 | Strangler fig | A legacy system is replaced piece by piece | A routing layer, and a plan to finish |
