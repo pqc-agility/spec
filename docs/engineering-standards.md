@@ -7,6 +7,31 @@ The library is a reusable component embedded in other applications. Several wide
 
 ---
 
+## Approach
+How this project is built, written so that any software team, building a library or an application, can use it. People and AI assistants work together; the human gates and reviews are what keep that safe.
+
+**The six steps**
+1. **Understand the requirements, the concept and the design first.**
+   * The project's or product's requirements and, where applicable, its dependencies on other systems and teams in the organisation.
+   * Threat model, OWASP ASVS and Top 10, Twelve-Factor, primary sources. Every claim traces to a source.
+2. **Build on mature code from each ecosystem:** pinned, at least two weeks old, checked for advisories and licences. No new dependency without approval.
+   * In an application: use only libraries that the organisation's policy allows (licence, source, maintenance, support).
+   * In a library, in-house or open source: depend only on stable, maintained libraries with compatible licences. Teams that adopt it inherit everything it brings, and they will check its licence and stability before using it in their applications. Make that check easy with a clear licence, an SBOM, the support status and version policy, and a changelog.
+3. **Use AI to put it together, test, validate, fix and test again:** a test that fails before each fix, fresh environments as in CI, every platform, and a light load on shared CI.
+4. **Cross-check:** each part against its contract and against the other parts, the core against published test vectors, and alternative implementations for identical output.
+5. **Keep human gates along the way:** written plans, approvals for interface, data-format, dependency and release changes, and source checks.
+6. **Finish with human code review, combined with humans testing it.**
+
+**Focus areas across all steps**
+* **DevSecOps pipeline:** every change passes the same automated checks: unit, integration and end-to-end tests; SAST on our own code; SCA on dependencies, with an SBOM; secret scanning; fuzzing of whatever parses untrusted input; and DAST on running applications. Tools are pinned, and their findings are triaged in one place. The tools this project uses are in [Security Tooling](#81-security-tooling); DAST applies to applications, and so to this project's sample applications.
+* **Red-team review:** before a release, someone with no stake in the change (a person or an AI agent) tries to break it. Findings are recorded and kept private until a release fixes them. Each fix comes with a regression test, and the fixes are checked again.
+* **Newcomer review:** someone new to the work (a developer, architect, tester or support engineer joining the team) reaches a working result from the published documents alone. Every place they get stuck is a finding, in the documents or in an error message. The same check tells you how well new team members will be onboarded.
+* **One findings register:** every finding from reviews, tests and newcomers goes in one list with its status: open, planned, fixed in a version, or not fixed with a reason.
+* **Fewer, larger releases:** users face fewer versions, and human review covers a whole batch rather than a stream of small releases. The automated pipeline still runs on every change. Rehearse each release, automate repeated steps, and say in each release what to check when updating.
+* **Operability:** errors name the cause without leaking secrets, and warnings are structured log lines. Scheduled jobs can be switched on and off and tuned without a deployment.
+
+What each practice has caught here is in [Lessons and Practices](#82-lessons-and-practices).
+
 ## 1. Architecture Principles
 
 | Principle | Rule | Where it lives |
@@ -164,4 +189,5 @@ From the project's own security review (2026-12). Each practice exists because s
 ## 9. Gaps
 Tracked in the [project status and roadmap](project-status.md):
 * Signed policy data packs and signed library releases.
+* A short support and version policy: what a beta promises, and which versions receive fixes.
 * Java package (pre-release), against Section 6: handles a program never closes are closed by a `java.lang.ref.Cleaner`, which runs on one JVM daemon thread (IX: the library starts no other threads); on Windows the packaged native library is extracted once per version to the user's temporary folder and reused, as a loaded DLL cannot be deleted (VI).
