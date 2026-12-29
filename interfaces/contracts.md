@@ -552,6 +552,8 @@ interface IProviderChain {
 // day, so it stays within the evaluator's window; a failure there only writes the inventory_not_recorded line. node_id and language_runtime refuse control and Unicode format characters.
 // Rows are self-reported: each runtime account can insert them. The CBOM export and policy evaluation leave out a
 // row whose algorithms_json or connections_json does not parse, so one such row cannot stop them.
+// Each export or evaluation that left rows out writes one JSON line to standard error:
+// {"pqca_warning": "inventory_row_skipped", "part": "cbom" | "evaluation", "count", "message"}.
 // The inventory is evidence, not a protection: if it cannot be written, the engine still opens and writes one JSON
 // line to standard error: {"pqca_warning": "inventory_not_recorded", "part", "reason", "message"}. In the production
 // profile, each connection that accepts TLS 1.2 (<prefix>_TLS_MIN_VERSION=1.2) also writes one JSON line to standard
