@@ -551,7 +551,8 @@ interface IProviderChain {
 // observation of the same database. An engine that keeps running records it again on its first call after each
 // day, so it stays within the evaluator's window; a failure there only writes the inventory_not_recorded line. node_id and language_runtime refuse control and Unicode format characters.
 // Rows are self-reported: each runtime account can insert them. The CBOM export and policy evaluation leave out a
-// row whose algorithms_json or connections_json does not parse, so one such row cannot stop them.
+// row whose algorithms_json or connections_json does not parse and use the newest row that parses for each node,
+// service and provider, so such a row can neither stop them nor hide an older observation.
 // Each export or evaluation that left rows out writes one JSON line to standard error:
 // {"pqca_warning": "inventory_row_skipped", "part": "cbom" | "evaluation", "count", "message"}.
 // The inventory is evidence, not a protection: if it cannot be written, the engine still opens and writes one JSON
