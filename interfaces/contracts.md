@@ -555,6 +555,8 @@ interface IProviderChain {
 // service and provider, so such a row can neither stop them nor hide an older observation.
 // Each export or evaluation that left rows out writes one JSON line to standard error:
 // {"pqca_warning": "inventory_row_skipped", "part": "cbom" | "evaluation", "count", "message"}.
+// The count is also returned: the evaluation report's inventory_rows_skipped, and in the CBOM a metadata property
+// pqc-agility:inventory_rows_skipped (present only when rows were left out).
 // The inventory is evidence, not a protection: if it cannot be written, the engine still opens and writes one JSON
 // line to standard error: {"pqca_warning": "inventory_not_recorded", "part", "reason", "message"}. In the production
 // profile, each connection that accepts TLS 1.2 (<prefix>_TLS_MIN_VERSION=1.2) also writes one JSON line to standard
