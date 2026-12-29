@@ -30,18 +30,64 @@ Start with the simplest structure that meets the requirements; change it when a 
 Several usually combine: a modular monolith with queue workers and scheduled jobs serves many applications well.
 
 ## 3. Design Patterns
-Use a pattern for a named reason, and name the pattern in the code or the decision record.
+Use a pattern for a named reason, and name the pattern in the code or the decision record. The tables list the patterns most applications meet, grouped by the problem they solve; the [Azure Architecture Center pattern catalogue](https://learn.microsoft.com/en-us/azure/architecture/patterns/) describes these and more (gateways, deployment stamps, sharding, leader election) in detail, independent of any cloud. Patterns marked † are from [microservices.io](https://microservices.io/patterns/).
 
-| Pattern | Use when |
-| :--- | :--- |
-| Repository, unit of work | Data access must be kept apart from business rules, or must change within one transaction |
-| Strategy, factory | The behaviour or the implementation is chosen by configuration or by the data |
-| Adapter, facade | An external system or library is wrapped so the rest of the code does not depend on its details |
-| Observer, publish and subscribe | Several parts react to one event without the producer knowing them |
-| Retry with backoff, timeout, circuit breaker | A call crosses the network; every such call has a timeout, and retries are limited |
-| Idempotency key | A request or message may arrive twice and must take effect once |
-| Transactional outbox | A database change and the event announcing it must not diverge |
-| Saga | One business action spans several services, each with its own data, and needs compensating steps on failure |
+**Code structure**
+
+| Pattern | Use when | Watch for |
+| :--- | :--- | :--- |
+| Repository, unit of work | Data access must be kept apart from business rules, or must change within one transaction | A repository per table that only forwards calls adds nothing |
+| Strategy, factory | The behaviour or the implementation is chosen by configuration or by the data | Choices that never vary do not need one |
+| Adapter, facade, anti-corruption layer | An external or legacy system is wrapped so the rest of the code does not depend on its details or its model | The wrapper must translate, not just rename |
+
+**Data**
+
+| Pattern | Use when | Watch for |
+| :--- | :--- | :--- |
+| Database per service † | Services must deploy and change independently; each owns its data, and others reach it only through its interface | Queries and consistency across services need events, sagas or materialised views |
+| CQRS | Reads and writes differ widely in shape or load, so each gets its own model | Two models to keep in step; the read side is usually eventually consistent. Not for plain CRUD |
+| Event sourcing | The history of changes is itself needed: audit, rebuilding state at any point, or several views from one stream | Event formats are permanent and need versioning; snapshots for long streams; erasing one person's data needs a plan (keys per person, or data kept outside the events) |
+| Materialised view | A query needs data shaped differently from how it is stored, or joined across stores | Rebuilt from its sources; may lag them |
+| Cache-aside | Data is read far more than written; on a miss, load from the store after the usual authorisation checks, then cache | Invalidate on every write, in the code that writes; the lifetime of cached sensitive data is a security setting, shorter for more sensitive data |
+| Write-through cache | Readers must see a write at once; the writer updates the store, then the cache, in the same code path | Writes that bypass the application (scripts, other services) leave the cache stale: route them through it, or invalidate from change data capture where it exists |
+| Transactional outbox † | A database change and the event announcing it must not diverge | A relay publishes the outbox; consumers must be idempotent |
+
+**Messaging and workflows**
+
+| Pattern | Use when | Watch for |
+| :--- | :--- | :--- |
+| Publish and subscribe, observer | Several parts react to one event without the producer knowing them | Delivery is usually at least once; subscribers fail independently |
+| Competing consumers | Several workers share one queue to scale out processing | Order is not kept; handlers must be idempotent |
+| Queue-based load levelling, priority queue | Load arrives in bursts, or some work must go first | Queue depth needs a limit and an alert |
+| Idempotent consumer, idempotency key | A request or message may arrive twice and must take effect once | Keep the keys for longer than retries can last |
+| Sequential convoy | Messages of one group (an order, an account) must be handled in order, without blocking other groups | Partition by the group key |
+| Claim check | A message would carry a large payload | The payload store needs its own access control and clean-up |
+| Saga, compensating transaction | One business action spans several services, each with its own data, and needs compensating steps on failure | Compensation is a new action, not a rollback; design it for each step |
+| Choreography | A few services react to each other's events, with no central coordinator | The flow is hard to see and change as it grows; trace it end to end |
+| Orchestration | A central coordinator drives the steps, so the flow lives in one place | The coordinator must be reliable and must not hold business rules that belong to the services |
+| Asynchronous request and reply | Work takes longer than a caller can wait | The caller polls or receives a callback; results expire |
+
+**Resilience**
+
+| Pattern | Use when | Watch for |
+| :--- | :--- | :--- |
+| Timeout, retry with backoff | A call crosses the network; every such call has a timeout | Retries limited, with jitter, and only for operations that are idempotent |
+| Circuit breaker | A dependency may fail for a while; stop calling it and fail fast until it recovers | Tune the thresholds; report the open state |
+| Bulkhead | One slow dependency or tenant must not take all threads, connections or memory | Pool sizes per dependency |
+| Rate limiting | Your calls to a service must stay within its limits | Coordinate the limit across instances |
+| Throttling | Your service must protect itself, or share capacity fairly between clients or tenants | Return a clear "try later" (HTTP 429 with Retry-After) |
+| Health endpoint monitoring | Orchestrators and monitors need to know if an instance is alive and ready | Readiness and liveness separate; no secrets in the response |
+
+**Deployment and integration**
+
+| Pattern | Use when | Watch for |
+| :--- | :--- | :--- |
+| Sidecar, ambassador | Cross-cutting work (proxying, TLS, telemetry, retries) belongs in a separate process beside the application | One more component per instance to run, update and secure |
+| Gateway routing, offloading, aggregation | Clients reach several services through one entry point, which may handle TLS, authentication and rate limits | The gateway must not become a bottleneck or hold business rules |
+| Backends for frontends | Web, mobile and partner clients need different APIs | Duplicated logic among the backends |
+| External configuration store | Configuration is shared, or changes without a deployment | Access control and audit of changes; a fallback when it is down |
+| Federated identity, valet key | Authentication by an identity provider; short-lived, narrowly scoped access to one resource | Token lifetime and scope |
+| Strangler fig | A legacy system is replaced piece by piece | A routing layer, and a plan to finish |
 
 Avoid patterns for their own sake, deep inheritance, and global objects that hold state.
 
