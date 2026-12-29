@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS `data_subject_erasure_head` (
   CONSTRAINT `chk_dseh_count` CHECK (`erasure_count` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='One row; UPDATE only, in the transaction that deletes subject keys';
 
-INSERT IGNORE INTO `data_subject_erasure_head` (`head_name`, `erasure_count`, `updated_datetime`)
-VALUES ('data_subject_keys', 0, UTC_TIMESTAMP(6));
+INSERT INTO `data_subject_erasure_head` (`head_name`, `erasure_count`, `updated_datetime`)
+SELECT 'data_subject_keys', 0, UTC_TIMESTAMP(6) FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `data_subject_erasure_head` WHERE `head_name` = 'data_subject_keys');
 
 GRANT SELECT, UPDATE ON `security_keys`.`data_subject_erasure_head` TO 'pqca_erasure_operator';
