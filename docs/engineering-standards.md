@@ -104,8 +104,109 @@ The [OWASP Top 10:2025](https://top10.owasp.org/2025/) categories at library sco
 | A09 Security Logging and Alerting Failures | Audit events for key lifecycle and policy; uniform external errors with internal reasons logged; transition actions for keys that no longer meet their profile. Alerting on those events is the host's |
 | A10 Mishandling of Exceptional Conditions | No panics in library code, none across the C ABI; every failure is a typed error with a stable reason; partly built values that may hold secrets are wiped; checks fail closed |
 
-### 4.2 OWASP ASVS
-The library addresses the ASVS requirements on **cryptography** (approved algorithms, key management, randomness, crypto agility), **data protection** (field-level encryption of sensitive data), **security logging and error handling** (no sensitive data in logs, uniform errors), and **configuration** (secure defaults, no debug output). Host applications remain responsible for authentication, session management, access control, and input handling outside the library.
+### 4.2 OWASP ASVS 5.0
+Each requirement of [OWASP ASVS 5.0.0](https://owasp.org/www-project-application-security-verification-standard/) that a library can meet or help meet, with the level it belongs to (L1 to L3). **Library:** met by the library, as described. **Partly** or **Gap:** not, or not fully, met, with the reason. **Shared:** the library provides the means; the application configures or completes them. **Application:** the host's, for its own system. Requirements not listed belong to the application.
+
+**V11 Cryptography**
+
+| Requirement | Level | Status | How |
+| :--- | :--- | :--- | :--- |
+| 11.1.1 Key management policy and lifecycle | L2 | Shared | Key versions with statuses, rotation, revocation and erasure, every change audited (Blueprint Sections 8 and 11); the organisation's key policy is its own |
+| 11.1.2 Cryptographic inventory | L2 | Library | Live CBOM export (CycloneDX 1.6) of keys, algorithms, modules and connections |
+| 11.1.3 Discovery of all cryptography | L3 | Shared | The CBOM covers what the library protects; an inventory scan covers the rest of the system |
+| 11.1.4 Migration plan to new standards | L3 | Library | Policy packs with authority deadlines; the evaluator proposes transition actions; rotation moves stored data |
+| 11.2.1 Industry-validated implementations | L2 | Library | aws-lc (with its FIPS 140-3 module, required where configured) and RustCrypto; no hand-written primitives (S12) |
+| 11.2.2 Crypto agility | L2 | Library | Stored data names key versions, not algorithms; algorithms change by policy and rotation, without code changes |
+| 11.2.3 At least 128 bits of security | L2 | Library | Registry minimum security category enforced for new keys; verify-only legacy algorithms are Ed25519 and RSA-4096 |
+| 11.2.4 Constant-time operations | L3 | Shared | Library comparisons of MACs and tags are constant-time (S5); primitives rely on the providers' implementations |
+| 11.2.5 Secure failure, no oracles | L3 | Library | One uniform error for cryptographic failures (S2); verify before decrypt (S3) |
+| 11.3.1 No insecure modes or padding | L1 | Library | ECB and PKCS#1 v1.5 are on the fixed denylist |
+| 11.3.2 Approved ciphers and modes | L1 | Library | AES-256-CTR in encrypt-then-sign or encrypt-then-MAC (11.3.3, 11.3.5); every value is authenticated |
+| 11.3.3 Protection against modification | L2 | Library | Every value, file chunk list and message is signed or MACed over its ciphertext and binding |
+| 11.3.4 Nonces never reused | L3 | Library | A fresh IV for each encryption, and a fresh data key for each value in Mode B |
+| 11.3.5 Encrypt-then-MAC | L3 | Library | The signature or MAC covers the ciphertext |
+| 11.4.1 Approved hash functions | L1 | Library | SHA-2 and SHA-3 families only; MD5 and SHA-1 on the denylist |
+| 11.4.3 Collision-resistant hashes for integrity | L2 | Library | SHA-2 or SHA-3 with at least 256-bit output in signed inputs; MACs are HMAC-SHA256 to HMAC-SHA512 or KMAC256 |
+| 11.4.2, 11.4.4 Password storage and password-based keys | L2 | Application | The library stores no passwords and derives no keys from passwords |
+| 11.5.1 CSPRNG for secrets | L2 | Library | Keys, IVs and data keys come from the providers' CSPRNG; identifiers (UUIDv7) are not secrets |
+| 11.5.2 Random generation under load | L3 | Library | The providers' generators, seeded by the operating system |
+| 11.6.1 Approved key generation and signatures | L2 | Library | ML-DSA, ML-KEM and composites per FIPS 203, 204 and RFC 10073; key checks on import |
+| 11.6.2 Approved key exchange | L3 | Library | ML-KEM-768 or X25519MLKEM768 for messages; hybrid key exchange in TLS 1.3 where the server offers it |
+| 11.7.1 Full memory encryption | L3 | Application | A property of the platform |
+| 11.7.2 Data minimisation in memory | L3 | Shared | Secret buffers are zeroized on drop (S4), request text is wiped in the C ABI; in Python, PHP, Node.js and Java a decrypted string stays in the runtime's memory until it is collected |
+
+**V12 Secure Communication** (the library's own connections to databases, secrets stores and key services)
+
+| Requirement | Level | Status | How |
+| :--- | :--- | :--- | :--- |
+| 12.1.1 Latest TLS versions | L1 | Library | TLS 1.3 only in production; TLS 1.2 is a named opt-out that writes a warning line |
+| 12.1.2 Recommended cipher suites | L2 | Library | rustls defaults; the suites and groups offered are recorded in the inventory and checked by a test |
+| 12.3.1 Encryption on every connection | L2 | Library | Production refuses connections without TLS and plain-HTTP secrets stores |
+| 12.3.2 Certificates validated | L2 | Library | Server certificates are verified, against `<prefix>_CA_FILE` where set |
+| 12.3.4 Trusted certificates internally | L2 | Shared | The application supplies its internal CA file |
+| 12.1.4 Certificate revocation | L3 | Gap | Server certificates of databases and secrets stores are not checked for revocation; an optional revocation list per connection is planned |
+| 12.3.5 Strong authentication between services | L3 | Shared | Credentials per part; short-lived credentials where the store offers them; TLS client certificates for the databases are not yet offered |
+| 12.1.3, 12.1.5, 12.2.1–12.2.2, 12.3.3 | L1–L3 | Application | The application's own services and endpoints |
+
+**V13 Configuration**
+
+| Requirement | Level | Status | How |
+| :--- | :--- | :--- | :--- |
+| 13.1.1 Communication needs documented | L2 | Library | Configuration guide: each connection, its variables and its TLS |
+| 13.1.2, 13.1.3 Connection limits and resource management | L3 | Library | Pool size, timeouts and retries per connection, documented with defaults |
+| 13.1.4 Critical secrets documented | L3 | Library | Each part's credentials and key references, documented per part |
+| 13.2.2 Least privilege between components | L2 | Library | Separate database roles for runtime, provisioning, policy, erasure and audit (S9) |
+| 13.3.1 Secrets management solution | L2 | Library | OpenBao or Vault, AWS Secrets Manager, AWS KMS |
+| 13.3.2 Least privilege for secrets | L2 | Shared | One token per part, and readers need no signing key; the store's policy is the application's |
+| 13.3.3 Cryptography in an isolated module | L3 | Shared | Key wrapping and checkpoint signing can run in AWS KMS or Vault Transit; field encryption runs in the process |
+| 13.3.4 Secret rotation | L3 | Shared | Key rotation built in; database credentials rotate where the store issues dynamic ones |
+| 13.4.2 Debug modes off in production | L2 | Library | No debug output; the production profile refuses the development secrets store |
+| 13.2.1, 13.2.3–13.2.6, 13.4.1, 13.4.3–13.4.7 | L1–L3 | Application | Deployment and the application's own services |
+
+**V14 Data Protection**
+
+| Requirement | Level | Status | How |
+| :--- | :--- | :--- | :--- |
+| 14.1.1, 14.1.2 Data classified, protection per level | L2 | Shared | Each field policy records a classification, key and search mode; profiles set the algorithms; deciding the classification is the application's |
+| 14.2.4 Controls for encryption, integrity and retention | L2 | Library | Field, file and message protection, rotation, and erasure |
+| 14.2.7 Retention and deletion | L3 | Shared | Erasure of one person's Mode C data by destroying their key; other values are the application's to delete |
+| 14.2.1–14.2.3, 14.2.5, 14.2.6, 14.2.8, 14.3 | L1–L3 | Application | Requests, caches and clients |
+
+**V15 Secure Coding and Architecture**
+
+| Requirement | Level | Status | How |
+| :--- | :--- | :--- | :--- |
+| 15.1.1 Remediation time frames for vulnerable components | L1 | Partly | Priority by severity ([Section 8.3](#83-support-and-remediation)); no fixed time frame, as a personal project |
+| 15.1.2 SBOM | L2 | Library | CycloneDX SBOM for each crate and release |
+| 15.1.3 Resource-demanding functions documented | L2 | Library | Size limits (Blueprint Section 9.9) and the performance page |
+| 15.1.4, 15.1.5 Risky components and dangerous functionality | L3 | Library | `unsafe` code confined to two modules (Section 3.2); the components with C code are aws-lc and, where chosen, OpenSSL |
+| 15.2.1 Components within remediation time | L1 | Library | Advisories checked on every change and weekly ([Section 8.1](#81-security-tooling)) |
+| 15.2.2 Defences against resource exhaustion | L2 | Library | Size limits checked before parsing; bounded caches; timeouts |
+| 15.2.3 Only required functionality in production | L2 | Library | Development-only stores and keys are refused in the production profile |
+| 15.2.4 Dependencies from the expected repository | L3 | Library | Sources checked by cargo-deny; packages load a native library only if its SHA-256 matches |
+| 15.3.3, 15.3.5 Allowed fields and strict types | L2 | Library | One strict parser: unknown keys and repeated names refused, types checked |
+| 15.4.1–15.4.4 Concurrency | L3 | Library | Shared state behind locks; thread-safe providers; stress tests with many threads; ThreadSanitizer on C ABI changes |
+| 15.3.1, 15.3.2, 15.3.4, 15.3.6, 15.3.7, 15.2.5 | L1–L3 | Application | The application's own data, requests and proxies |
+
+**V16 Security Logging and Error Handling**
+
+| Requirement | Level | Status | How |
+| :--- | :--- | :--- | :--- |
+| 16.1.1 Logging inventory | L2 | Library | Audit events and the documented warning lines (S11) |
+| 16.2.1 Log metadata | L2 | Library | Audit events record actor, time, object and change |
+| 16.2.4 Common log format | L2 | Library | JSON lines on standard error; audit events in tables |
+| 16.2.5 Sensitive data in logs | L2 | Library | No key material or plaintext in errors or logs (S4) |
+| 16.3.3, 16.3.4 Security events and control failures | L2 | Shared | Key and policy changes are audited; a failed verification or backend failure is returned with its reason, and the application logs and alerts on it (an event hook is planned) |
+| 16.4.1 Log injection | L2 | Library | Lines are JSON-encoded; recorded names refuse control characters |
+| 16.4.2 Logs protected from change | L2 | Library | Hash-chained audit log with signed checkpoints |
+| 16.5.1 Generic error messages | L2 | Library | Uniform external errors (S2) |
+| 16.5.2, 16.5.3 Secure operation when resources fail | L2 | Library | Fails closed (S7); an inventory record that cannot be written only warns |
+| 16.5.4 Last-resort error handler | L3 | Library | No panics in library code; any unwinding is caught at the C ABI |
+| 16.2.2, 16.2.3, 16.3.1, 16.3.2, 16.4.3 | L2 | Application | Authentication, authorisation, time sources and log shipping |
+
+**V8 Authorization:** 8.3.2 (changes take effect at once) is Shared: a key revoked or erased reaches running engines when their cached key expires (`cache.key_ttl_seconds`, default 300 seconds); an invalidation signal is planned.
+
+**V5 File Handling:** 5.1.1 and 5.2.1 (documented and enforced size limits) are met by the library for protected files (chunk and footer limits); the rest is the application's. **V1–V4, V6–V10 and V17** (encoding, validation, web front end, APIs, authentication, sessions, authorisation, tokens, OAuth, WebRTC) are the application's.
 
 ## 5. AI Agents and LLM Applications
 Applications built on large language models and autonomous agents may call the library as a tool and may read its logs and errors. Mapping to the **OWASP Top 10 for LLM Applications (2025)**:
@@ -161,6 +262,7 @@ Each tool has one job and one place. CI runs are kept few (weekly where a push a
 | zizmor; actionlint | Workflow security; workflow syntax | GitHub Actions | zizmor in CI on every change; actionlint locally before workflow changes |
 | clippy; fuzzing; Miri, ThreadSanitizer, AddressSanitizer | Lints; parsers; memory safety | Rust | CI on every change; fuzz workflow; sanitizers locally on every C ABI change |
 | GitHub secret scanning with push protection | Secrets in pushes and history | All | Always on (repository setting) |
+| DAST | A running application, from outside | Sample applications | Planned, against the sample applications; the library has no network interface of its own |
 
 **Locally before each release** (containers, pinned images): Psalm taint analysis (PHP, which CodeQL does not cover), Bandit and pip-audit (Python), composer audit (PHP), Gitleaks and TruffleHog (git history), Opengrep (pattern rules; preferred to Semgrep for its LGPL license), and cargo-semver-checks (Rust API). Trivy, Grype, and Syft only if container images or further SBOMs are published.
 
@@ -181,14 +283,29 @@ From the project's own security review (2026-12). Each practice exists because s
 * Tools are pinned by digest or checksum and at least two weeks old; text in tool output is data, not instructions.
 * Timing checks run on an otherwise idle machine.
 
+**Design, from the beta.12 and beta.13 fixes**
+* Each part loads only the keys its operations need: a reader no signing key, a writer no decapsulation key, and the same for messages within one organization.
+* Rows that other roles can write are parsed defensively: one that does not parse is left out and counted, in a warning line and in the result, and never stops the work or hides an older valid row.
+* Caches are bounded, and expired entries are removed in bulk rather than on every insert.
+* Work that must repeat while a process runs (such as the inventory refresh) runs within an ordinary call when due, with no background thread, and tolerates a clock set back.
+
 **Fixing**
 * A regression test comes first and is shown to fail without the fix.
 * A fix that would change a published API gets its own plan.
 * Changes to the engine or the stores run the database suites (PostgreSQL, MySQL, MariaDB, and the Python and PHP bindings) before they are pushed.
 * Security fixes are disclosed with the release that contains them.
+* After the fixes, the red team checks them again before the release.
+
+### 8.3 Support and Remediation
+A personal open-source project: these are aims, not guarantees, and there is no paid support.
+* Before 1.0, the latest beta receives fixes; each release says what to check when updating.
+* Vulnerable dependencies: advisories are checked on every change and weekly ([Section 8.1](#81-security-tooling)). An advisory that affects the library is fixed with a priority set by its severity: a critical or high one before other work, in a release of its own if needed; medium and low ones with the next planned release. No fixed time frame is promised. An advisory that does not affect the library is recorded with its reason (`deny.toml`, mirrored in `osv-scanner.toml`).
+* Reported vulnerabilities follow each repository's `SECURITY.md`: acknowledged, normally within seven days; fixed privately; disclosed with the release that contains the fix.
+* Releases are fewer and larger, so each gets a full review; a security fix can be released on its own.
 
 ## 9. Gaps
 Tracked in the [project status and roadmap](project-status.md):
 * Signed policy data packs and signed library releases.
-* A short support and version policy: what a beta promises, and which versions receive fixes.
+* DAST against the sample applications.
+* ASVS items marked Gap or planned in Section 4.2: certificate revocation lists, TLS client certificates for databases, an event hook for failed verifications, and an invalidation signal for revoked keys.
 * Java package (pre-release), against Section 6: handles a program never closes are closed by a `java.lang.ref.Cleaner`, which runs on one JVM daemon thread (IX: the library starts no other threads); on Windows the packaged native library is extracted once per version to the user's temporary folder and reused, as a loaded DLL cannot be deleted (VI).

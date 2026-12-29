@@ -18,7 +18,7 @@
 
 ## Resume Here
 
-**Current step:** after `0.1.0-beta.9` (2026-12-28): Rust, PHP, Node.js and Java released; Python installs from its GitHub commit until a PyPI account exists. Road to 1.0 steps 1-3 are done or in progress (Conventions accepted 2026-12-28; policy pack 2026.12.6). Roadmap steps 1-5 are complete for Rust, PHP, Node.js and Java. The next release is cut only on the author's go; the to-do list is "Next (in order)" below.
+**Current step:** after `0.1.0-beta.12` (2026-12-29): Rust, PHP, Node.js and Java released; Python installs from its GitHub commit until a PyPI account exists. `0.1.0-beta.13` is prepared on `main` and not yet released (skipped inventory rows counted in the report and CBOM; an empty `<prefix>_APP_SCHEMA` refused; messages within one organization load only each side's key). Road to 1.0: conventions accepted, threat model drafted, red-team and newcomer reviews run on beta.10 and rechecked on beta.12, engineering standards mapped to ASVS 5.0; next are the remaining ASVS items, reviews on the next release, human newcomers, and the expert review.
 
 | # | Release preparation item | Owner | State |
 | :--- | :--- | :--- | :--- |
