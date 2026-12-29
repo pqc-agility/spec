@@ -29,6 +29,8 @@ Start with the simplest structure that meets the requirements; change it when a 
 
 Several usually combine: a modular monolith with queue workers and scheduled jobs serves many applications well.
 
+**Domain-driven design** helps whichever architecture is chosen, when the business rules are rich: model the domain with the people who know it, in one shared vocabulary used in code, documents and conversation; split the system into bounded contexts, each with its own model and vocabulary; keep each aggregate's rules inside it, changed in one transaction. Bounded contexts are the natural boundaries for modules, and later for services. For simple data entry and reporting, plain CRUD is enough.
+
 ## 3. Design Patterns
 Use a pattern for a named reason, and name the pattern in the code or the decision record. The tables list the patterns most applications meet, grouped by the problem they solve; the [Azure Architecture Center pattern catalogue](https://learn.microsoft.com/en-us/azure/architecture/patterns/) describes these and more (gateways, deployment stamps, sharding, leader election) in detail, independent of any cloud. Patterns marked † are from [microservices.io](https://microservices.io/patterns/).
 
@@ -97,9 +99,12 @@ Avoid patterns for their own sake, deep inheritance, and global objects that hol
 ## 4. Security
 * **Verification standard:** choose an OWASP ASVS level for the application and test against it; check the OWASP Top 10, and the OWASP API Security Top 10 for APIs.
 * **Access:** authentication and authorisation in one place, denied by default; every request checked, not only the user interface.
+* **Authorisation of every object, function and field** (the first, third and fifth risks of the [OWASP API Security Top 10](https://owasp.org/API-Security/editions/2023/en/0x11-t10/)): an identifier in a request proves nothing, so check that this caller may use this object (broken object level authorisation, BOLA, also called insecure direct object reference, IDOR); check the caller's role for each operation, administrative ones above all (broken function level authorisation, BFLA); return and accept only the fields this caller may see or change (broken object property level authorisation, which covers mass assignment). Test each with two users of the same role and with users of different roles, and prefer identifiers that cannot be guessed, as a second line, never the only one.
+* **Zero trust** ([NIST SP 800-207](https://doi.org/10.6028/NIST.SP.800-207)): no request is trusted because of where it comes from, inside the network included; each one is authenticated and authorised, with credentials that are short-lived and least-privilege, over encrypted connections, and monitored.
 * **Input and output:** validate input at every boundary; encode output for where it goes; database access through bound parameters only.
 * **Secrets:** from a secrets store or the environment, never in code or in the configuration repository; each component has its own credential with the least privilege it needs.
 * **Data protection:** TLS 1.3 in transit; sensitive fields encrypted at the application level where the threat model needs it; no secrets or personal data in logs or errors.
+* **Authenticated encryption only:** encryption alone does not stop tampering. Use an AEAD mode (AES-GCM, ChaCha20-Poly1305) or encrypt-then-MAC (or encrypt-then-sign, where others must verify who wrote it), so the tag or signature covers the ciphertext and is verified before anything is decrypted. Use a vetted library for this; never combine primitives yourself.
 * **Dependencies:** only those the organisation's policy allows, pinned, with advisories checked on every change.
 * **Microservices:** follow the security strategies of [NIST SP 800-204](https://doi.org/10.6028/NIST.SP.800-204): authentication and authorisation at the gateway and again at each service, mutual TLS between services, monitoring at both, and the gateway and service mesh configured securely. [Framework development](framework-development.md#5-security) lists them.
 
@@ -119,9 +124,16 @@ Avoid patterns for their own sake, deep inheritance, and global objects that hol
 * **Changes in production:** feature flags for risky changes; a rollback plan for every release.
 
 ## 7. Testing
-* Unit tests for rules; integration tests against real backing services in fresh environments (containers), as in CI.
-* Contract tests between services, so a change in one is caught before it reaches the other.
-* End-to-end tests for the main user journeys; performance tests for the paths that carry load.
+* **Unit tests** for rules, fast and without backing services.
+* **Integration tests** against real backing services in fresh environments (containers), as in CI.
+* **Contract tests** between services, so a change in one is caught before it reaches the other.
+* **End-to-end tests** for the main user journeys, through the user interface or the public API.
+* **Performance tests** for the paths that carry load, each with a target agreed in advance (for example, the 95th percentile latency at a given request rate):
+  * **load tests** at the expected peak, to confirm the target holds;
+  * **stress tests** beyond it, to find the breaking point and check that the system degrades and recovers cleanly;
+  * **soak tests** at normal load for hours, to find leaks and slow growth;
+  * **spike tests** with sudden bursts, to check autoscaling and queues.
+* **Front-end performance:** a budget for the size of scripts, styles, images and fonts, checked in CI; the page loading and responding metrics (Core Web Vitals: loading, interaction latency, layout stability) measured in the pipeline under a throttled network and device, and from real users in production; assets compressed, cached with versioned names, and served from a CDN.
 * Every negative test has a positive control in the same run.
 * In the pipeline, on every change: SAST, SCA with an SBOM, and secret scanning. DAST runs against a running test environment.
 
@@ -129,6 +141,7 @@ Avoid patterns for their own sake, deep inheritance, and global objects that hol
 * Fewer, larger releases, so human review covers a whole batch; the automated pipeline still runs on every change.
 * Release notes say what to check when updating.
 * Migrations run before the new version, and the old version still works with the migrated schema.
+* **Zero-downtime deployment:** rolling, blue-green or canary releases; instances drain their connections and finish work in progress before stopping, and receive traffic only when ready; APIs, messages and schemas stay compatible across the two versions that run side by side (expand, then contract); a release can be rolled back without data loss.
 
 ## 9. Documentation
 * A getting-started guide, tested by a newcomer.

@@ -29,7 +29,7 @@ A framework states which of these it supports, and tests each with a reference a
 
 | Architecture | What the framework provides |
 | :--- | :--- |
-| **Modular monolith** | Module boundaries that are checked, and per-module configuration |
+| **Modular monolith** | Module boundaries that are checked (bounded contexts, in domain-driven design), and per-module configuration |
 | **Event-driven** | A message abstraction with its delivery guarantee stated (usually at least once); idempotency helpers; a transactional outbox; dead-letter handling; versioned event schemas (for example CloudEvents) |
 | **Microservices** | Service-to-service authentication (mutual TLS, and signed, short-lived tokens); default timeouts, limited retries and circuit breakers; rate limits; health checks; trace propagation; the security strategies of [NIST SP 800-204](https://doi.org/10.6028/NIST.SP.800-204) (Section 5) |
 | **Scheduled jobs** | A job runner whose jobs can be switched on and off and tuned without a deployment, with a lock so one instance runs each job |
@@ -44,6 +44,9 @@ A framework states which of these it supports, and tests each with a reference a
 ## 5. Security
 * Built-in protections are on by default: authentication and authorisation hooks, cross-site request forgery protection, output encoding, and data access through bound parameters.
 * Map which OWASP ASVS requirements the framework meets and which it leaves to the application.
+* Make authorisation of each object, function and field easy and the default (the [OWASP API Security Top 10](https://owasp.org/API-Security/editions/2023/en/0x11-t10/)): a hook that checks the caller against the object a request names, role checks per operation, and explicit lists of the fields each operation may return or accept, so mass assignment is not possible.
+* Support zero trust ([NIST SP 800-207](https://doi.org/10.6028/NIST.SP.800-207)): every request authenticated and authorised, whether it comes from outside or from another service; workload identities and short-lived credentials; encrypted connections.
+* Offer only authenticated encryption (AEAD, or encrypt-then-MAC or encrypt-then-sign), from a vetted library, with verification before decryption.
 * A security advisory process, and a support window for each release line.
 
 For a framework that supports microservices, [NIST SP 800-204](https://doi.org/10.6028/NIST.SP.800-204) (Security Strategies for Microservices-based Application Systems, 2019) sets out the strategies; the framework provides them or leaves a documented place for them:
@@ -63,7 +66,7 @@ The later publications in the series, SP 800-204A to 204D, cover service meshes,
 * The framework's own unit and integration tests, on every supported platform and runtime.
 * Reference applications in CI for each supported architecture.
 * Test kits for adopters: fakes for the adapters, and helpers for the extension points.
-* Fuzzing of everything that parses untrusted input; benchmarks with limits that fail the build on a regression.
+* Fuzzing of everything that parses untrusted input; benchmarks with limits that fail the build on a regression; load, stress and soak tests of the reference applications, so adopters know the framework's own overhead and limits.
 * In the pipeline, on every change: SAST, SCA with an SBOM, and secret scanning.
 
 ## 7. Documentation
@@ -74,3 +77,4 @@ The later publications in the series, SP 800-204A to 204D, cover service meshes,
 ## 8. Releases
 * Fewer, larger releases, so human review covers a whole batch; a long-term support line where adopters need one.
 * Release notes say what to check when updating.
+* Zero-downtime upgrades for adopters: graceful shutdown and readiness hooks, and compatibility across two adjacent versions running side by side (rolling upgrades).
