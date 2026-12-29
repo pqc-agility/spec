@@ -75,6 +75,7 @@ The later publications in the series, SP 800-204A to 204D, cover service meshes,
 * An upgrade guide for each release that needs one.
 
 ## 8. Releases
-* Fewer, larger releases, so human review covers a whole batch; a long-term support line where adopters need one.
+* **Fewer, larger releases**, open source or under another licence: the DevSecOps pipeline runs on every commit, the reference applications are tested in a test environment (DAST included), and people validate a whole batch before it is released. Adopters then face fewer versions to evaluate and update to, and the project stays within the limits package registries set for free accounts (releases, storage or published size), with or without an exemption that some registries grant open-source projects.
+* A long-term support line where adopters need one.
 * Release notes say what to check when updating.
 * Zero-downtime upgrades for adopters: graceful shutdown and readiness hooks, and compatibility across two adjacent versions running side by side (rolling upgrades).

@@ -138,7 +138,7 @@ Avoid patterns for their own sake, deep inheritance, and global objects that hol
 * In the pipeline, on every change: SAST, SCA with an SBOM, and secret scanning. DAST runs against a running test environment.
 
 ## 8. Releases
-* Fewer, larger releases, so human review covers a whole batch; the automated pipeline still runs on every change.
+* **Release cadence is the team's choice,** following its CI/CD practice: continuous deployment of small changes, or fewer, larger releases. Either way, the pipeline (SAST, SCA, secret scanning, tests) runs on every change, DAST runs against a test environment, and the human approvals the team requires stay in place.
 * Release notes say what to check when updating.
 * Migrations run before the new version, and the old version still works with the migrated schema.
 * **Zero-downtime deployment:** rolling, blue-green or canary releases; instances drain their connections and finish work in progress before stopping, and receive traffic only when ready; APIs, messages and schemas stay compatible across the two versions that run side by side (expand, then contract); a release can be rolled back without data loss.
