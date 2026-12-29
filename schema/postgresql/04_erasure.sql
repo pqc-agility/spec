@@ -64,6 +64,25 @@ COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."key_label" IS '
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."request_ref" IS 'Authorizing request reference; no personal data';
 
 -- -----------------------------------------------------------------------------
+-- Erasure counter (key change check). Moved in the same transaction as every deletion of
+-- subject keys; engines read it before each operation and drop their cached per-person keys
+-- when it has moved, so an erasure takes effect on every service at its next operation.
+-- -----------------------------------------------------------------------------
+CREATE TABLE "data_subject_erasure_head" (
+  "head_name" varchar(64) COLLATE "C" NOT NULL,
+  "erasure_count" bigint NOT NULL DEFAULT 0,
+  "updated_datetime" timestamp(6) NOT NULL,
+  PRIMARY KEY ("head_name"),
+  CONSTRAINT "chk_dseh_count" CHECK ("erasure_count" >= 0)
+);
+COMMENT ON TABLE "security_keys"."data_subject_erasure_head" IS 'One row; UPDATE only, in the transaction that deletes subject keys';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_head"."head_name" IS 'data_subject_keys';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_head"."erasure_count" IS 'Deletions of subject keys so far';
+
+INSERT INTO "data_subject_erasure_head" ("head_name", "erasure_count", "updated_datetime") VALUES
+  ('data_subject_keys', 0, (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'));
+
+-- -----------------------------------------------------------------------------
 -- Retention-aware erasure (Section 9.8). The library enforces retention constraints that the
 -- application supplies (it ships no industry rules); requests wait until every constraint has
 -- passed. These tables hold surrogate identifiers, dates, and references only, and live in

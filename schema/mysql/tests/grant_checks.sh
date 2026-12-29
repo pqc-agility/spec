@@ -48,6 +48,9 @@ check "auditor reads checkpoints"                aud  "SELECT COUNT(*) FROM secu
 check "auditor reads audit log"                    aud  "SELECT COUNT(*) FROM security_keys.key_lifecycle_audit_log" ok
 check "auditor cannot read subject keys"           aud  "SELECT COUNT(*) FROM security_subject_keys.data_subject_keys" denied
 check "erasure operator cannot delete events"      era  "DELETE FROM security_keys.data_subject_erasure_events" denied
+check "erasure operator moves the erasure counter" era  "UPDATE security_keys.data_subject_erasure_head SET erasure_count = erasure_count WHERE head_name = 'data_subject_keys'" ok
+check "runtime reads the erasure counter"            rt   "SELECT erasure_count FROM security_keys.data_subject_erasure_head" ok
+check "runtime cannot move the erasure counter"       rt   "UPDATE security_keys.data_subject_erasure_head SET erasure_count = 0" denied
 
 for u in rt prov pol aud era; do root "DROP USER IF EXISTS '$u'@'%';"; done
 echo "grant checks: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

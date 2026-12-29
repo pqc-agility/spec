@@ -53,6 +53,22 @@ CREATE TABLE `data_subject_erasure_events` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only (grants); replayed in UUIDv7 order after any restore of security_subject_keys';
 
 -- -----------------------------------------------------------------------------
+-- Erasure counter (key change check). Moved in the same transaction as every deletion of
+-- subject keys; engines read it before each operation and drop their cached per-person keys
+-- when it has moved, so an erasure takes effect on every service at its next operation.
+-- -----------------------------------------------------------------------------
+CREATE TABLE `data_subject_erasure_head` (
+  `head_name`              varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'data_subject_keys',
+  `erasure_count`          bigint NOT NULL DEFAULT 0 COMMENT 'Deletions of subject keys so far',
+  `updated_datetime`       datetime(6) NOT NULL,
+  PRIMARY KEY (`head_name`),
+  CONSTRAINT `chk_dseh_count` CHECK (`erasure_count` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='One row; UPDATE only, in the transaction that deletes subject keys';
+
+INSERT INTO `data_subject_erasure_head` (`head_name`, `erasure_count`, `updated_datetime`)
+VALUES ('data_subject_keys', 0, UTC_TIMESTAMP(6));
+
+-- -----------------------------------------------------------------------------
 -- Retention-aware erasure (Section 9.8). The library enforces retention constraints that the
 -- application supplies (it ships no industry rules); requests wait until every constraint has
 -- passed. These tables hold surrogate identifiers, dates, and references only, and live in
