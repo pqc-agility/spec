@@ -108,6 +108,16 @@ interface IKeyResolver {                           // cached; synchronous and as
 // store never is. Suspending a partner, registering or revoking its keys, or changing a policy takes
 // effect within the lifetime, or at once through the engine's invalidateCounterparty(counterpartyId)
 // or clearWireCache().
+// A key revoked, disabled, or destroyed elsewhere reaches a running engine (from 0.1.0-beta.13):
+// at once through invalidateKeys(keyLabel?, orgId?) (every cached key without keyLabel; every
+// version of the label, of one organization when orgId is given, including partner and subject keys
+// of the label), called when the application learns of the change; or within about
+// key_change_check_seconds when the key change check is on: within the first public operation after
+// each interval, before a key is used, the engine reads IKeyMetadataRepository.keyChangesSince(t),
+// with t the start of the last successful check less 120 seconds for other hosts' clocks, and drops
+// the cached keys of each label and counterparty returned. No background thread; of concurrent
+// calls one runs the check; a failed check is counted (operation key_change_check) and does not
+// fail the operation; otherwise, within key_cache_ttl_seconds.
 // The engine chooses the binding: to write, the label's current active version
 // (IKeyMetadataRepository.currentVersion); to read, the binding the stored value carries, which must
 // belong to the field policy's key_label. A deployment that may only write (Mode B) has no
@@ -232,7 +242,16 @@ interface ICryptoAgilityEngine {
   // Wire envelopes (Section 9.5)
   sealWire(request: WireSealRequest) -> WireEnvelope
   openWire(envelope: WireEnvelope, transport: WireTransportContext) -> WireOpenResult
+
+  // Caches and monitoring (from 0.1.0-beta.13)
+  invalidateKeys(keyLabel?: String, orgId?: Uuid)   // orgId only with keyLabel; see the IKeyResolver notes
+  securityCounts() -> SecurityCounts
 }
+
+// Failures since the engine opened: every failure a caller receives, counted by internal reason
+// code (Section 6) and by operation; successes are not counted. The counts only grow. Reasons and
+// operations with no failure are absent. No identifiers, keys, or data are counted.
+record SecurityCounts { sinceMs: UInt64, failures: UInt64, byReason: Map<String, UInt64>, byOperation: Map<String, UInt64> }
 
 enum FileVerificationMode {
   whole_file      // every chunk verified before any plaintext is written
@@ -437,6 +456,8 @@ interface IKeyMetadataRepository {                 // MySQL: message_encryption_
   findCounterpartyByPartnerOrg(orgId?: Uuid, partnerOrgId: Uuid) -> Counterparty?   // sender_org_id / receiver_org_id in WIRE:v1
   currentVersion(keyLabel: String, orgId?: Uuid) -> UInt32                 // status active
   usableVersions(keyLabel: String, orgId?: Uuid) -> List<UInt32>           // active + verify_decrypt_only
+  keyChangesSince(epochMs: UInt64) -> KeyChanges   // (orgId, keyLabel) of key rows, and counterparties, whose
+                                                   // last_updated_datetime_epoch >= epochMs (key change check)
   // provisioning-only (separate credential):
   insertKeyVersionSet(enc: EncryptionKeyMetadata, sig: SignatureKeyMetadata, bi?: BlindIndexKeyMetadata)   // one transaction
   updateStatus(binding: KeyBinding, status: KeyStatus)
@@ -781,6 +802,7 @@ Every other request goes to the core unchanged, so its answer is the same in eve
 | `profile` | `production`, `development` | `production` | Section 8.2 (refuses `dev_database_table` in production) |
 | `allow_key_destruction` | `true`, `false` | `false` | Section 8.2 |
 | `key_cache_ttl_seconds` | integer | 300 | Section 8.2 |
+| `key_change_check_seconds` | integer 1 to 86400, or unset | unset (off) | Section 1 (`IKeyResolver` notes); configuration `cache.revocation_check_seconds` |
 | `replay_window_seconds` | integer | 300 (per wire policy) | Section 9.5 |
 
 ---

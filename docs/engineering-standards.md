@@ -144,8 +144,8 @@ Each requirement of [OWASP ASVS 5.0.0](https://owasp.org/www-project-application
 | 12.3.1 Encryption on every connection | L2 | Library | Production refuses connections without TLS and plain-HTTP secrets stores |
 | 12.3.2 Certificates validated | L2 | Library | Server certificates are verified, against `<prefix>_CA_FILE` where set |
 | 12.3.4 Trusted certificates internally | L2 | Shared | The application supplies its internal CA file |
-| 12.1.4 Certificate revocation | L3 | Gap | Server certificates of databases and secrets stores are not checked for revocation; an optional revocation list per connection is planned |
-| 12.3.5 Strong authentication between services | L3 | Shared | Credentials per part; short-lived credentials where the store offers them; TLS client certificates for the databases are not yet offered |
+| 12.1.4 Certificate revocation | L3 | Gap | Server certificates of databases and secrets stores are not checked for revocation: the MySQL and HTTP clients offer no revocation list. Use short-lived server certificates from the internal CA, so that a compromised certificate expires soon |
+| 12.3.5 Strong authentication between services | L3 | Shared | Credentials per part; short-lived credentials where the store offers them; TLS client certificates for PostgreSQL and MySQL (`<prefix>_CLIENT_CERT_FILE`, `<prefix>_CLIENT_KEY_FILE`, from 0.1.0-beta.13) |
 | 12.1.3, 12.1.5, 12.2.1–12.2.2, 12.3.3 | L1–L3 | Application | The application's own services and endpoints |
 
 **V13 Configuration**
@@ -196,7 +196,7 @@ Each requirement of [OWASP ASVS 5.0.0](https://owasp.org/www-project-application
 | 16.2.1 Log metadata | L2 | Library | Audit events record actor, time, object and change |
 | 16.2.4 Common log format | L2 | Library | JSON lines on standard error; audit events in tables |
 | 16.2.5 Sensitive data in logs | L2 | Library | No key material or plaintext in errors or logs (S4) |
-| 16.3.3, 16.3.4 Security events and control failures | L2 | Shared | Key and policy changes are audited; a failed verification or backend failure is returned with its reason, and the application logs and alerts on it (an event hook is planned) |
+| 16.3.3, 16.3.4 Security events and control failures | L2 | Shared | Key and policy changes are audited; a failed verification or backend failure is returned with its reason; failure counts by reason and operation (`security_counts`, from 0.1.0-beta.13) for the application to export to its monitoring and alert on |
 | 16.4.1 Log injection | L2 | Library | Lines are JSON-encoded; recorded names refuse control characters |
 | 16.4.2 Logs protected from change | L2 | Library | Hash-chained audit log with signed checkpoints |
 | 16.5.1 Generic error messages | L2 | Library | Uniform external errors (S2) |
@@ -204,7 +204,7 @@ Each requirement of [OWASP ASVS 5.0.0](https://owasp.org/www-project-application
 | 16.5.4 Last-resort error handler | L3 | Library | No panics in library code; any unwinding is caught at the C ABI |
 | 16.2.2, 16.2.3, 16.3.1, 16.3.2, 16.4.3 | L2 | Application | Authentication, authorisation, time sources and log shipping |
 
-**V8 Authorization:** 8.3.2 (changes take effect at once) is Shared: a key revoked or erased reaches running engines when their cached key expires (`cache.key_ttl_seconds`, default 300 seconds); an invalidation signal is planned.
+**V8 Authorization:** 8.3.2 (changes take effect at once) is Shared: a key revoked or erased reaches running engines when their cached key expires (`cache.key_ttl_seconds`, default 300 seconds); from 0.1.0-beta.13, at once when the application calls `invalidate_keys`, or within `cache.revocation_check_seconds` when the key change check is on.
 
 **V5 File Handling:** 5.1.1 and 5.2.1 (documented and enforced size limits) are met by the library for protected files (chunk and footer limits); the rest is the application's. **V1–V4, V6–V10 and V17** (encoding, validation, web front end, APIs, authentication, sessions, authorisation, tokens, OAuth, WebRTC) are the application's.
 
@@ -307,5 +307,5 @@ A personal open-source project: these are aims, not guarantees, and there is no 
 Tracked in the [project status and roadmap](project-status.md):
 * Signed policy data packs and signed library releases.
 * DAST against the sample applications.
-* ASVS items marked Gap or planned in Section 4.2: certificate revocation lists, TLS client certificates for databases, an event hook for failed verifications, and an invalidation signal for revoked keys.
+* ASVS 12.1.4: no certificate revocation lists for the library's connections (the MySQL and HTTP clients offer none); short-lived server certificates are the mitigation.
 * Java package (pre-release), against Section 6: handles a program never closes are closed by a `java.lang.ref.Cleaner`, which runs on one JVM daemon thread (IX: the library starts no other threads); on Windows the packaged native library is extracted once per version to the user's temporary folder and reused, as a loaded DLL cannot be deleted (VI).

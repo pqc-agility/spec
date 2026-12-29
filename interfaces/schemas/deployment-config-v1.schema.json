@@ -65,7 +65,7 @@
         "kind": { "enum": ["postgresql", "mysql", "mariadb"] },
         "env_prefix": {
           "$ref": "#/$defs/env_prefix",
-          "description": "Connection settings from {prefix}_HOST, _PORT, _DATABASE, _USER, _PASSWORD_FILE (preferred) or _PASSWORD, _ACTOR_ID, _APP_SCHEMA, _KEYS_SCHEMA, _SUBJECT_SCHEMA, _REQUIRE_TLS, _CA_FILE, _POOL_MAX, _TIMEOUT_MS."
+          "description": "Connection settings from {prefix}_HOST, _PORT, _DATABASE, _USER, _PASSWORD_FILE (preferred) or _PASSWORD, _ACTOR_ID, _APP_SCHEMA, _KEYS_SCHEMA, _SUBJECT_SCHEMA, _REQUIRE_TLS, _CA_FILE, _CLIENT_CERT_FILE and _CLIENT_KEY_FILE (a TLS client certificate, both or neither), _POOL_MAX, _TIMEOUT_MS."
         },
         "authentication": {
           "enum": ["password", "iam_token", "vault_dynamic"], "default": "password",
@@ -132,7 +132,8 @@
     "cache": {
       "type": "object", "additionalProperties": false,
       "properties": {
-        "key_ttl_seconds": { "type": "integer", "minimum": 0, "maximum": 86400, "default": 300, "description": "Lifetime of resolved keys in process memory; 0 disables the cache." }
+        "key_ttl_seconds": { "type": "integer", "minimum": 0, "maximum": 86400, "default": 300, "description": "Lifetime of resolved keys in process memory; 0 disables the cache." },
+        "revocation_check_seconds": { "type": "integer", "minimum": 1, "maximum": 86400, "description": "Key change check (from 0.1.0-beta.13): within the first call after each interval, the engine asks the database which key labels and counterparties changed and drops their cached keys. Unset: off." }
       }
     },
     "subject_values": {
