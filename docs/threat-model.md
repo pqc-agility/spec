@@ -1,7 +1,7 @@
 # Threat model
 
 Status: draft for the expert review (Road to 1.0, step 4), 2026-12-29. It covers PQC Agility as
-built today (Rust core `0.1.0-beta.12`, the C ABI and the Python, PHP, Node.js and Java packages).
+built today (Rust core `0.1.0-beta.13`, the C ABI and the Python, PHP, Node.js and Java packages).
 
 The product-level model is [Blueprint v8.2, Section 3](pqc_cryptographic_agility_architecture_blueprint_v8_2.md#3-threat-model):
 assets, trust boundaries, adversaries and what is out of scope. This document makes it concrete
@@ -126,6 +126,10 @@ import, policy packs, text decoding and the C ABI).
   * a partner acting within its own registered keys;
   * traffic metadata (timing, sizes, endpoints);
   * a partner key imported without confirming its fingerprint (A8);
+  * within one organization, the parts that send and receive share a deployment's keys; the sending
+    part loads only its signing key and the receiver's public key, and the receiving part only its
+    decapsulation key and the sender's public key (from 0.1.0-beta.13), so the secrets store's
+    policy can keep each part's private key from the other (A2);
   * replay after a failover to a database without the replay table's recent rows: the table must
     be replicated with the rest. A message identifier is kept until the message is no longer
     fresh, counted from the later of its arrival and its timestamp.
