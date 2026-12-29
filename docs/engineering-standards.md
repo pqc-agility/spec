@@ -204,7 +204,7 @@ Each requirement of [OWASP ASVS 5.0.0](https://owasp.org/www-project-application
 | 16.5.4 Last-resort error handler | L3 | Library | No panics in library code; any unwinding is caught at the C ABI |
 | 16.2.2, 16.2.3, 16.3.1, 16.3.2, 16.4.3 | L2 | Application | Authentication, authorisation, time sources and log shipping |
 
-**V8 Authorization:** 8.3.2 (changes take effect at once) is Shared: a key revoked or erased reaches running engines when their cached key expires (`cache.key_ttl_seconds`, default 300 seconds); from 0.1.0-beta.13, at once when the application calls `invalidate_keys`, or, for key and partner changes recorded by the library (not erasures, and not rows changed by hand without `last_updated_datetime_epoch`), within `cache.revocation_check_seconds` when the key change check is on.
+**V8 Authorization:** 8.3.2 (changes take effect at once) is Library from 0.1.0-beta.13: before every operation each engine reads the audit chain head and the erasure counter (`cache.key_change_check`, on by default) and drops the keys changed since, so a key revoked, a partner suspended, or a person erased through the library is refused by every engine from its next operation. Changes made by hand in SQL bypass the audit chain and are not seen; with the check off, a change waits for the key cache lifetime (`cache.key_ttl_seconds`, per label `cache.key_ttl_seconds_by_label`) or for `invalidate_keys`.
 
 **V5 File Handling:** 5.1.1 and 5.2.1 (documented and enforced size limits) are met by the library for protected files (chunk and footer limits); the rest is the application's. **V1–V4, V6–V10 and V17** (encoding, validation, web front end, APIs, authentication, sessions, authorisation, tokens, OAuth, WebRTC) are the application's.
 

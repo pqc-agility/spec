@@ -100,26 +100,33 @@ interface IKeyResolver {                           // cached; synchronous and as
 }
 // Unwrapped subject keys (Mode C) are cached for the same lifetime, at most 10,000 per engine (the
 // oldest dropped first); an expired key is removed, not kept. An erasure run by this engine drops
-// the subject's keys at once. An erasure run elsewhere (the erasure part, or another engine) reaches
-// a running engine when its cached key expires: within key_cache_ttl_seconds.
+// the subject's keys at once; one run elsewhere reaches a running engine at its next operation when
+// the key change check is on (below), otherwise when its cached key expires.
 // Wire envelopes cache, for the same lifetime: this deployment's signing and recipient keys (each
 // secrets-store load happens once per lifetime), counterparty records, wire channel policies, and
 // partners' current key versions and registered keys. Only existing records are cached; the replay
 // store never is. Suspending a partner, registering or revoking its keys, or changing a policy takes
 // effect within the lifetime, or at once through the engine's invalidateCounterparty(counterpartyId)
 // or clearWireCache().
-// A key revoked, disabled, or destroyed elsewhere reaches a running engine (from 0.1.0-beta.13):
-// at once through invalidateKeys(keyLabel?, orgId?) (every cached key without keyLabel; every
-// version of the label, of one organization when orgId is given, including partner and subject keys
-// of the label), called when the application learns of the change; or within about
-// key_change_check_seconds when the key change check is on: within the first public operation after
-// each interval, before a key is used, the engine reads IKeyMetadataRepository.keyChangesSince(t),
-// with t the start of the last successful check less 120 seconds for other hosts' clocks, and drops
-// the cached keys of each label and counterparty returned. No background thread; of concurrent
-// calls one runs the check; a failed check is counted (operation key_change_check) and does not
-// fail the operation; otherwise, within key_cache_ttl_seconds. A key loaded while an invalidation
-// ran is used for that call but not cached. Erasures are not reported by the check (the erasing
-// host's application calls invalidateKeys on the others if it must take effect at once).
+// Key change check (from 0.1.0-beta.13; key_change_check, on by default with database stores):
+// before every public operation, before a key is used, the engine reads
+// IKeyMetadataRepository.changeMarks(): the audit chain's head, which every key, partner, and policy
+// change made through the provisioning service moves in the same transaction under the head's row
+// lock (so in commit order), and the erasure counter, which every deletion of subject keys moves in
+// its transaction. When the head moved, changesAfter(lastSeenHead) follows the chain to the new head
+// and the engine drops what each entry makes stale: the keys of its label (of its organization),
+// a counterparty's records and keys, the wire policies; when the chain no longer leads to the head
+// (a restore) or holds more than 500 entries, every cached key. When the erasure counter moved, the
+// cached subject keys. So a change committed before an operation starts is seen by it, on every
+// engine; no thread, interval, or clock is involved. The marks are recorded only after the keys are
+// dropped. When the marks cannot be read, cached keys keep serving and the failure is counted
+// (operation key_change_check); the operation goes ahead. A key loaded while an invalidation ran
+// is used for that call but not cached. Rows changed outside the provisioning service (by hand in
+// SQL) are neither audited nor seen. invalidateKeys(keyLabel?, orgId?) drops cached keys at once
+// (every key without keyLabel; every version of the label, of one organization when orgId is
+// given, including partner and subject keys of the label), for an application that learns of a
+// change some other way. The key cache lifetime (key_cache_ttl_seconds, per label
+// key_cache_ttl_seconds_by_label) then bounds how long unwrapped keys stay in memory.
 // The engine chooses the binding: to write, the label's current active version
 // (IKeyMetadataRepository.currentVersion); to read, the binding the stored value carries, which must
 // belong to the field policy's key_label. A deployment that may only write (Mode B) has no
@@ -458,9 +465,11 @@ interface IKeyMetadataRepository {                 // MySQL: message_encryption_
   findCounterpartyByPartnerOrg(orgId?: Uuid, partnerOrgId: Uuid) -> Counterparty?   // sender_org_id / receiver_org_id in WIRE:v1
   currentVersion(keyLabel: String, orgId?: Uuid) -> UInt32                 // status active
   usableVersions(keyLabel: String, orgId?: Uuid) -> List<UInt32>           // active + verify_decrypt_only
-  keyChangesSince(epochMs: UInt64) -> KeyChanges   // (orgId, keyLabel) of key rows, and counterparties (with
-                                                   // their key rows), whose last_updated_datetime_epoch, or
-                                                   // created_datetime_epoch when unset, >= epochMs
+  changeMarks() -> ChangeMarks                     // {chainHead: audit_chain_head.last_row_hash,
+                                                   //  erasures: data_subject_erasure_head.erasure_count}
+  changesAfter(afterHash: String, limit: UInt32) -> List<KeyChange>   // audit-chain entries after afterHash,
+                                                   // oldest first: {rowHash, orgId?, keyLabel?, targetTable?,
+                                                   // targetId?}; empty when afterHash is not in the chain
   // provisioning-only (separate credential):
   insertKeyVersionSet(enc: EncryptionKeyMetadata, sig: SignatureKeyMetadata, bi?: BlindIndexKeyMetadata)   // one transaction
   updateStatus(binding: KeyBinding, status: KeyStatus)
@@ -805,7 +814,8 @@ Every other request goes to the core unchanged, so its answer is the same in eve
 | `profile` | `production`, `development` | `production` | Section 8.2 (refuses `dev_database_table` in production) |
 | `allow_key_destruction` | `true`, `false` | `false` | Section 8.2 |
 | `key_cache_ttl_seconds` | integer | 300 | Section 8.2 |
-| `key_change_check_seconds` | integer 1 to 86400, or unset | unset (off) | Section 1 (`IKeyResolver` notes); configuration `cache.revocation_check_seconds` |
+| `key_cache_ttl_seconds_by_label` | map of key label to 0 to 86400 | empty | Section 1 (`IKeyResolver` notes); configuration `cache.key_ttl_seconds_by_label` |
+| `key_change_check` | `every_operation` or `off` | `every_operation` with database stores | Section 1 (`IKeyResolver` notes); configuration `cache.key_change_check` |
 | `replay_window_seconds` | integer | 300 (per wire policy) | Section 9.5 |
 
 ---

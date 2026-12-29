@@ -106,8 +106,10 @@ import, policy packs, text decoding and the C ABI).
   * a copy of the wrapped key taken before erasure, together with the key-encryption key, can
     still open values: backups of the subject-key table, and older versions of a Transit or KMS
     key-encryption key that can still unwrap, last as long as they are kept;
-  * an engine in another process keeps an unwrapped subject key for up to
-    `cache.key_ttl_seconds` after the erasure (at most 10,000 keys per engine).
+  * an engine in another process keeps an unwrapped subject key until its next operation (the
+    key change check, on by default), or, with the check off, for up to `cache.key_ttl_seconds`
+    after the erasure (at most 10,000 keys per engine); an operation already running when the
+    erasure commits finishes with the key it holds.
 
 ### 3.4 Messages between organizations (`WIRE:v1`)
 

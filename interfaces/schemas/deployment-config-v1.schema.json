@@ -132,8 +132,9 @@
     "cache": {
       "type": "object", "additionalProperties": false,
       "properties": {
-        "key_ttl_seconds": { "type": "integer", "minimum": 0, "maximum": 86400, "default": 300, "description": "Lifetime of resolved keys in process memory; 0 disables the cache." },
-        "revocation_check_seconds": { "type": "integer", "minimum": 1, "maximum": 86400, "description": "Key change check (from 0.1.0-beta.13): within the first call after each interval, the engine asks the database which key labels and counterparties changed and drops their cached keys. Unset: off." }
+        "key_ttl_seconds": { "type": "integer", "minimum": 0, "maximum": 86400, "default": 300, "description": "How long unwrapped keys may stay in process memory (a security setting); 0 disables the cache." },
+        "key_ttl_seconds_by_label": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 86400 }, "description": "Per key label, overriding key_ttl_seconds: seconds for the most sensitive content, minutes for the rest (from 0.1.0-beta.13)." },
+        "key_change_check": { "enum": ["every_operation", "off"], "default": "every_operation", "description": "Before every operation the engine reads the audit chain head and the erasure counter (one small query) and drops the cached keys changed since; a change committed before an operation starts is seen by it (from 0.1.0-beta.13). Needs the table data_subject_erasure_head (upgrade 2026-12-erasure-head)." }
       }
     },
     "subject_values": {

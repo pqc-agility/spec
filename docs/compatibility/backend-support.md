@@ -35,7 +35,7 @@ When an adapter meets an unsupported backend, it fails at startup or at the firs
 | Verified TLS to the database | Supported; required in the production profile | Supported; required in the production profile | Supported; required in the production profile |
 | Post-quantum hybrid TLS (`X25519MLKEM768`) | The library offers it first; the server must also offer it (OpenSSL 3.5 or later on the server) | Same | Same |
 | TLS client certificate (`<prefix>_CLIENT_CERT_FILE`, `_CLIENT_KEY_FILE`; from 0.1.0-beta.13) | Supported, with or without a password (`cert` authentication needs none); tested with PostgreSQL 19.0 | Supported, with the password (`REQUIRE X509`); tested with MySQL 8.4 | Same client as MySQL; not tested |
-| Key change check (`cache.revocation_check_seconds`; from 0.1.0-beta.13) | Supported | Supported | Same queries as MySQL; not tested |
+| Key change check before every operation (`cache.key_change_check`; from 0.1.0-beta.13) | Supported | Supported (recursive query: MySQL 8.0 and later) | Same queries as MySQL; not tested |
 | Certificate revocation list for the server certificate | Not supported: use short-lived server certificates | Not supported: the driver offers no revocation list | Not supported |
 | Short-lived users from Vault or OpenBao (`vault_dynamic`) | Supported (OpenBao database secrets engine) | Supported (OpenBao MySQL plugin) | Not tested |
 | Cloud IAM token sign-in (`iam_token`) | Not supported yet; refused as "not available" | Not supported yet | Not supported yet |
