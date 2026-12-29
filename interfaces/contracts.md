@@ -215,10 +215,14 @@ interface ICryptoAgilityEngine {
   // UUIDv7; chunkSize defaults to 1 MiB (multiple of 16, at most 64 MiB). Opening reads the prefix
   // and footer first (bounded sizes), requires the header's key label to equal keyLabel, verifies
   // file_ds before any chunk, and requires the object to be exactly prefix || chunks || footer || length.
+  // expectedFileId: the application keeps each document's fileId with its reference to the object; an
+  // object with another fileId (another valid file under the same key, or an older version) fails with
+  // context_mismatch after file_ds is verified and before any plaintext is written.
   protectFile(input: Stream, output: Stream, keyLabel: String, orgId?: Uuid, chunkSize?: UInt32) -> FileProtectionResult
-  openFile(object: RangeReader, output: Stream, keyLabel: String, mode: FileVerificationMode) -> FileOpenResult
+  openFile(object: RangeReader, output: Stream, keyLabel: String, mode: FileVerificationMode,
+           expectedFileId?: Uuid) -> FileOpenResult
   openFileRange(object: RangeReader, plaintextOffset: UInt64, length: UInt64, output: Stream,
-                keyLabel: String) -> FileOpenResult    // reads only the chunks the range covers
+                keyLabel: String, expectedFileId?: Uuid) -> FileOpenResult    // reads only the chunks the range covers
 
   // Log fields (Section 9.7)
   protectLogField(logStream: String, fieldName: String, logEventId: Uuid, plaintext: Bytes,
@@ -544,7 +548,8 @@ interface IProviderChain {
 // offers). One row is kept per distinct observation (content_sha256, the SHA-256 of the observation without its
 // time): an unchanged observation only has its time refreshed, at most hourly, so an engine opened per request
 // (PHP-FPM, serverless) adds no rows. A process also skips the write for an hour after recording the same
-// observation of the same database. node_id and language_runtime refuse control and Unicode format characters.
+// observation of the same database. An engine that keeps running records it again on its first call after each
+// day, so it stays within the evaluator's window; a failure there only writes the inventory_not_recorded line. node_id and language_runtime refuse control and Unicode format characters.
 // Rows are self-reported: each runtime account can insert them. The CBOM export and policy evaluation leave out a
 // row whose algorithms_json or connections_json does not parse, so one such row cannot stop them.
 // The inventory is evidence, not a protection: if it cannot be written, the engine still opens and writes one JSON
