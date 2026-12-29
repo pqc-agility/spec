@@ -60,6 +60,7 @@ Use a pattern for a named reason, and name the pattern in the code or the decisi
 | Competing consumers | Several workers share one queue to scale out processing | Order is not kept; handlers must be idempotent |
 | Queue-based load levelling, priority queue | Load arrives in bursts, or some work must go first | Queue depth needs a limit and an alert |
 | Idempotent consumer, idempotency key | A request or message may arrive twice and must take effect once | Keep the keys for longer than retries can last |
+| Dead-letter queue (DLQ) | A message still fails after its limited retries, or cannot be read; it is moved aside, with the reason, so the queue keeps flowing | Someone owns it: alerts on its depth, a way to inspect, fix and replay messages, and a retention limit; messages may carry personal data, so protect them like the main queue |
 | Sequential convoy | Messages of one group (an order, an account) must be handled in order, without blocking other groups | Partition by the group key |
 | Claim check | A message would carry a large payload | The payload store needs its own access control and clean-up |
 | Saga, compensating transaction | One business action spans several services, each with its own data, and needs compensating steps on failure | Compensation is a new action, not a rollback; design it for each step |
