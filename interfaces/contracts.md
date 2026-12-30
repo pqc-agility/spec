@@ -400,8 +400,11 @@ interface IErasureService {
   // Verifies the ERASURE_EVENT:v1 chain (Section 4.4); fails if an event was changed outside the
   // library or inserted between two others, if a chained event or the head is missing, if the
   // head names another last event, or if the events without hashes differ from the head's record
-  // (from 0.1.0-beta.14).
-  verifyEventChain() -> EventChainReport
+  // (from 0.1.0-beta.14). With `previous`, a report kept from an earlier verification, it also
+  // fails unless previous.lastRowHash is still the hash of event number previous.events (events
+  // removed and the head set back). Fails too if a legal hold record has no hold_placed event, or
+  // a closed one no hold_released event. C library: previous_events and previous_last_row_hash.
+  verifyEventChain(previous?: EventChainReport) -> EventChainReport
 }
 record EventChainReport {                          // keep lastRowHash and events outside the database
   events: UInt64; unchainedBeforeUpgrade: UInt64   // chained events; older events without hashes

@@ -45,4 +45,7 @@ COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."unchained_e
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."unchained_until_epoch" IS 'Newest event_datetime_epoch among those events (0: none); verification refuses an unchained event dated later';
 
 GRANT SELECT ON "security_keys"."data_subject_erasure_chain_head" TO pqca_runtime, pqca_provisioning, pqca_policy_admin, pqca_auditor;
-GRANT SELECT, INSERT, UPDATE ON "security_keys"."data_subject_erasure_chain_head" TO pqca_erasure_operator;
+-- UPDATE only on the columns the library changes, so the record of where the chain began stays as
+-- written (a database that ran an earlier draft of this upgrade holds UPDATE on the whole table).
+REVOKE UPDATE ON "security_keys"."data_subject_erasure_chain_head" FROM pqca_erasure_operator;
+GRANT SELECT, INSERT, UPDATE ("last_erasure_event_id", "last_row_hash", "updated_datetime") ON "security_keys"."data_subject_erasure_chain_head" TO pqca_erasure_operator;

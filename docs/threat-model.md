@@ -123,14 +123,15 @@ import, policy packs, text decoding and the C ABI).
   * someone who can write to the database (the erasure operator's credential, or the schema
     owner) can remove the newest erasure events and set the chain head back to match, add a
     well-formed event at the end (the hash is not keyed), or rebuild the chain: a removal shows
-    only against the last hash and count kept outside the database (the saved hash must stay in
-    the chain), and an addition only once signed checkpoints cover this chain as they cover the
+    only against a report kept outside the database and passed to the next verification
+    (`verifyEventChain(previous)`), and an addition only once signed checkpoints cover this chain as they cover the
     audit log;
-  * the erasure operator's credential can also change the chain head's record of the events
-    written before the chain began, together with an added event without a hash, and can close
-    a hold record directly, without a `hold_released` event: the hold records are not part of
-    the chain, the replay trusts them as stored, and the events show who placed and released
-    each hold through the library;
+  * the erasure operator's credential may update only the columns the library changes (the
+    chain head's last event, hash and time; a hold record's release columns), so the record of
+    where the chain began and who placed a hold stay as written; a hold record inserted or
+    closed directly has no `hold_placed` or `hold_released` event and fails verification. The
+    schema owner's credential can still change everything: the hold records themselves are not
+    part of the chain, and the replay trusts them as stored;
   * the replay compares a key's creation time (the application server's clock) with the
     erasure event's (the erasure service's clock): keep the clocks synchronized;
   * an erasure service of an older library version, still running after the upgrade, writes

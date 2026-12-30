@@ -71,11 +71,13 @@ GRANT INSERT ON `security_keys`.`audit_checkpoints` TO 'pqca_policy_admin';
 GRANT SELECT, DELETE, UPDATE ON `security_subject_keys`.`data_subject_keys` TO 'pqca_erasure_operator';
 GRANT SELECT, INSERT ON `security_keys`.`data_subject_erasure_events` TO 'pqca_erasure_operator';
 GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_erasure_head` TO 'pqca_erasure_operator';
-GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_erasure_chain_head` TO 'pqca_erasure_operator';
+-- The chain head and the hold records: UPDATE only on the columns the library changes, so the
+-- record of where the chain began, and who placed a hold and why, stay as written.
+GRANT SELECT, INSERT, UPDATE (`last_erasure_event_id`, `last_row_hash`, `updated_datetime`) ON `security_keys`.`data_subject_erasure_chain_head` TO 'pqca_erasure_operator';
 GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_retention` TO 'pqca_erasure_operator';
 GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_erasure_requests` TO 'pqca_erasure_operator';
 GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_tombstones` TO 'pqca_erasure_operator';
-GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_legal_holds` TO 'pqca_erasure_operator';
+GRANT SELECT, INSERT, UPDATE (`released_datetime`, `released_datetime_epoch`, `released_by_sm_memb_id`, `release_ref`) ON `security_keys`.`data_subject_legal_holds` TO 'pqca_erasure_operator';
 
 -- Auditor: read-only evidence (no access to subject keys).
 GRANT SELECT ON `security_keys`.* TO 'pqca_auditor';

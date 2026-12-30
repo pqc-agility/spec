@@ -45,4 +45,9 @@ CREATE TABLE IF NOT EXISTS `data_subject_legal_holds` (
     AND (`released_datetime` IS NULL) = (`released_by_sm_memb_id` IS NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='One row per legal hold; released holds stay (no DELETE by grants)';
 
+-- UPDATE only on the release columns, so who placed a hold, when and why stay as written. A
+-- database that ran an earlier draft of this upgrade holds UPDATE on the whole table: granting it
+-- and revoking it again works whether or not it is held, then the columns are granted.
 GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_legal_holds` TO 'pqca_erasure_operator';
+REVOKE UPDATE ON `security_keys`.`data_subject_legal_holds` FROM 'pqca_erasure_operator';
+GRANT UPDATE (`released_datetime`, `released_datetime_epoch`, `released_by_sm_memb_id`, `release_ref`) ON `security_keys`.`data_subject_legal_holds` TO 'pqca_erasure_operator';

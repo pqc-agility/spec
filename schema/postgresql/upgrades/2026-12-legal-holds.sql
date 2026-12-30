@@ -39,4 +39,7 @@ COMMENT ON COLUMN "security_keys"."data_subject_legal_holds"."released_datetime"
 COMMENT ON COLUMN "security_keys"."data_subject_legal_holds"."release_ref" IS 'Authorizing reference of the release; no personal data';
 
 GRANT SELECT ON "security_keys"."data_subject_legal_holds" TO pqca_runtime, pqca_provisioning, pqca_policy_admin, pqca_auditor;
-GRANT SELECT, INSERT, UPDATE ON "security_keys"."data_subject_legal_holds" TO pqca_erasure_operator;
+-- UPDATE only on the release columns, so who placed a hold, when and why stay as written (a
+-- database that ran an earlier draft of this upgrade holds UPDATE on the whole table).
+REVOKE UPDATE ON "security_keys"."data_subject_legal_holds" FROM pqca_erasure_operator;
+GRANT SELECT, INSERT, UPDATE ("released_datetime", "released_datetime_epoch", "released_by_sm_memb_id", "release_ref") ON "security_keys"."data_subject_legal_holds" TO pqca_erasure_operator;

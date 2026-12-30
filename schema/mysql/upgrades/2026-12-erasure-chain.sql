@@ -48,4 +48,9 @@ EXECUTE pqca_upgrade_stmt;
 DEALLOCATE PREPARE pqca_upgrade_stmt;
 SET @pqca_upgrade = NULL;
 
+-- UPDATE only on the columns the library changes. A database that ran an earlier draft of this
+-- upgrade holds UPDATE on the whole table: granting it and revoking it again works whether or not
+-- it is held (REVOKE of a privilege not held fails on MySQL), then the columns are granted.
 GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_erasure_chain_head` TO 'pqca_erasure_operator';
+REVOKE UPDATE ON `security_keys`.`data_subject_erasure_chain_head` FROM 'pqca_erasure_operator';
+GRANT UPDATE (`last_erasure_event_id`, `last_row_hash`, `updated_datetime`) ON `security_keys`.`data_subject_erasure_chain_head` TO 'pqca_erasure_operator';
