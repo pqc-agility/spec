@@ -50,7 +50,7 @@ CREATE TABLE "data_subject_erasure_events" (
   "org_id" uuid DEFAULT NULL,
   "data_subject_id" uuid NOT NULL,
   "key_label" varchar(200) COLLATE "C" DEFAULT NULL,
-  "outcome" text COLLATE "C" NOT NULL CHECK ("outcome" IN ('executed','deferred_legal_hold','hold_released','requested','deferred_retention','retention_set','retention_released','trigger_recorded','cancelled','reinstated')),
+  "outcome" text COLLATE "C" NOT NULL CHECK ("outcome" IN ('executed','deferred_legal_hold','hold_released','requested','deferred_retention','retention_set','retention_released','trigger_recorded','cancelled','reinstated','hold_placed')),
   "request_ref" varchar(200) COLLATE pqca_ci NOT NULL,
   "actor_sm_memb_id" uuid NOT NULL,
   "event_datetime" timestamp(6) NOT NULL,
@@ -61,7 +61,7 @@ COMMENT ON TABLE "security_keys"."data_subject_erasure_events" IS 'Append-only (
 CREATE INDEX "idx_dsee_subject" ON "security_keys"."data_subject_erasure_events" ("data_subject_id");
 CREATE INDEX "idx_dsee_time" ON "security_keys"."data_subject_erasure_events" ("event_datetime");
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."key_label" IS 'NULL = all subject keys of this data subject';
-COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."request_ref" IS 'Authorizing request reference; no personal data';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."request_ref" IS 'Authorizing request reference (for hold_placed, the hold reason); no personal data';
 
 -- -----------------------------------------------------------------------------
 -- Erasure counter (key change check). Moved in the same transaction as every deletion of
