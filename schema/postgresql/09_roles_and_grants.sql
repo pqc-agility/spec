@@ -83,6 +83,7 @@ GRANT SELECT, DELETE, UPDATE ON "security_subject_keys"."data_subject_keys" TO p
 GRANT USAGE ON SCHEMA "security_keys" TO pqca_erasure_operator;
 GRANT SELECT, INSERT ON "security_keys"."data_subject_erasure_events" TO pqca_erasure_operator;
 GRANT SELECT, UPDATE ON "security_keys"."data_subject_erasure_head" TO pqca_erasure_operator;
+GRANT SELECT, UPDATE ON "security_keys"."data_subject_erasure_chain_head" TO pqca_erasure_operator;
 GRANT SELECT, INSERT, UPDATE ON "security_keys"."data_subject_retention" TO pqca_erasure_operator;
 GRANT SELECT, INSERT, UPDATE ON "security_keys"."data_subject_erasure_requests" TO pqca_erasure_operator;
 GRANT SELECT, INSERT, UPDATE ON "security_keys"."data_subject_tombstones" TO pqca_erasure_operator;

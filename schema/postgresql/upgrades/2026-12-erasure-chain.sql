@@ -1,0 +1,41 @@
+-- Upgrade 2026-12 (fifth): the erasure event hash chain (ERASURE_EVENT:v1). Adds prev_row_hash
+-- and row_hash to data_subject_erasure_events, and data_subject_erasure_chain_head. For a database
+-- created before these existed; a new database gets them from 04_erasure.sql and
+-- 09_roles_and_grants.sql. Run as the schema owner, in any order with the other upgrades. Safe to repeat.
+-- The erasure part from 0.1.0-beta.14 on appends to the chain; run this before updating. Events
+-- written before it stay outside the chain: verification counts them and does not check them.
+SET search_path TO "security_keys", public;
+
+ALTER TABLE "data_subject_erasure_events" ADD COLUMN IF NOT EXISTS "prev_row_hash" char(64) COLLATE "C" DEFAULT NULL;
+ALTER TABLE "data_subject_erasure_events" ADD COLUMN IF NOT EXISTS "row_hash" char(64) COLLATE "C" DEFAULT NULL;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uk_dsee_prev'
+                   AND conrelid = '"security_keys"."data_subject_erasure_events"'::regclass) THEN
+    ALTER TABLE "security_keys"."data_subject_erasure_events" ADD CONSTRAINT "uk_dsee_prev" UNIQUE ("prev_row_hash");
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_dsee_chain'
+                   AND conrelid = '"security_keys"."data_subject_erasure_events"'::regclass) THEN
+    ALTER TABLE "security_keys"."data_subject_erasure_events"
+      ADD CONSTRAINT "chk_dsee_chain" CHECK (("prev_row_hash" IS NULL) = ("row_hash" IS NULL));
+  END IF;
+END $$;
+COMMENT ON TABLE "security_keys"."data_subject_erasure_events" IS 'Append-only (grants), hash-chained (ERASURE_EVENT:v1); replayed in UUIDv7 order after any restore of security_subject_keys';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."prev_row_hash" IS 'ERASURE_EVENT:v1 chain: row_hash of the previous event (64 zeros for the first); NULL only for events written before 0.1.0-beta.14';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."row_hash" IS 'SHA-256(prev_row_hash || ERASURE_EVENT:v1 canonical encoding of the event)';
+
+CREATE TABLE IF NOT EXISTS "data_subject_erasure_chain_head" (
+  "chain_name" varchar(64) COLLATE "C" NOT NULL,
+  "last_erasure_event_id" uuid DEFAULT NULL,
+  "last_row_hash" char(64) COLLATE "C" NOT NULL,
+  "updated_datetime" timestamp(6) NOT NULL,
+  PRIMARY KEY ("chain_name")
+);
+COMMENT ON TABLE "security_keys"."data_subject_erasure_chain_head" IS 'Locked with SELECT ... FOR UPDATE while appending an erasure event';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."chain_name" IS 'data_subject_erasure_events';
+
+INSERT INTO "data_subject_erasure_chain_head" ("chain_name", "last_erasure_event_id", "last_row_hash", "updated_datetime") VALUES
+  ('data_subject_erasure_events', NULL, REPEAT('0', 64), (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'))
+ON CONFLICT ("chain_name") DO NOTHING;
+
+GRANT SELECT ON "security_keys"."data_subject_erasure_chain_head" TO pqca_runtime, pqca_provisioning, pqca_policy_admin, pqca_auditor;
+GRANT SELECT, UPDATE ON "security_keys"."data_subject_erasure_chain_head" TO pqca_erasure_operator;

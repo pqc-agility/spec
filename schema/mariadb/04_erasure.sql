@@ -48,10 +48,31 @@ CREATE TABLE `data_subject_erasure_events` (
   `actor_sm_memb_id`       char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `event_datetime`         datetime(6) NOT NULL,
   `event_datetime_epoch`   bigint NOT NULL,
+  `prev_row_hash`          char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'ERASURE_EVENT:v1 chain: row_hash of the previous event (64 zeros for the first); NULL only for events written before 0.1.0-beta.14',
+  `row_hash`               char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'SHA-256(prev_row_hash || ERASURE_EVENT:v1 canonical encoding of the event)',
   PRIMARY KEY (`erasure_event_id`),
+  UNIQUE KEY `uk_dsee_prev` (`prev_row_hash`),
   KEY `idx_dsee_subject` (`data_subject_id`),
-  KEY `idx_dsee_time` (`event_datetime`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only (grants); replayed in UUIDv7 order after any restore of security_subject_keys';
+  KEY `idx_dsee_time` (`event_datetime`),
+  CONSTRAINT `chk_dsee_chain` CHECK ((`prev_row_hash` IS NULL) = (`row_hash` IS NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only (grants), hash-chained (ERASURE_EVENT:v1); replayed in UUIDv7 order after any restore of security_subject_keys';
+
+-- -----------------------------------------------------------------------------
+-- Erasure event chain head (ERASURE_EVENT:v1). Each event's row_hash = SHA-256(prev_row_hash ||
+-- canonical event); UNIQUE (prev_row_hash) keeps the chain linear, and the library appends under
+-- a lock on this row. Changing or deleting an event, or inserting one outside the library, breaks
+-- the chain. Events written before 0.1.0-beta.14 have no hashes and stay outside the chain.
+-- -----------------------------------------------------------------------------
+CREATE TABLE `data_subject_erasure_chain_head` (
+  `chain_name`             varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'data_subject_erasure_events',
+  `last_erasure_event_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `last_row_hash`          char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `updated_datetime`       datetime(6) NOT NULL,
+  PRIMARY KEY (`chain_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Locked with SELECT ... FOR UPDATE while appending an erasure event';
+
+INSERT INTO `data_subject_erasure_chain_head` (`chain_name`, `last_erasure_event_id`, `last_row_hash`, `updated_datetime`)
+VALUES ('data_subject_erasure_events', NULL, REPEAT('0', 64), UTC_TIMESTAMP(6));
 
 -- -----------------------------------------------------------------------------
 -- Erasure counter (key change check). Moved in the same transaction as every deletion of

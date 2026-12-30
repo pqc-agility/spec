@@ -260,6 +260,36 @@ vectors.append({'id': 'audit-chain-001', 'domain': 'AUDIT_EVENT:v1', 'section': 
                 'description': 'Two chained audit events: row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.',
                 'events': chain})
 
+# ERASURE_EVENT:v1 hash chain of data_subject_erasure_events (interfaces/contracts.md, Section 4.4)
+def erasure_fields(e):
+    return [F('domain_tag', 'utf8', 'ERASURE_EVENT:v1'), F('erasure_event_id', 'uuid', e['erasure_event_id']),
+            F('org_id', 'absent') if e['org_id'] is None else F('org_id', 'uuid', e['org_id']),
+            F('data_subject_id', 'uuid', e['data_subject_id']),
+            F('key_label', 'absent') if e['key_label'] is None else F('key_label', 'utf8', e['key_label']),
+            F('outcome', 'utf8', e['outcome']), F('request_ref', 'utf8', e['request_ref']),
+            F('actor_sm_memb_id', 'uuid', e['actor']), F('event_datetime_epoch', 'uint64', e['epoch'])]
+erasure_events = [
+    {'erasure_event_id': '0190f1a2-9100-7a01-8b02-0123456789ab', 'org_id': '0190f1a2-0000-7000-8000-0000000000c1',
+     'data_subject_id': '0190f1a2-0000-7000-8000-0000000000d1', 'key_label': None, 'outcome': 'hold_placed',
+     'request_ref': 'Litigation hold LH-12', 'actor': '0190f1a2-0000-7000-8000-000000000001', 'epoch': '1766016000000'},
+    {'erasure_event_id': '0190f1a2-9100-7a02-8b03-0123456789ab', 'org_id': '0190f1a2-0000-7000-8000-0000000000c1',
+     'data_subject_id': '0190f1a2-0000-7000-8000-0000000000d1', 'key_label': None, 'outcome': 'hold_released',
+     'request_ref': 'LH-12', 'actor': '0190f1a2-0000-7000-8000-000000000001', 'epoch': '1766016000500'},
+    {'erasure_event_id': '0190f1a2-9100-7a03-8b04-0123456789ab', 'org_id': None,
+     'data_subject_id': '0190f1a2-0000-7000-8000-0000000000d2', 'key_label': 'customer-pii', 'outcome': 'executed',
+     'request_ref': 'DSR-2026-0042', 'actor': '0190f1a2-0000-7000-8000-000000000002', 'epoch': '1766016001000'},
+]
+prev = b'\x00' * 32
+erasure_chain = []
+for e in erasure_events:
+    fields = erasure_fields(e)
+    row = hashlib.sha256(prev + canonical(fields)).digest()
+    erasure_chain.append({'fields': fields, 'expected': {'prev_row_hash': prev.hex(), 'row_hash': row.hex()}})
+    prev = row
+vectors.append({'id': 'erasure-chain-001', 'domain': 'ERASURE_EVENT:v1', 'section': 'interfaces/contracts.md 4.4', 'operation': 'erasure_chain_v1',
+                'description': 'Three chained erasure events (a hold placed and released, then an erasure without org_id): row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.',
+                'events': erasure_chain})
+
 def checkpoint_vec(vid, description, checkpoint_id, count, last_hash, last_id):
     fields = [F('domain_tag', 'utf8', 'AUDIT_CHECKPOINT:v1'), F('checkpoint_id', 'uuid', checkpoint_id),
               F('chain_name', 'utf8', 'key_lifecycle_audit_log'), F('event_count', 'uint64', str(count)),

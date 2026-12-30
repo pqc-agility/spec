@@ -55,13 +55,38 @@ CREATE TABLE "data_subject_erasure_events" (
   "actor_sm_memb_id" uuid NOT NULL,
   "event_datetime" timestamp(6) NOT NULL,
   "event_datetime_epoch" bigint NOT NULL,
-  PRIMARY KEY ("erasure_event_id")
+  "prev_row_hash" char(64) COLLATE "C" DEFAULT NULL,
+  "row_hash" char(64) COLLATE "C" DEFAULT NULL,
+  PRIMARY KEY ("erasure_event_id"),
+  CONSTRAINT "uk_dsee_prev" UNIQUE ("prev_row_hash"),
+  CONSTRAINT "chk_dsee_chain" CHECK (("prev_row_hash" IS NULL) = ("row_hash" IS NULL))
 );
-COMMENT ON TABLE "security_keys"."data_subject_erasure_events" IS 'Append-only (grants); replayed in UUIDv7 order after any restore of security_subject_keys';
+COMMENT ON TABLE "security_keys"."data_subject_erasure_events" IS 'Append-only (grants), hash-chained (ERASURE_EVENT:v1); replayed in UUIDv7 order after any restore of security_subject_keys';
 CREATE INDEX "idx_dsee_subject" ON "security_keys"."data_subject_erasure_events" ("data_subject_id");
 CREATE INDEX "idx_dsee_time" ON "security_keys"."data_subject_erasure_events" ("event_datetime");
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."key_label" IS 'NULL = all subject keys of this data subject';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."request_ref" IS 'Authorizing request reference (for hold_placed, the hold reason); no personal data';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."prev_row_hash" IS 'ERASURE_EVENT:v1 chain: row_hash of the previous event (64 zeros for the first); NULL only for events written before 0.1.0-beta.14';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."row_hash" IS 'SHA-256(prev_row_hash || ERASURE_EVENT:v1 canonical encoding of the event)';
+
+-- -----------------------------------------------------------------------------
+-- Erasure event chain head (ERASURE_EVENT:v1). Each event's row_hash = SHA-256(prev_row_hash ||
+-- canonical event); UNIQUE (prev_row_hash) keeps the chain linear, and the library appends under
+-- a lock on this row. Changing or deleting an event, or inserting one outside the library, breaks
+-- the chain. Events written before 0.1.0-beta.14 have no hashes and stay outside the chain.
+-- -----------------------------------------------------------------------------
+CREATE TABLE "data_subject_erasure_chain_head" (
+  "chain_name" varchar(64) COLLATE "C" NOT NULL,
+  "last_erasure_event_id" uuid DEFAULT NULL,
+  "last_row_hash" char(64) COLLATE "C" NOT NULL,
+  "updated_datetime" timestamp(6) NOT NULL,
+  PRIMARY KEY ("chain_name")
+);
+COMMENT ON TABLE "security_keys"."data_subject_erasure_chain_head" IS 'Locked with SELECT ... FOR UPDATE while appending an erasure event';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."chain_name" IS 'data_subject_erasure_events';
+
+INSERT INTO "data_subject_erasure_chain_head" ("chain_name", "last_erasure_event_id", "last_row_hash", "updated_datetime") VALUES
+  ('data_subject_erasure_events', NULL, REPEAT('0', 64), (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'));
 
 -- -----------------------------------------------------------------------------
 -- Erasure counter (key change check). Moved in the same transaction as every deletion of

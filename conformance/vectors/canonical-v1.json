@@ -1187,6 +1187,171 @@
       ]
     },
     {
+      "id": "erasure-chain-001",
+      "domain": "ERASURE_EVENT:v1",
+      "section": "interfaces/contracts.md 4.4",
+      "operation": "erasure_chain_v1",
+      "description": "Three chained erasure events (a hold placed and released, then an erasure without org_id): row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.",
+      "events": [
+        {
+          "fields": [
+            {
+              "name": "domain_tag",
+              "type": "utf8",
+              "value": "ERASURE_EVENT:v1"
+            },
+            {
+              "name": "erasure_event_id",
+              "type": "uuid",
+              "value": "0190f1a2-9100-7a01-8b02-0123456789ab"
+            },
+            {
+              "name": "org_id",
+              "type": "uuid",
+              "value": "0190f1a2-0000-7000-8000-0000000000c1"
+            },
+            {
+              "name": "data_subject_id",
+              "type": "uuid",
+              "value": "0190f1a2-0000-7000-8000-0000000000d1"
+            },
+            {
+              "name": "key_label",
+              "type": "absent"
+            },
+            {
+              "name": "outcome",
+              "type": "utf8",
+              "value": "hold_placed"
+            },
+            {
+              "name": "request_ref",
+              "type": "utf8",
+              "value": "Litigation hold LH-12"
+            },
+            {
+              "name": "actor_sm_memb_id",
+              "type": "uuid",
+              "value": "0190f1a2-0000-7000-8000-000000000001"
+            },
+            {
+              "name": "event_datetime_epoch",
+              "type": "uint64",
+              "value": "1766016000000"
+            }
+          ],
+          "expected": {
+            "prev_row_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "row_hash": "ac653d061707cd4f6fb54f097de5834f6b5b7c0084dc8138694fc9b547e708d8"
+          }
+        },
+        {
+          "fields": [
+            {
+              "name": "domain_tag",
+              "type": "utf8",
+              "value": "ERASURE_EVENT:v1"
+            },
+            {
+              "name": "erasure_event_id",
+              "type": "uuid",
+              "value": "0190f1a2-9100-7a02-8b03-0123456789ab"
+            },
+            {
+              "name": "org_id",
+              "type": "uuid",
+              "value": "0190f1a2-0000-7000-8000-0000000000c1"
+            },
+            {
+              "name": "data_subject_id",
+              "type": "uuid",
+              "value": "0190f1a2-0000-7000-8000-0000000000d1"
+            },
+            {
+              "name": "key_label",
+              "type": "absent"
+            },
+            {
+              "name": "outcome",
+              "type": "utf8",
+              "value": "hold_released"
+            },
+            {
+              "name": "request_ref",
+              "type": "utf8",
+              "value": "LH-12"
+            },
+            {
+              "name": "actor_sm_memb_id",
+              "type": "uuid",
+              "value": "0190f1a2-0000-7000-8000-000000000001"
+            },
+            {
+              "name": "event_datetime_epoch",
+              "type": "uint64",
+              "value": "1766016000500"
+            }
+          ],
+          "expected": {
+            "prev_row_hash": "ac653d061707cd4f6fb54f097de5834f6b5b7c0084dc8138694fc9b547e708d8",
+            "row_hash": "8eb39bccdc63dfaf737bb9104f8d10385facb3c440164b0f6647bfa3c8b22ae8"
+          }
+        },
+        {
+          "fields": [
+            {
+              "name": "domain_tag",
+              "type": "utf8",
+              "value": "ERASURE_EVENT:v1"
+            },
+            {
+              "name": "erasure_event_id",
+              "type": "uuid",
+              "value": "0190f1a2-9100-7a03-8b04-0123456789ab"
+            },
+            {
+              "name": "org_id",
+              "type": "absent"
+            },
+            {
+              "name": "data_subject_id",
+              "type": "uuid",
+              "value": "0190f1a2-0000-7000-8000-0000000000d2"
+            },
+            {
+              "name": "key_label",
+              "type": "utf8",
+              "value": "customer-pii"
+            },
+            {
+              "name": "outcome",
+              "type": "utf8",
+              "value": "executed"
+            },
+            {
+              "name": "request_ref",
+              "type": "utf8",
+              "value": "DSR-2026-0042"
+            },
+            {
+              "name": "actor_sm_memb_id",
+              "type": "uuid",
+              "value": "0190f1a2-0000-7000-8000-000000000002"
+            },
+            {
+              "name": "event_datetime_epoch",
+              "type": "uint64",
+              "value": "1766016001000"
+            }
+          ],
+          "expected": {
+            "prev_row_hash": "8eb39bccdc63dfaf737bb9104f8d10385facb3c440164b0f6647bfa3c8b22ae8",
+            "row_hash": "2b6a6fc7992c31037334afdec912cb1486c2ae30b64de1fcfcdff5b5027fa45b"
+          }
+        }
+      ]
+    },
+    {
       "id": "audit-checkpoint-001",
       "domain": "AUDIT_CHECKPOINT:v1",
       "section": "interfaces/contracts.md 4.5",

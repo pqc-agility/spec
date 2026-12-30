@@ -378,9 +378,14 @@ interface IErasureService {
                                                    // then clears those blind indexes and its own mapping data
   cancelErasureRequest(requestId: Uuid, reason: String, actor: ActorContext)
   reinstate(orgId?: Uuid, dataSubjectId: Uuid, keyLabel: String, actor: ActorContext)   // lifts a tombstone
-  // Re-applies erasure events recorded after a backup was taken; run after any restore.
+  // Re-applies erasure events recorded after a backup was taken; run after any restore. Also
+  // deletes any subject key that still has a tombstone (from 0.1.0-beta.14).
   replayErasureEvents(since: Instant, actor: ActorContext) -> UInt64
+  // Verifies the ERASURE_EVENT:v1 chain (Section 4.4); fails if an event was changed, removed or
+  // inserted outside the library (from 0.1.0-beta.14).
+  verifyEventChain() -> EventChainReport
 }
+record EventChainReport { events: UInt64; unchainedBeforeUpgrade: UInt64 }   // chained events; older events without hashes
 union RetentionRule { until(date: Date) | afterTrigger(triggerName: String, days: UInt32) }
 record ErasureDecision { requestId: Uuid; erased: List<String>; deferred: List<Deferral> }
 record ErasedLabel { requestId: Uuid; orgId?: Uuid; dataSubjectId: Uuid; keyLabel: String }
@@ -717,6 +722,8 @@ enum ChangeType { insert | update | delete }
 `row_hash = SHA-256(prev_row_hash || AUDIT_EVENT:v1 input)`, where `prev_row_hash` is the previous row's 32-byte hash (32 zero bytes for the first row; the chain order is defined by these links, not by a sequence number) and the input is the canonical encoding (Blueprint Section 9.1) of: `AUDIT_EVENT:v1`, `audit_event_id`, `event_type`, `org_id`, `key_label`, `key_version` (`uint32`, zero-length if absent), `target_table`, `target_id`, `old_value`, `new_value`, `request_ref`, `details_json` (UTF-8 exactly as stored), `actor_sm_memb_id`, `event_datetime_epoch` (`uint64`). Hashes are stored as lowercase hex. The chain detects modification of past events. On its own it does not stop someone who can write to the database from rebuilding the whole chain after a change; signed checkpoints (Section 4.5) do.
 
 `details_json` enters the input in its canonical form: RFC 8785 (JSON Canonicalization Scheme) with numbers restricted to integers, so every database that preserves JSON values reproduces it (vector `audit-details-jcs-001`). Details never contain key material or personal data.
+
+Erasure events (`data_subject_erasure_events`, from 0.1.0-beta.14) form a second chain with the same construction: `row_hash = SHA-256(prev_row_hash || ERASURE_EVENT:v1 input)`, where the input is the canonical encoding of `ERASURE_EVENT:v1`, `erasure_event_id`, `org_id`, `data_subject_id`, `key_label` (zero-length if absent, as `org_id`), `outcome`, `request_ref`, `actor_sm_memb_id`, `event_datetime_epoch` (`uint64`) (vector `erasure-chain-001`). The erasure part appends under a lock on `data_subject_erasure_chain_head` and records the last event there. `verifyEventChain` follows the links from 32 zero bytes, recomputes every hash, and requires the last one to match the head. Events written before the upgrade that added the chain have no hashes: they are counted (`unchainedBeforeUpgrade`) and not checked, and one whose identifier (UUIDv7, so by time) is later than the first chained event fails verification, since the library writes no such event. A fresh database has none. As with the audit log, someone who can write to the database can rebuild the chain; copy the head outside the database to detect that.
 
 ### 4.5 Signed Audit Checkpoints
 A checkpoint records the chain at one point and is signed with a key the database cannot use, so a rebuilt chain cannot be given a matching checkpoint. The signed input is the canonical encoding (Blueprint Section 9.1) of: `AUDIT_CHECKPOINT:v1`, `checkpoint_id` (UUIDv7, Section 8.1 identifier rules), `chain_name`, `event_count` (`uint64`: events up to and including the last one), `last_row_hash` (32 bytes), `last_audit_event_id` (zero-length for an empty chain), `created_epoch_ms` (`uint64`), `signature_algorithm`, `signer_key_id` (vector `audit-checkpoint-001`). The signature is `ML-DSA-65` (FIPS 204, pure, empty context) over that input; the input is far below the 4 KB raw-message limit of AWS KMS.
