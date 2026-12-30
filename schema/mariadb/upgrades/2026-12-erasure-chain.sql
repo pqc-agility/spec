@@ -11,7 +11,7 @@ SET @pqca_upgrade = IF(
   (SELECT COUNT(*) FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = 'security_keys' AND TABLE_NAME = 'data_subject_erasure_events'
       AND COLUMN_NAME = 'row_hash') = 0,
-  'ALTER TABLE `data_subject_erasure_events` ADD COLUMN `prev_row_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT ''ERASURE_EVENT:v1 chain: row_hash of the previous event (64 zeros for the first); NULL only for events written before 0.1.0-beta.14'' AFTER `event_datetime_epoch`, ADD COLUMN `row_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT ''SHA-256(prev_row_hash || ERASURE_EVENT:v1 canonical encoding of the event)'' AFTER `prev_row_hash`, ADD UNIQUE KEY `uk_dsee_prev` (`prev_row_hash`), ADD CONSTRAINT `chk_dsee_chain` CHECK ((`prev_row_hash` IS NULL) = (`row_hash` IS NULL)), COMMENT ''Append-only (grants), hash-chained (ERASURE_EVENT:v1); replayed in UUIDv7 order after any restore of security_subject_keys''',
+  'ALTER TABLE `data_subject_erasure_events` ADD COLUMN `prev_row_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT ''ERASURE_EVENT:v1 chain: row_hash of the previous event (64 zeros for the first); NULL only for events written before 0.1.0-beta.14'' AFTER `event_datetime_epoch`, ADD COLUMN `row_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT ''SHA-256(prev_row_hash || ERASURE_EVENT:v1 canonical encoding of the event)'' AFTER `prev_row_hash`, ADD UNIQUE KEY `uk_dsee_prev` (`prev_row_hash`), ADD CONSTRAINT `chk_dsee_chain` CHECK ((`prev_row_hash` IS NULL) = (`row_hash` IS NULL)), COMMENT ''Append-only (grants), hash-chained (ERASURE_EVENT:v1); replayed in event-time order after any restore of security_subject_keys''',
   'DO 0');
 PREPARE pqca_upgrade_stmt FROM @pqca_upgrade;
 EXECUTE pqca_upgrade_stmt;
@@ -30,9 +30,23 @@ CREATE TABLE IF NOT EXISTS `data_subject_erasure_chain_head` (
   `last_erasure_event_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `last_row_hash`          char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `updated_datetime`       datetime(6) NOT NULL,
+  `unchained_event_count`  bigint NOT NULL DEFAULT 0 COMMENT 'Events without hashes (written before the chain began) when the library created this row; verification requires the same count',
+  `unchained_until_epoch`  bigint NOT NULL DEFAULT 0 COMMENT 'Newest event_datetime_epoch among those events (0: none); verification refuses an unchained event dated later',
   PRIMARY KEY (`data_subject_erasure_chain_head_id`),
   UNIQUE KEY `uk_dsech_name` (`chain_name`),
   CONSTRAINT `chk_dsech_id` CHECK ((`data_subject_erasure_chain_head_id` REGEXP '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='One row, created by the library at the first erasure event (no row: the chain is empty); locked with SELECT ... FOR UPDATE while appending';
+
+-- A chain head created before these two columns existed (development databases only).
+SET @pqca_upgrade = IF(
+  (SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = 'security_keys' AND TABLE_NAME = 'data_subject_erasure_chain_head'
+      AND COLUMN_NAME = 'unchained_event_count') = 0,
+  'ALTER TABLE `data_subject_erasure_chain_head` ADD COLUMN `unchained_event_count` bigint NOT NULL DEFAULT 0 COMMENT ''Events without hashes (written before the chain began) when the library created this row; verification requires the same count'' AFTER `updated_datetime`, ADD COLUMN `unchained_until_epoch` bigint NOT NULL DEFAULT 0 COMMENT ''Newest event_datetime_epoch among those events (0: none); verification refuses an unchained event dated later'' AFTER `unchained_event_count`',
+  'DO 0');
+PREPARE pqca_upgrade_stmt FROM @pqca_upgrade;
+EXECUTE pqca_upgrade_stmt;
+DEALLOCATE PREPARE pqca_upgrade_stmt;
+SET @pqca_upgrade = NULL;
 
 GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_erasure_chain_head` TO 'pqca_erasure_operator';

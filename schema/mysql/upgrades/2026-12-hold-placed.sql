@@ -5,5 +5,5 @@
 USE `security_keys`;
 
 ALTER TABLE `data_subject_erasure_events`
-  MODIFY `outcome` enum('executed','deferred_legal_hold','hold_released','requested','deferred_retention','retention_set','retention_released','trigger_recorded','cancelled','reinstated','hold_placed') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  MODIFY `request_ref` varchar(200) NOT NULL COMMENT 'Authorizing request reference (for hold_placed, the hold reason); no personal data';
+  MODIFY `outcome` enum('executed','deferred_legal_hold','hold_released','requested','deferred_retention','retention_set','retention_released','trigger_recorded','cancelled','reinstated','hold_placed','replayed') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  MODIFY `request_ref` varchar(200) NOT NULL COMMENT 'Authorizing request reference (for hold_placed, the hold reason; for replayed, the replay with its since time); no personal data';

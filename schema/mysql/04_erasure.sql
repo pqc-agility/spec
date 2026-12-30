@@ -43,8 +43,8 @@ CREATE TABLE `data_subject_erasure_events` (
   `data_subject_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL = all subject keys of this data subject',
   `legal_hold_id`          char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'For hold_placed and hold_released: the hold (data_subject_legal_holds); NULL for a release of keys held with no hold record',
-  `outcome`                enum('executed','deferred_legal_hold','hold_released','requested','deferred_retention','retention_set','retention_released','trigger_recorded','cancelled','reinstated','hold_placed') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `request_ref`            varchar(200) NOT NULL COMMENT 'Authorizing request reference (for hold_placed, the hold reason); no personal data',
+  `outcome`                enum('executed','deferred_legal_hold','hold_released','requested','deferred_retention','retention_set','retention_released','trigger_recorded','cancelled','reinstated','hold_placed','replayed') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `request_ref`            varchar(200) NOT NULL COMMENT 'Authorizing request reference (for hold_placed, the hold reason; for replayed, the replay with its since time); no personal data',
   `actor_sm_memb_id`       char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `event_datetime`         datetime(6) NOT NULL,
   `event_datetime_epoch`   bigint NOT NULL,
@@ -55,7 +55,7 @@ CREATE TABLE `data_subject_erasure_events` (
   KEY `idx_dsee_subject` (`data_subject_id`),
   KEY `idx_dsee_time` (`event_datetime`),
   CONSTRAINT `chk_dsee_chain` CHECK ((`prev_row_hash` IS NULL) = (`row_hash` IS NULL))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only (grants), hash-chained (ERASURE_EVENT:v1); replayed in UUIDv7 order after any restore of security_subject_keys';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only (grants), hash-chained (ERASURE_EVENT:v1); replayed in event-time order after any restore of security_subject_keys';
 
 -- -----------------------------------------------------------------------------
 -- Erasure event chain head (ERASURE_EVENT:v1). Each event's row_hash = SHA-256(prev_row_hash ||
@@ -69,6 +69,8 @@ CREATE TABLE `data_subject_erasure_chain_head` (
   `last_erasure_event_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `last_row_hash`          char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `updated_datetime`       datetime(6) NOT NULL,
+  `unchained_event_count`  bigint NOT NULL DEFAULT 0 COMMENT 'Events without hashes (written before the chain began) when the library created this row; verification requires the same count',
+  `unchained_until_epoch`  bigint NOT NULL DEFAULT 0 COMMENT 'Newest event_datetime_epoch among those events (0: none); verification refuses an unchained event dated later',
   PRIMARY KEY (`data_subject_erasure_chain_head_id`),
   UNIQUE KEY `uk_dsech_name` (`chain_name`),
   CONSTRAINT `chk_dsech_id` CHECK (REGEXP_LIKE(`data_subject_erasure_chain_head_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c'))

@@ -51,7 +51,7 @@ CREATE TABLE "data_subject_erasure_events" (
   "data_subject_id" uuid NOT NULL,
   "key_label" varchar(200) COLLATE "C" DEFAULT NULL,
   "legal_hold_id" uuid DEFAULT NULL,
-  "outcome" text COLLATE "C" NOT NULL CHECK ("outcome" IN ('executed','deferred_legal_hold','hold_released','requested','deferred_retention','retention_set','retention_released','trigger_recorded','cancelled','reinstated','hold_placed')),
+  "outcome" text COLLATE "C" NOT NULL CHECK ("outcome" IN ('executed','deferred_legal_hold','hold_released','requested','deferred_retention','retention_set','retention_released','trigger_recorded','cancelled','reinstated','hold_placed','replayed')),
   "request_ref" varchar(200) COLLATE pqca_ci NOT NULL,
   "actor_sm_memb_id" uuid NOT NULL,
   "event_datetime" timestamp(6) NOT NULL,
@@ -62,12 +62,12 @@ CREATE TABLE "data_subject_erasure_events" (
   CONSTRAINT "uk_dsee_prev" UNIQUE ("prev_row_hash"),
   CONSTRAINT "chk_dsee_chain" CHECK (("prev_row_hash" IS NULL) = ("row_hash" IS NULL))
 );
-COMMENT ON TABLE "security_keys"."data_subject_erasure_events" IS 'Append-only (grants), hash-chained (ERASURE_EVENT:v1); replayed in UUIDv7 order after any restore of security_subject_keys';
+COMMENT ON TABLE "security_keys"."data_subject_erasure_events" IS 'Append-only (grants), hash-chained (ERASURE_EVENT:v1); replayed in event-time order after any restore of security_subject_keys';
 CREATE INDEX "idx_dsee_subject" ON "security_keys"."data_subject_erasure_events" ("data_subject_id");
 CREATE INDEX "idx_dsee_time" ON "security_keys"."data_subject_erasure_events" ("event_datetime");
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."key_label" IS 'NULL = all subject keys of this data subject';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."legal_hold_id" IS 'For hold_placed and hold_released: the hold (data_subject_legal_holds); NULL for a release of keys held with no hold record';
-COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."request_ref" IS 'Authorizing request reference (for hold_placed, the hold reason); no personal data';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."request_ref" IS 'Authorizing request reference (for hold_placed, the hold reason; for replayed, the replay with its since time); no personal data';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."prev_row_hash" IS 'ERASURE_EVENT:v1 chain: row_hash of the previous event (64 zeros for the first); NULL only for events written before 0.1.0-beta.14';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."row_hash" IS 'SHA-256(prev_row_hash || ERASURE_EVENT:v1 canonical encoding of the event)';
 
@@ -83,6 +83,8 @@ CREATE TABLE "data_subject_erasure_chain_head" (
   "last_erasure_event_id" uuid DEFAULT NULL,
   "last_row_hash" char(64) COLLATE "C" NOT NULL,
   "updated_datetime" timestamp(6) NOT NULL,
+  "unchained_event_count" bigint NOT NULL DEFAULT 0,
+  "unchained_until_epoch" bigint NOT NULL DEFAULT 0,
   PRIMARY KEY ("data_subject_erasure_chain_head_id"),
   CONSTRAINT "uk_dsech_name" UNIQUE ("chain_name"),
   CONSTRAINT "chk_dsech_id" CHECK (TRUE)
@@ -90,6 +92,8 @@ CREATE TABLE "data_subject_erasure_chain_head" (
 COMMENT ON TABLE "security_keys"."data_subject_erasure_chain_head" IS 'One row, created by the library at the first erasure event (no row: the chain is empty); locked with SELECT ... FOR UPDATE while appending';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."data_subject_erasure_chain_head_id" IS 'Surrogate key; the library finds the row by chain_name';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."chain_name" IS 'data_subject_erasure_events';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."unchained_event_count" IS 'Events without hashes (written before the chain began) when the library created this row; verification requires the same count';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."unchained_until_epoch" IS 'Newest event_datetime_epoch among those events (0: none); verification refuses an unchained event dated later';
 
 
 -- -----------------------------------------------------------------------------

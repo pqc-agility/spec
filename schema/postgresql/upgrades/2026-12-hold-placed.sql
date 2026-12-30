@@ -7,5 +7,5 @@ SET search_path TO "security_keys", public;
 ALTER TABLE "data_subject_erasure_events"
   DROP CONSTRAINT IF EXISTS "data_subject_erasure_events_outcome_check";
 ALTER TABLE "data_subject_erasure_events"
-  ADD CONSTRAINT "data_subject_erasure_events_outcome_check" CHECK ("outcome" IN ('executed','deferred_legal_hold','hold_released','requested','deferred_retention','retention_set','retention_released','trigger_recorded','cancelled','reinstated','hold_placed'));
-COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."request_ref" IS 'Authorizing request reference (for hold_placed, the hold reason); no personal data';
+  ADD CONSTRAINT "data_subject_erasure_events_outcome_check" CHECK ("outcome" IN ('executed','deferred_legal_hold','hold_released','requested','deferred_retention','retention_set','retention_released','trigger_recorded','cancelled','reinstated','hold_placed','replayed'));
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."request_ref" IS 'Authorizing request reference (for hold_placed, the hold reason; for replayed, the replay with its since time); no personal data';

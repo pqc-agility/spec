@@ -101,7 +101,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -127,7 +127,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -202,7 +202,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -228,7 +228,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -254,7 +254,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -329,7 +329,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -355,7 +355,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -381,7 +381,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -456,7 +456,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -482,7 +482,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -508,7 +508,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -584,7 +584,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -724,7 +724,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -750,7 +750,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -825,7 +825,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -851,7 +851,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -877,7 +877,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -952,7 +952,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -978,7 +978,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -1004,7 +1004,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -1079,7 +1079,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -1105,7 +1105,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -1131,7 +1131,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -1207,7 +1207,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_field",
@@ -1371,7 +1371,7 @@
         },
         {
           "error": {
-            "message": "operation failed: decryption_key_missing",
+            "message": "this key set can write values but holds no key to read them",
             "reason": "decryption_key_missing"
           },
           "operation": "open_field",
@@ -1424,7 +1424,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_field",
@@ -1451,7 +1451,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_field",
@@ -1565,7 +1565,7 @@
         },
         {
           "error": {
-            "message": "operation failed: decryption_key_missing",
+            "message": "this key set can write values but holds no key to read them",
             "reason": "decryption_key_missing"
           },
           "operation": "open_field",
@@ -1618,7 +1618,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_field",
@@ -1645,7 +1645,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_field",
@@ -1759,7 +1759,7 @@
         },
         {
           "error": {
-            "message": "operation failed: decryption_key_missing",
+            "message": "this key set can write values but holds no key to read them",
             "reason": "decryption_key_missing"
           },
           "operation": "open_field",
@@ -1812,7 +1812,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_field",
@@ -1839,7 +1839,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_field",
@@ -1953,7 +1953,7 @@
         },
         {
           "error": {
-            "message": "operation failed: decryption_key_missing",
+            "message": "this key set can write values but holds no key to read them",
             "reason": "decryption_key_missing"
           },
           "operation": "open_field",
@@ -2006,7 +2006,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_field",
@@ -2033,7 +2033,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_field",
@@ -2147,7 +2147,7 @@
         },
         {
           "error": {
-            "message": "operation failed: decryption_key_missing",
+            "message": "this key set can write values but holds no key to read them",
             "reason": "decryption_key_missing"
           },
           "operation": "open_field",
@@ -2200,7 +2200,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_field",
@@ -2227,7 +2227,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_field",
@@ -2341,7 +2341,7 @@
         },
         {
           "error": {
-            "message": "operation failed: decryption_key_missing",
+            "message": "this key set can write values but holds no key to read them",
             "reason": "decryption_key_missing"
           },
           "operation": "open_field",
@@ -2394,7 +2394,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_field",
@@ -2421,7 +2421,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_field",
@@ -2642,7 +2642,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_log_field",
@@ -2666,7 +2666,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "open_log_field",
@@ -2804,7 +2804,7 @@
         },
         {
           "error": {
-            "message": "operation failed: subject_key_mismatch",
+            "message": "the value was written with another subject key",
             "reason": "subject_key_mismatch"
           },
           "operation": "decrypt_subject_field",
@@ -2864,7 +2864,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "verify_subject_field",
@@ -2892,7 +2892,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "verify_subject_field",
@@ -2920,7 +2920,7 @@
         },
         {
           "error": {
-            "message": "operation failed: mac_invalid",
+            "message": "the value's authentication tag does not verify",
             "reason": "mac_invalid"
           },
           "operation": "verify_subject_field",
@@ -3091,7 +3091,7 @@
         },
         {
           "error": {
-            "message": "operation failed: replay_detected",
+            "message": "the message was already accepted once",
             "reason": "replay_detected"
           },
           "operation": "open_wire",
@@ -3108,7 +3108,7 @@
         },
         {
           "error": {
-            "message": "operation failed: stale_timestamp",
+            "message": "the message is outside the accepted time window",
             "reason": "stale_timestamp"
           },
           "operation": "open_wire",
@@ -3124,7 +3124,7 @@
         },
         {
           "error": {
-            "message": "operation failed: context_mismatch",
+            "message": "the message was sealed for another channel, receiver or endpoint",
             "reason": "context_mismatch"
           },
           "operation": "open_wire",
@@ -3156,7 +3156,7 @@
         },
         {
           "error": {
-            "message": "operation failed: context_mismatch",
+            "message": "the message was sealed for another channel, receiver or endpoint",
             "reason": "context_mismatch"
           },
           "operation": "open_wire",
@@ -3172,7 +3172,7 @@
         },
         {
           "error": {
-            "message": "operation failed: decryption_key_missing",
+            "message": "this key set can write values but holds no key to read them",
             "reason": "decryption_key_missing"
           },
           "operation": "open_wire",
@@ -3188,7 +3188,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_wire",
@@ -3365,7 +3365,7 @@
         },
         {
           "error": {
-            "message": "operation failed: replay_detected",
+            "message": "the message was already accepted once",
             "reason": "replay_detected"
           },
           "operation": "open_wire",
@@ -3382,7 +3382,7 @@
         },
         {
           "error": {
-            "message": "operation failed: stale_timestamp",
+            "message": "the message is outside the accepted time window",
             "reason": "stale_timestamp"
           },
           "operation": "open_wire",
@@ -3398,7 +3398,7 @@
         },
         {
           "error": {
-            "message": "operation failed: context_mismatch",
+            "message": "the message was sealed for another channel, receiver or endpoint",
             "reason": "context_mismatch"
           },
           "operation": "open_wire",
@@ -3430,7 +3430,7 @@
         },
         {
           "error": {
-            "message": "operation failed: context_mismatch",
+            "message": "the message was sealed for another channel, receiver or endpoint",
             "reason": "context_mismatch"
           },
           "operation": "open_wire",
@@ -3446,7 +3446,7 @@
         },
         {
           "error": {
-            "message": "operation failed: decryption_key_missing",
+            "message": "this key set can write values but holds no key to read them",
             "reason": "decryption_key_missing"
           },
           "operation": "open_wire",
@@ -3462,7 +3462,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_wire",
@@ -3639,7 +3639,7 @@
         },
         {
           "error": {
-            "message": "operation failed: replay_detected",
+            "message": "the message was already accepted once",
             "reason": "replay_detected"
           },
           "operation": "open_wire",
@@ -3656,7 +3656,7 @@
         },
         {
           "error": {
-            "message": "operation failed: stale_timestamp",
+            "message": "the message is outside the accepted time window",
             "reason": "stale_timestamp"
           },
           "operation": "open_wire",
@@ -3672,7 +3672,7 @@
         },
         {
           "error": {
-            "message": "operation failed: context_mismatch",
+            "message": "the message was sealed for another channel, receiver or endpoint",
             "reason": "context_mismatch"
           },
           "operation": "open_wire",
@@ -3704,7 +3704,7 @@
         },
         {
           "error": {
-            "message": "operation failed: context_mismatch",
+            "message": "the message was sealed for another channel, receiver or endpoint",
             "reason": "context_mismatch"
           },
           "operation": "open_wire",
@@ -3720,7 +3720,7 @@
         },
         {
           "error": {
-            "message": "operation failed: decryption_key_missing",
+            "message": "this key set can write values but holds no key to read them",
             "reason": "decryption_key_missing"
           },
           "operation": "open_wire",
@@ -3736,7 +3736,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_wire",
@@ -4094,7 +4094,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_file_chunk",
@@ -4106,7 +4106,7 @@
         },
         {
           "error": {
-            "message": "operation failed: value_malformed",
+            "message": "the stored value is not in a format the library reads",
             "reason": "value_malformed"
           },
           "operation": "open_file_chunk",
@@ -4118,7 +4118,7 @@
         },
         {
           "error": {
-            "message": "operation failed: value_malformed",
+            "message": "the stored value is not in a format the library reads",
             "reason": "value_malformed"
           },
           "operation": "open_file_start",
@@ -4364,7 +4364,7 @@
         },
         {
           "error": {
-            "message": "operation failed: signature_invalid",
+            "message": "the signature does not verify",
             "reason": "signature_invalid"
           },
           "operation": "open_file_chunk",
@@ -4376,7 +4376,7 @@
         },
         {
           "error": {
-            "message": "operation failed: value_malformed",
+            "message": "the stored value is not in a format the library reads",
             "reason": "value_malformed"
           },
           "operation": "open_file_chunk",
@@ -4388,7 +4388,7 @@
         },
         {
           "error": {
-            "message": "operation failed: value_malformed",
+            "message": "the stored value is not in a format the library reads",
             "reason": "value_malformed"
           },
           "operation": "open_file_start",
@@ -5312,7 +5312,7 @@
         },
         {
           "error": {
-            "message": "operation failed: key_status_not_usable",
+            "message": "the key version's status does not allow this operation",
             "reason": "key_status_not_usable"
           },
           "operation": "protect_field",
@@ -5383,7 +5383,7 @@
         },
         {
           "error": {
-            "message": "operation failed: key_status_not_usable",
+            "message": "the key version's status does not allow this operation",
             "reason": "key_status_not_usable"
           },
           "operation": "protect_field",
@@ -5452,7 +5452,7 @@
         },
         {
           "error": {
-            "message": "operation failed: key_status_not_usable",
+            "message": "the key version's status does not allow this operation",
             "reason": "key_status_not_usable"
           },
           "operation": "protect_field",
@@ -5521,7 +5521,7 @@
         },
         {
           "error": {
-            "message": "operation failed: key_status_not_usable",
+            "message": "the key version's status does not allow this operation",
             "reason": "key_status_not_usable"
           },
           "operation": "protect_field",
@@ -5549,7 +5549,7 @@
         },
         {
           "error": {
-            "message": "operation failed: fingerprint_mismatch",
+            "message": "the key does not match its recorded fingerprint",
             "reason": "fingerprint_mismatch"
           },
           "operation": "import_field_keys",
@@ -5765,7 +5765,7 @@
         },
         {
           "error": {
-            "message": "operation failed: invalid_input",
+            "message": "the input is not valid for this operation",
             "reason": "invalid_input"
           },
           "operation": "protect_field",
@@ -5819,7 +5819,7 @@
         },
         {
           "error": {
-            "message": "operation failed: invalid_input",
+            "message": "the input is not valid for this operation",
             "reason": "invalid_input"
           },
           "operation": "protect_field",
@@ -5874,7 +5874,7 @@
         },
         {
           "error": {
-            "message": "operation failed: invalid_input",
+            "message": "the input is not valid for this operation",
             "reason": "invalid_input"
           },
           "operation": "protect_field",
@@ -5913,7 +5913,7 @@
         },
         {
           "error": {
-            "message": "operation failed: invalid_input",
+            "message": "the input is not valid for this operation",
             "reason": "invalid_input"
           },
           "operation": "protect_field",

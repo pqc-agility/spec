@@ -100,10 +100,15 @@ import, policy packs, text decoding and the C ABI).
     reused;
   * retention rules and legal holds defer erasure until nothing keeps the data; each legal hold
     is a record of its own, and the keys stay held while any hold is open;
+  * an open hold record defers every label of its data subject, and a key created while a hold is
+    open starts out held;
   * erasure events form a hash chain (`ERASURE_EVENT:v1`) that names the hold each hold event
-    placed or released, so an event changed, removed, or inserted outside the library is detected;
+    placed or released; verification fails on an event changed or inserted outside the library,
+    a chained event or the chain head missing, or a change to the events written before the
+    chain began (the head records their number);
   * after a restore of the subject keys, the replay checks that chain first, then deletes again
-    what was erased since and sets the holds again from their records.
+    what was erased since, sets the holds again from their records, and records a `replayed`
+    event for each data subject it changed.
 * **Remains:**
   * values the application keeps outside Mode C fields (other columns, blind indexes, logs,
     caches) must be deleted by the application; `process_due` reports what it erased for that
@@ -114,7 +119,17 @@ import, policy packs, text decoding and the C ABI).
   * an engine in another process keeps an unwrapped subject key until its next operation (the
     key change check, on by default), or, with the check off, for up to `cache.key_ttl_seconds`
     after the erasure (at most 10,000 keys per engine); an operation already running when the
-    erasure commits finishes with the key it holds.
+    erasure commits finishes with the key it holds;
+  * someone who can write to the database (the erasure operator's credential, or the schema
+    owner) can remove the newest erasure events and set the chain head back to match, or rebuild
+    the chain: verification shows this only against the last hash and count kept outside the
+    database, until signed checkpoints cover this chain as they cover the audit log;
+  * the hold records are not part of the chain: the replay trusts them as stored, and the events
+    show who placed and released each hold;
+  * an erasure service of an older library version, still running after the upgrade, writes
+    events without hashes (verification then fails until the schema owner records them in the
+    chain head) and does not move the erasure counter, so update every service that writes
+    erasure data together.
 
 ### 3.4 Messages between organizations (`WIRE:v1`)
 
