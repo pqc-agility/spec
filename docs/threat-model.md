@@ -122,16 +122,22 @@ import, policy packs, text decoding and the C ABI).
     erasure commits finishes with the key it holds;
   * someone who can write to the database (the erasure operator's credential, or the schema
     owner) can remove the newest erasure events and set the chain head back to match, add a
-    well-formed event at the end (the hash is not keyed), or rebuild the chain: a removal shows
-    only against a report kept outside the database and passed to the next verification
-    (`verifyEventChain(previous)`), and an addition only once signed checkpoints cover this chain as they cover the
-    audit log;
+    well-formed event at the end (the hash is not keyed), or rebuild the chain: a removal of events
+    up to the saved position shows only against a report kept outside the database and passed
+    to the next verification (`verifyEventChain(previous)`); events after that position can be
+    removed without trace, and an addition shows only once signed checkpoints cover this chain
+    as they cover the audit log;
   * the erasure operator's credential may update only the columns the library changes (the
     chain head's last event, hash and time; a hold record's release columns), so the record of
-    where the chain began and who placed a hold stay as written; a hold record inserted or
-    closed directly has no `hold_placed` or `hold_released` event and fails verification. The
-    schema owner's credential can still change everything: the hold records themselves are not
-    part of the chain, and the replay trusts them as stored;
+    where the chain began and who placed a hold stay as written. A hold record inserted, closed,
+    re-opened, or given another releasing actor or reference directly, with no matching event,
+    fails verification; but the same credential can also append a well-formed, chained
+    `hold_placed` or `hold_released` event and move the head (the hash is not keyed), and then
+    verification passes, until signed checkpoints. The release time is not compared with its
+    event. On a database just upgraded, the credential can also create the chain head before
+    the library does, with chosen counts of the events written before the chain. A grant of UPDATE at database level, or directly to a login user, is not narrowed
+    by the upgrades. The schema owner's credential can still change everything: the hold
+    records themselves are not part of the chain, and the replay trusts them as stored;
   * the replay compares a key's creation time (the application server's clock) with the
     erasure event's (the erasure service's clock): keep the clocks synchronized;
   * an erasure service of an older library version, still running after the upgrade, writes

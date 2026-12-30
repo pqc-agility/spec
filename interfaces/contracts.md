@@ -388,7 +388,9 @@ interface IErasureService {
   // for every label of a subject with no keys and no tombstones erases nothing: closed as
   // cancelled, completed = false (from 0.1.0-beta.14). Language packages give "every label" its
   // own method, requestErasureAllLabels, and refuse a missing or empty keyLabel in requestErasure
-  // (invalid_request), as for releaseLegalHold (from 0.1.0-beta.14).
+  // (invalid_request), as for releaseLegalHold (from 0.1.0-beta.14). The C library and the Rust
+  // API keep an absent legal_hold_id or key_label meaning "all"; every language package over the
+  // C library (and a package's generic call()) must keep this guard in its named methods.
   requestErasure(orgId?: Uuid, dataSubjectId: Uuid, keyLabel?: String, requestRef: String, actor: ActorContext) -> ErasureDecision
   processDueErasures(today: Date, limit: UInt32, actor: ActorContext) -> List<ErasedLabel>   // scheduled job; the application
                                                    // then clears those blind indexes and its own mapping data
@@ -407,8 +409,10 @@ interface IErasureService {
   // head names another last event, or if the events without hashes differ from the head's record
   // (from 0.1.0-beta.14). With `previous`, a report kept from an earlier verification, it also
   // fails unless previous.lastRowHash is still the hash of event number previous.events (events
-  // removed and the head set back). Fails too if a legal hold record has no hold_placed event, or
-  // a closed one no hold_released event. C library: previous_events and previous_last_row_hash.
+  // removed and the head set back; events after that position can be removed without trace).
+  // Fails too if a legal hold record has no hold_placed event for its tenant and data subject, a
+  // closed one no hold_released event with its releasing actor and reference, or an open one a
+  // hold_released event. C library: previous_events and previous_last_row_hash.
   verifyEventChain(previous?: EventChainReport) -> EventChainReport
 }
 record EventChainReport {                          // keep lastRowHash and events outside the database
