@@ -80,9 +80,12 @@ SELECT 'member', g.rolname, m.rolname, am.admin_option
   FROM pg_auth_members am JOIN pg_roles g ON g.oid = am.roleid JOIN pg_roles m ON m.oid = am.member
  WHERE g.rolname LIKE 'pqca\_%' OR m.rolname LIKE 'pqca\_%';
 SQL
-  # Row counts: seeded rows (algorithm registry) must arrive by upgrade too.
+  # Row counts: seeded rows (algorithm registry) must arrive by upgrade too. The head tables are
+  # left out: the library creates their row at first use, so an older database has one and a new
+  # one has none.
   root -tA -c "SELECT format('SELECT %L, %L, %L, count(*) FROM %I.%I;', 'rows', table_schema, table_name, table_schema, table_name)
-                 FROM information_schema.tables WHERE table_schema IN ($SCHEMAS) AND table_type = 'BASE TABLE'" \
+                 FROM information_schema.tables WHERE table_schema IN ($SCHEMAS) AND table_type = 'BASE TABLE'
+                 AND table_name NOT IN ('audit_chain_head', 'data_subject_erasure_head', 'data_subject_erasure_chain_head')" \
     | root -tA -F '|' | sort >> "$1"
   sort -o "$1" "$1"
   grep -q '^column|' "$1" || fail "snapshot $1 is empty"

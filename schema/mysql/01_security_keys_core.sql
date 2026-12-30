@@ -6,9 +6,10 @@
 -- Target: MySQL 8.4 LTS (minimum 8.0.16 for CHECK constraints)
 -- =============================================================================
 -- Conventions (see README.md for the full collation and porting guide)
---   * Identifiers are UUIDs generated in the application (UUIDv7 by default; UUIDv8 optional
---     through the IIdGenerator port), stored as lowercase CHAR(36) CHARACTER SET ascii
---     COLLATE ascii_bin. The database never generates identifiers.
+--   * Identifiers are UUIDs generated outside the database: UUIDv7 for every identifier the
+--     library creates (IIdGenerator port), any canonical UUID for those the application
+--     supplies. Stored as lowercase CHAR(36) CHARACTER SET ascii COLLATE ascii_bin, readable
+--     in consoles and logs. The database never generates identifiers.
 --   * Collations: ascii_bin for UUIDs, codes, identifiers that enter signed inputs (key_label,
 --     service/table/column names), and encoded cryptographic values; utf8mb4_0900_ai_ci for
 --     human-readable text (the default of every table).
@@ -264,15 +265,16 @@ CREATE TABLE `key_lifecycle_audit_log` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only: no role is granted UPDATE or DELETE';
 
 CREATE TABLE `audit_chain_head` (
+  `audit_chain_head_id`    char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Surrogate key; the library finds the row by chain_name',
   `chain_name`             varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'key_lifecycle_audit_log',
   `last_audit_event_id`    char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `last_row_hash`          char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `updated_datetime`       datetime(6) NOT NULL,
-  PRIMARY KEY (`chain_name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Locked with SELECT ... FOR UPDATE while appending to the chain';
+  PRIMARY KEY (`audit_chain_head_id`),
+  UNIQUE KEY `uk_ach_name` (`chain_name`),
+  CONSTRAINT `chk_ach_id` CHECK (REGEXP_LIKE(`audit_chain_head_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='One row, created by the library at the first audit event (no row: the chain is empty); locked with SELECT ... FOR UPDATE while appending';
 
-INSERT INTO `audit_chain_head` (`chain_name`, `last_audit_event_id`, `last_row_hash`, `updated_datetime`)
-VALUES ('key_lifecycle_audit_log', NULL, REPEAT('0', 64), UTC_TIMESTAMP(6));
 
 -- -----------------------------------------------------------------------------
 -- Signed audit checkpoints (AUDIT_CHECKPOINT:v1, Blueprint Section 9.6). Each row records the

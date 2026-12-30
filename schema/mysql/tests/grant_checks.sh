@@ -37,7 +37,7 @@ check "provisioning cannot update history"         prov "UPDATE security_keys.me
 check "provisioning cannot delete history"         prov "DELETE FROM security_keys.message_encryption_keys_history" denied
 check "provisioning cannot delete key metadata"    prov "DELETE FROM security_keys.message_encryption_keys WHERE mek_id = '0190f1a2-0000-7000-8000-000000000101'" denied
 check "provisioning cannot update audit log"       prov "UPDATE security_keys.key_lifecycle_audit_log SET new_value = 'x'" denied
-check "provisioning advances audit chain head"     prov "UPDATE security_keys.audit_chain_head SET updated_datetime = UTC_TIMESTAMP(6)" ok
+check "provisioning creates/advances the chain head" prov "INSERT INTO security_keys.audit_chain_head (audit_chain_head_id, chain_name, last_row_hash, updated_datetime) VALUES ('0190f1a2-0000-7000-8000-000000000c11', 'key_lifecycle_audit_log', '0000000000000000000000000000000000000000000000000000000000000000', UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE updated_datetime = UTC_TIMESTAMP(6)" ok
 check "policy admin cannot update rules"           pol  "UPDATE security_keys.publication_algorithm_rules SET rule_status = 'approved'" denied
 check "policy admin cannot delete rules"           pol  "DELETE FROM security_keys.publication_algorithm_rules" denied
 check "policy admin cannot change key metadata"    pol  "UPDATE security_keys.message_encryption_keys SET record_version = record_version" denied
@@ -48,7 +48,8 @@ check "auditor reads checkpoints"                aud  "SELECT COUNT(*) FROM secu
 check "auditor reads audit log"                    aud  "SELECT COUNT(*) FROM security_keys.key_lifecycle_audit_log" ok
 check "auditor cannot read subject keys"           aud  "SELECT COUNT(*) FROM security_subject_keys.data_subject_keys" denied
 check "erasure operator cannot delete events"      era  "DELETE FROM security_keys.data_subject_erasure_events" denied
-check "erasure operator moves the erasure counter" era  "UPDATE security_keys.data_subject_erasure_head SET erasure_count = erasure_count WHERE head_name = 'data_subject_keys'" ok
+check "erasure operator cannot delete hold records" era "DELETE FROM security_keys.data_subject_legal_holds" denied
+check "erasure operator creates/moves the counter" era  "INSERT INTO security_keys.data_subject_erasure_head (data_subject_erasure_head_id, head_name, erasure_count, updated_datetime) VALUES ('0190f1a2-0000-7000-8000-000000000c12', 'data_subject_keys', 0, UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE erasure_count = erasure_count" ok
 check "runtime reads the erasure counter"            rt   "SELECT erasure_count FROM security_keys.data_subject_erasure_head" ok
 check "runtime cannot move the erasure counter"       rt   "UPDATE security_keys.data_subject_erasure_head SET erasure_count = 0" denied
 

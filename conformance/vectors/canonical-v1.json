@@ -1220,6 +1220,11 @@
               "type": "absent"
             },
             {
+              "name": "legal_hold_id",
+              "type": "uuid",
+              "value": "0190f1a2-9100-7a00-8b01-0123456789ab"
+            },
+            {
               "name": "outcome",
               "type": "utf8",
               "value": "hold_placed"
@@ -1242,7 +1247,7 @@
           ],
           "expected": {
             "prev_row_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-            "row_hash": "ac653d061707cd4f6fb54f097de5834f6b5b7c0084dc8138694fc9b547e708d8"
+            "row_hash": "9004207845bf1c990fb65104f5ebd3bd6a8eb2dd0985f6d245b92f9d57c0060d"
           }
         },
         {
@@ -1272,6 +1277,11 @@
               "type": "absent"
             },
             {
+              "name": "legal_hold_id",
+              "type": "uuid",
+              "value": "0190f1a2-9100-7a00-8b01-0123456789ab"
+            },
+            {
               "name": "outcome",
               "type": "utf8",
               "value": "hold_released"
@@ -1293,8 +1303,8 @@
             }
           ],
           "expected": {
-            "prev_row_hash": "ac653d061707cd4f6fb54f097de5834f6b5b7c0084dc8138694fc9b547e708d8",
-            "row_hash": "8eb39bccdc63dfaf737bb9104f8d10385facb3c440164b0f6647bfa3c8b22ae8"
+            "prev_row_hash": "9004207845bf1c990fb65104f5ebd3bd6a8eb2dd0985f6d245b92f9d57c0060d",
+            "row_hash": "4880f0be9ae0dfc0f15cf99643594b0e2f0cd499545bf2d2ffe199ace1e4c5a1"
           }
         },
         {
@@ -1324,6 +1334,10 @@
               "value": "customer-pii"
             },
             {
+              "name": "legal_hold_id",
+              "type": "absent"
+            },
+            {
               "name": "outcome",
               "type": "utf8",
               "value": "executed"
@@ -1345,8 +1359,8 @@
             }
           ],
           "expected": {
-            "prev_row_hash": "8eb39bccdc63dfaf737bb9104f8d10385facb3c440164b0f6647bfa3c8b22ae8",
-            "row_hash": "2b6a6fc7992c31037334afdec912cb1486c2ae30b64de1fcfcdff5b5027fa45b"
+            "prev_row_hash": "4880f0be9ae0dfc0f15cf99643594b0e2f0cd499545bf2d2ffe199ace1e4c5a1",
+            "row_hash": "87815e397db14e8016e623528c0db929050387a9257c343ae310104dde714250"
           }
         }
       ]

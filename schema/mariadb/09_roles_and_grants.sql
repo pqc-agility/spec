@@ -42,7 +42,7 @@ GRANT INSERT ON `security_keys`.`field_crypto_policies_history` TO 'pqca_provisi
 GRANT INSERT ON `security_keys`.`wire_channel_policies_history` TO 'pqca_provisioning';
 GRANT INSERT ON `security_keys`.`rotation_jobs_history` TO 'pqca_provisioning';
 GRANT INSERT ON `security_keys`.`key_lifecycle_audit_log` TO 'pqca_provisioning';
-GRANT UPDATE ON `security_keys`.`audit_chain_head` TO 'pqca_provisioning';
+GRANT INSERT, UPDATE ON `security_keys`.`audit_chain_head` TO 'pqca_provisioning';
 GRANT SELECT, UPDATE ON `security_subject_keys`.`data_subject_keys` TO 'pqca_provisioning';
 
 -- Policy administration: data packs, profiles, algorithm settings, transition actions.
@@ -64,17 +64,18 @@ GRANT INSERT ON `security_keys`.`crypto_policy_profile_algorithm_settings_histor
 GRANT INSERT ON `security_keys`.`crypto_policy_profile_defaults_history` TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`crypto_transition_actions_history` TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`key_lifecycle_audit_log` TO 'pqca_policy_admin';
-GRANT UPDATE ON `security_keys`.`audit_chain_head` TO 'pqca_policy_admin';
+GRANT INSERT, UPDATE ON `security_keys`.`audit_chain_head` TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`audit_checkpoints` TO 'pqca_policy_admin';
 
 -- Erasure operator: execute data-subject erasure (delete the wrapped key, record the event).
 GRANT SELECT, DELETE, UPDATE ON `security_subject_keys`.`data_subject_keys` TO 'pqca_erasure_operator';
 GRANT SELECT, INSERT ON `security_keys`.`data_subject_erasure_events` TO 'pqca_erasure_operator';
-GRANT SELECT, UPDATE ON `security_keys`.`data_subject_erasure_head` TO 'pqca_erasure_operator';
-GRANT SELECT, UPDATE ON `security_keys`.`data_subject_erasure_chain_head` TO 'pqca_erasure_operator';
+GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_erasure_head` TO 'pqca_erasure_operator';
+GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_erasure_chain_head` TO 'pqca_erasure_operator';
 GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_retention` TO 'pqca_erasure_operator';
 GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_erasure_requests` TO 'pqca_erasure_operator';
 GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_tombstones` TO 'pqca_erasure_operator';
+GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_legal_holds` TO 'pqca_erasure_operator';
 
 -- Auditor: read-only evidence (no access to subject keys).
 GRANT SELECT ON `security_keys`.* TO 'pqca_auditor';

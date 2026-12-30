@@ -10,9 +10,10 @@ DO $$ BEGIN CREATE COLLATION public.pqca_ci (provider = icu, locale = 'und-u-ks-
 -- Target: MySQL 8.4 LTS (minimum 8.0.16 for CHECK constraints)
 -- =============================================================================
 -- Conventions (see README.md for the full collation and porting guide)
---   * Identifiers are UUIDs generated in the application (UUIDv7 by default; UUIDv8 optional
---     through the IIdGenerator port), stored as lowercase CHAR(36) CHARACTER SET ascii
---     COLLATE ascii_bin. The database never generates identifiers.
+--   * Identifiers are UUIDs generated outside the database: UUIDv7 for every identifier the
+--     library creates (IIdGenerator port), any canonical UUID for those the application
+--     supplies. Stored as lowercase CHAR(36) CHARACTER SET ascii COLLATE ascii_bin, readable
+--     in consoles and logs. The database never generates identifiers.
 --   * Collations: ascii_bin for UUIDs, codes, identifiers that enter signed inputs (key_label,
 --     service/table/column names), and encoded cryptographic values; utf8mb4_0900_ai_ci for
 --     human-readable text (the default of every table).
@@ -292,17 +293,19 @@ COMMENT ON COLUMN "security_keys"."key_lifecycle_audit_log"."request_ref" IS 'Ch
 COMMENT ON COLUMN "security_keys"."key_lifecycle_audit_log"."details_json" IS 'Never contains key material or personal data';
 
 CREATE TABLE "audit_chain_head" (
+  "audit_chain_head_id" uuid NOT NULL,
   "chain_name" varchar(64) COLLATE "C" NOT NULL,
   "last_audit_event_id" uuid DEFAULT NULL,
   "last_row_hash" char(64) COLLATE "C" NOT NULL,
   "updated_datetime" timestamp(6) NOT NULL,
-  PRIMARY KEY ("chain_name")
+  PRIMARY KEY ("audit_chain_head_id"),
+  CONSTRAINT "uk_ach_name" UNIQUE ("chain_name"),
+  CONSTRAINT "chk_ach_id" CHECK (TRUE)
 );
-COMMENT ON TABLE "security_keys"."audit_chain_head" IS 'Locked with SELECT ... FOR UPDATE while appending to the chain';
+COMMENT ON TABLE "security_keys"."audit_chain_head" IS 'One row, created by the library at the first audit event (no row: the chain is empty); locked with SELECT ... FOR UPDATE while appending';
+COMMENT ON COLUMN "security_keys"."audit_chain_head"."audit_chain_head_id" IS 'Surrogate key; the library finds the row by chain_name';
 COMMENT ON COLUMN "security_keys"."audit_chain_head"."chain_name" IS 'key_lifecycle_audit_log';
 
-INSERT INTO "audit_chain_head" ("chain_name", "last_audit_event_id", "last_row_hash", "updated_datetime") VALUES
-  ('key_lifecycle_audit_log', NULL, REPEAT('0', 64), (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'));
 
 -- -----------------------------------------------------------------------------
 -- Signed audit checkpoints (AUDIT_CHECKPOINT:v1, Blueprint Section 9.6). Each row records the

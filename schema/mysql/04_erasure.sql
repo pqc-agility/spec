@@ -42,6 +42,7 @@ CREATE TABLE `data_subject_erasure_events` (
   `org_id`                 char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `data_subject_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `key_label`              varchar(200) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL = all subject keys of this data subject',
+  `legal_hold_id`          char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'For hold_placed and hold_released: the hold (data_subject_legal_holds); NULL for a release of keys held with no hold record',
   `outcome`                enum('executed','deferred_legal_hold','hold_released','requested','deferred_retention','retention_set','retention_released','trigger_recorded','cancelled','reinstated','hold_placed') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `request_ref`            varchar(200) NOT NULL COMMENT 'Authorizing request reference (for hold_placed, the hold reason); no personal data',
   `actor_sm_memb_id`       char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -63,15 +64,16 @@ CREATE TABLE `data_subject_erasure_events` (
 -- the chain. Events written before 0.1.0-beta.14 have no hashes and stay outside the chain.
 -- -----------------------------------------------------------------------------
 CREATE TABLE `data_subject_erasure_chain_head` (
+  `data_subject_erasure_chain_head_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Surrogate key; the library finds the row by chain_name',
   `chain_name`             varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'data_subject_erasure_events',
   `last_erasure_event_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `last_row_hash`          char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `updated_datetime`       datetime(6) NOT NULL,
-  PRIMARY KEY (`chain_name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Locked with SELECT ... FOR UPDATE while appending an erasure event';
+  PRIMARY KEY (`data_subject_erasure_chain_head_id`),
+  UNIQUE KEY `uk_dsech_name` (`chain_name`),
+  CONSTRAINT `chk_dsech_id` CHECK (REGEXP_LIKE(`data_subject_erasure_chain_head_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='One row, created by the library at the first erasure event (no row: the chain is empty); locked with SELECT ... FOR UPDATE while appending';
 
-INSERT INTO `data_subject_erasure_chain_head` (`chain_name`, `last_erasure_event_id`, `last_row_hash`, `updated_datetime`)
-VALUES ('data_subject_erasure_events', NULL, REPEAT('0', 64), UTC_TIMESTAMP(6));
 
 -- -----------------------------------------------------------------------------
 -- Erasure counter (key change check). Moved in the same transaction as every deletion of
@@ -79,15 +81,43 @@ VALUES ('data_subject_erasure_events', NULL, REPEAT('0', 64), UTC_TIMESTAMP(6));
 -- when it has moved, so an erasure takes effect on every service at its next operation.
 -- -----------------------------------------------------------------------------
 CREATE TABLE `data_subject_erasure_head` (
+  `data_subject_erasure_head_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Surrogate key; the library finds the row by head_name',
   `head_name`              varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'data_subject_keys',
   `erasure_count`          bigint NOT NULL DEFAULT 0 COMMENT 'Deletions of subject keys so far',
   `updated_datetime`       datetime(6) NOT NULL,
-  PRIMARY KEY (`head_name`),
-  CONSTRAINT `chk_dseh_count` CHECK (`erasure_count` >= 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='One row; UPDATE only, in the transaction that deletes subject keys';
+  PRIMARY KEY (`data_subject_erasure_head_id`),
+  UNIQUE KEY `uk_dseh_name` (`head_name`),
+  CONSTRAINT `chk_dseh_count` CHECK (`erasure_count` >= 0),
+  CONSTRAINT `chk_dseh_id` CHECK (REGEXP_LIKE(`data_subject_erasure_head_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='One row, created by the library at the first deletion of subject keys (no row: count 0); moved in the transaction that deletes them';
 
-INSERT INTO `data_subject_erasure_head` (`head_name`, `erasure_count`, `updated_datetime`)
-VALUES ('data_subject_keys', 0, UTC_TIMESTAMP(6));
+
+-- -----------------------------------------------------------------------------
+-- Legal holds (from 0.1.0-beta.14): one row per hold placed through the erasure service, with
+-- its own identifier. A subject's keys carry legal_hold while at least one of its holds is open
+-- (released_datetime NULL), with the reason of the latest. Releasing a hold fills its released_*
+-- columns; rows are never deleted (grants). Replay after a restore of security_subject_keys sets
+-- the hold flags again from the open rows. References only; no personal data.
+-- -----------------------------------------------------------------------------
+CREATE TABLE `data_subject_legal_holds` (
+  `legal_hold_id`          char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `org_id`                 char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `data_subject_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `hold_reason`            varchar(200) NOT NULL COMMENT 'Reference of the hold (e.g., a matter number); no personal data',
+  `placed_datetime`        datetime(6) NOT NULL,
+  `placed_datetime_epoch`  bigint NOT NULL,
+  `placed_by_sm_memb_id`   char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `released_datetime`      datetime(6) DEFAULT NULL COMMENT 'NULL while the hold is open',
+  `released_datetime_epoch` bigint DEFAULT NULL,
+  `released_by_sm_memb_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `release_ref`            varchar(200) DEFAULT NULL COMMENT 'Authorizing reference of the release; no personal data',
+  PRIMARY KEY (`legal_hold_id`),
+  KEY `idx_dslh_subject` (`org_id`, `data_subject_id`, `released_datetime`),
+  CONSTRAINT `chk_dslh_ids` CHECK (REGEXP_LIKE(`legal_hold_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c') AND REGEXP_LIKE(`data_subject_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c')
+    AND (`org_id` IS NULL OR REGEXP_LIKE(`org_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c'))),
+  CONSTRAINT `chk_dslh_release` CHECK ((`released_datetime` IS NULL) = (`released_datetime_epoch` IS NULL)
+    AND (`released_datetime` IS NULL) = (`released_by_sm_memb_id` IS NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='One row per legal hold; released holds stay (no DELETE by grants)';
 
 -- -----------------------------------------------------------------------------
 -- Retention-aware erasure (Section 9.8). The library enforces retention constraints that the

@@ -363,8 +363,14 @@ enum Encoding { BASE64 | HEX }
 
 ```text
 interface IErasureService {
-  setLegalHold(orgId?: Uuid, dataSubjectId: Uuid, reason: String, actor: ActorContext)
-  releaseLegalHold(orgId?: Uuid, dataSubjectId: Uuid, actor: ActorContext)
+  // One record per hold (data_subject_legal_holds, from 0.1.0-beta.14); the subject's keys stay
+  // held while any hold is open, with the latest open hold's reason. Each placement and release
+  // writes an event naming the hold.
+  setLegalHold(orgId?: Uuid, dataSubjectId: Uuid, reason: String, actor: ActorContext) -> LegalHold
+  // legalHoldId absent: every open hold of the subject, and keys held with no record (placed
+  // before 0.1.0-beta.14 or by the deprecated engine method). An id that is not an open hold of
+  // the subject: not found.
+  releaseLegalHold(orgId?: Uuid, dataSubjectId: Uuid, legalHoldId?: Uuid, actor: ActorContext) -> HoldRelease
   // Retention constraints come from the application (the library interprets no regulation).
   // keyLabel absent = every label of the subject. Upsert by (orgId, dataSubjectId, keyLabel, basisRef).
   setRetention(orgId?: Uuid, dataSubjectId: Uuid, keyLabel?: String, basisRef: String, rule: RetentionRule, actor: ActorContext) -> Uuid
@@ -378,14 +384,19 @@ interface IErasureService {
                                                    // then clears those blind indexes and its own mapping data
   cancelErasureRequest(requestId: Uuid, reason: String, actor: ActorContext)
   reinstate(orgId?: Uuid, dataSubjectId: Uuid, keyLabel: String, actor: ActorContext)   // lifts a tombstone
-  // Re-applies erasure events recorded after a backup was taken; run after any restore. Also
-  // deletes any subject key that still has a tombstone (from 0.1.0-beta.14).
-  replayErasureEvents(since: Instant, actor: ActorContext) -> UInt64
+  // After a restore of the subject keys from a backup taken at `since`: verifies the event chain
+  // first and replays nothing if it fails; deletes again every key erased since and every key
+  // that still has a tombstone; sets legal holds again from the open hold records, and releases
+  // keys whose holds were all released since (from 0.1.0-beta.14). Safe to repeat.
+  replayErasureEvents(since: Instant) -> ReplayReport
   // Verifies the ERASURE_EVENT:v1 chain (Section 4.4); fails if an event was changed, removed or
   // inserted outside the library (from 0.1.0-beta.14).
   verifyEventChain() -> EventChainReport
 }
 record EventChainReport { events: UInt64; unchainedBeforeUpgrade: UInt64 }   // chained events; older events without hashes
+record LegalHold { legalHoldId: Uuid; keys: UInt64 }                // keys now held
+record HoldRelease { holdsReleased: UInt64; keysReleased: UInt64 }  // keysReleased 0 while another hold stays open
+record ReplayReport { keysDeleted: UInt64; holdChanges: UInt64 }
 union RetentionRule { until(date: Date) | afterTrigger(triggerName: String, days: UInt32) }
 record ErasureDecision { requestId: Uuid; erased: List<String>; deferred: List<Deferral> }
 record ErasedLabel { requestId: Uuid; orgId?: Uuid; dataSubjectId: Uuid; keyLabel: String }
@@ -471,7 +482,8 @@ interface IKeyMetadataRepository {                 // MySQL: message_encryption_
   currentVersion(keyLabel: String, orgId?: Uuid) -> UInt32                 // status active
   usableVersions(keyLabel: String, orgId?: Uuid) -> List<UInt32>           // active + verify_decrypt_only
   changeMarks() -> ChangeMarks                     // {chainHead: audit_chain_head.last_row_hash,
-                                                   //  erasures: data_subject_erasure_head.erasure_count}
+                                                   //  erasures: data_subject_erasure_head.erasure_count;
+                                                   //  no row yet: 64 zeros and 0}
   changesAfter(afterHash: String, limit: UInt32) -> List<KeyChange>   // audit-chain entries after afterHash,
                                                    // oldest first: {rowHash, orgId?, keyLabel?, targetTable?,
                                                    // targetId?}; empty when afterHash is not in the chain
@@ -688,6 +700,8 @@ interface IReplayGuardStore {                      // MySQL: wire_replay_guard /
 }
 
 interface IAuditLog {                              // MySQL: key_lifecycle_audit_log + audit_chain_head
+  // The library creates the audit_chain_head row at the first event, with an identifier it
+  // generates (UUIDv7); a schema has no seeded head rows, and no row means an empty chain.
   // append() locks audit_chain_head (SELECT ... FOR UPDATE), links prev_row_hash to the head,
   // inserts the event, and advances the head, in one transaction. UNIQUE (prev_row_hash)
   // rejects any fork.
@@ -702,11 +716,11 @@ interface IRotationJobRepository {
 
 interface IClock { now() -> Instant }              // injectable for tests and replay windows
 
-interface IIdGenerator {                          // UUIDv7 by default; UUIDv8 pluggable per deployment; never UUIDv4
+interface IIdGenerator {                          // UUIDv7 only (Blueprint Section 8.1); never UUIDv8 or UUIDv4
   newId() -> Uuid                                 // lowercase canonical 36-character form; monotonic within a process
                                                   // (RFC 9562 Section 6.2, Method 1: 26-bit counter in rand_a and the
                                                   // top of rand_b, 48 CSPRNG bits; layout per identifiers-v1.json)
-  version() -> UInt32                             // 7 or 8
+  version() -> UInt32                             // 7
 }
 
 interface IHistoryRepository {                    // MySQL: *_history tables (08_history.sql)
@@ -723,7 +737,7 @@ enum ChangeType { insert | update | delete }
 
 `details_json` enters the input in its canonical form: RFC 8785 (JSON Canonicalization Scheme) with numbers restricted to integers, so every database that preserves JSON values reproduces it (vector `audit-details-jcs-001`). Details never contain key material or personal data.
 
-Erasure events (`data_subject_erasure_events`, from 0.1.0-beta.14) form a second chain with the same construction: `row_hash = SHA-256(prev_row_hash || ERASURE_EVENT:v1 input)`, where the input is the canonical encoding of `ERASURE_EVENT:v1`, `erasure_event_id`, `org_id`, `data_subject_id`, `key_label` (zero-length if absent, as `org_id`), `outcome`, `request_ref`, `actor_sm_memb_id`, `event_datetime_epoch` (`uint64`) (vector `erasure-chain-001`). The erasure part appends under a lock on `data_subject_erasure_chain_head` and records the last event there. `verifyEventChain` follows the links from 32 zero bytes, recomputes every hash, and requires the last one to match the head. Events written before the upgrade that added the chain have no hashes: they are counted (`unchainedBeforeUpgrade`) and not checked, and one whose identifier (UUIDv7, so by time) is later than the first chained event fails verification, since the library writes no such event. A fresh database has none. As with the audit log, someone who can write to the database can rebuild the chain; copy the head outside the database to detect that.
+Erasure events (`data_subject_erasure_events`, from 0.1.0-beta.14) form a second chain with the same construction: `row_hash = SHA-256(prev_row_hash || ERASURE_EVENT:v1 input)`, where the input is the canonical encoding of `ERASURE_EVENT:v1`, `erasure_event_id`, `org_id`, `data_subject_id`, `key_label` (zero-length if absent, as `org_id`), `legal_hold_id` (`uuid`, zero-length if absent: set for `hold_placed` and `hold_released`), `outcome`, `request_ref`, `actor_sm_memb_id`, `event_datetime_epoch` (`uint64`) (vector `erasure-chain-001`). The erasure part appends under a lock on `data_subject_erasure_chain_head` and records the last event there. `verifyEventChain` follows the links from 32 zero bytes, recomputes every hash, and requires the last one to match the head. Events written before the upgrade that added the chain have no hashes: they are counted (`unchainedBeforeUpgrade`) and not checked, and one whose event time is later than the first chained event's fails verification, since the library writes no such event. A fresh database has none. As with the audit log, someone who can write to the database can rebuild the chain; copy the head outside the database to detect that.
 
 ### 4.5 Signed Audit Checkpoints
 A checkpoint records the chain at one point and is signed with a key the database cannot use, so a rebuilt chain cannot be given a matching checkpoint. The signed input is the canonical encoding (Blueprint Section 9.1) of: `AUDIT_CHECKPOINT:v1`, `checkpoint_id` (UUIDv7, Section 8.1 identifier rules), `chain_name`, `event_count` (`uint64`: events up to and including the last one), `last_row_hash` (32 bytes), `last_audit_event_id` (zero-length for an empty chain), `created_epoch_ms` (`uint64`), `signature_algorithm`, `signer_key_id` (vector `audit-checkpoint-001`). The signature is `ML-DSA-65` (FIPS 204, pure, empty context) over that input; the input is far below the 4 KB raw-message limit of AWS KMS.
@@ -816,7 +830,6 @@ Every other request goes to the core unchanged, so its answer is the same in eve
 | Setting | Values | Default | Reference |
 | :--- | :--- | :--- | :--- |
 | `crypto_backend` | `native`, `core`, `auto` | `auto` | Section 6.4 |
-| `id_generator` | `uuidv7`, `uuidv8` (with a documented layout) | `uuidv7` | Section 8.1 |
 | `provider_order` | ordered provider names | platform default | Section 6.4 |
 | `profile` | `production`, `development` | `production` | Section 8.2 (refuses `dev_database_table` in production) |
 | `allow_key_destruction` | `true`, `false` | `false` | Section 8.2 |

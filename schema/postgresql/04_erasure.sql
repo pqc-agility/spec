@@ -50,6 +50,7 @@ CREATE TABLE "data_subject_erasure_events" (
   "org_id" uuid DEFAULT NULL,
   "data_subject_id" uuid NOT NULL,
   "key_label" varchar(200) COLLATE "C" DEFAULT NULL,
+  "legal_hold_id" uuid DEFAULT NULL,
   "outcome" text COLLATE "C" NOT NULL CHECK ("outcome" IN ('executed','deferred_legal_hold','hold_released','requested','deferred_retention','retention_set','retention_released','trigger_recorded','cancelled','reinstated','hold_placed')),
   "request_ref" varchar(200) COLLATE pqca_ci NOT NULL,
   "actor_sm_memb_id" uuid NOT NULL,
@@ -65,6 +66,7 @@ COMMENT ON TABLE "security_keys"."data_subject_erasure_events" IS 'Append-only (
 CREATE INDEX "idx_dsee_subject" ON "security_keys"."data_subject_erasure_events" ("data_subject_id");
 CREATE INDEX "idx_dsee_time" ON "security_keys"."data_subject_erasure_events" ("event_datetime");
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."key_label" IS 'NULL = all subject keys of this data subject';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."legal_hold_id" IS 'For hold_placed and hold_released: the hold (data_subject_legal_holds); NULL for a release of keys held with no hold record';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."request_ref" IS 'Authorizing request reference (for hold_placed, the hold reason); no personal data';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."prev_row_hash" IS 'ERASURE_EVENT:v1 chain: row_hash of the previous event (64 zeros for the first); NULL only for events written before 0.1.0-beta.14';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."row_hash" IS 'SHA-256(prev_row_hash || ERASURE_EVENT:v1 canonical encoding of the event)';
@@ -76,17 +78,19 @@ COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."row_hash" IS 'S
 -- the chain. Events written before 0.1.0-beta.14 have no hashes and stay outside the chain.
 -- -----------------------------------------------------------------------------
 CREATE TABLE "data_subject_erasure_chain_head" (
+  "data_subject_erasure_chain_head_id" uuid NOT NULL,
   "chain_name" varchar(64) COLLATE "C" NOT NULL,
   "last_erasure_event_id" uuid DEFAULT NULL,
   "last_row_hash" char(64) COLLATE "C" NOT NULL,
   "updated_datetime" timestamp(6) NOT NULL,
-  PRIMARY KEY ("chain_name")
+  PRIMARY KEY ("data_subject_erasure_chain_head_id"),
+  CONSTRAINT "uk_dsech_name" UNIQUE ("chain_name"),
+  CONSTRAINT "chk_dsech_id" CHECK (TRUE)
 );
-COMMENT ON TABLE "security_keys"."data_subject_erasure_chain_head" IS 'Locked with SELECT ... FOR UPDATE while appending an erasure event';
+COMMENT ON TABLE "security_keys"."data_subject_erasure_chain_head" IS 'One row, created by the library at the first erasure event (no row: the chain is empty); locked with SELECT ... FOR UPDATE while appending';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."data_subject_erasure_chain_head_id" IS 'Surrogate key; the library finds the row by chain_name';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."chain_name" IS 'data_subject_erasure_events';
 
-INSERT INTO "data_subject_erasure_chain_head" ("chain_name", "last_erasure_event_id", "last_row_hash", "updated_datetime") VALUES
-  ('data_subject_erasure_events', NULL, REPEAT('0', 64), (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'));
 
 -- -----------------------------------------------------------------------------
 -- Erasure counter (key change check). Moved in the same transaction as every deletion of
@@ -94,18 +98,49 @@ INSERT INTO "data_subject_erasure_chain_head" ("chain_name", "last_erasure_event
 -- when it has moved, so an erasure takes effect on every service at its next operation.
 -- -----------------------------------------------------------------------------
 CREATE TABLE "data_subject_erasure_head" (
+  "data_subject_erasure_head_id" uuid NOT NULL,
   "head_name" varchar(64) COLLATE "C" NOT NULL,
   "erasure_count" bigint NOT NULL DEFAULT 0,
   "updated_datetime" timestamp(6) NOT NULL,
-  PRIMARY KEY ("head_name"),
-  CONSTRAINT "chk_dseh_count" CHECK ("erasure_count" >= 0)
+  PRIMARY KEY ("data_subject_erasure_head_id"),
+  CONSTRAINT "uk_dseh_name" UNIQUE ("head_name"),
+  CONSTRAINT "chk_dseh_count" CHECK ("erasure_count" >= 0),
+  CONSTRAINT "chk_dseh_id" CHECK (TRUE)
 );
-COMMENT ON TABLE "security_keys"."data_subject_erasure_head" IS 'One row; UPDATE only, in the transaction that deletes subject keys';
+COMMENT ON TABLE "security_keys"."data_subject_erasure_head" IS 'One row, created by the library at the first deletion of subject keys (no row: count 0); moved in the transaction that deletes them';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_head"."data_subject_erasure_head_id" IS 'Surrogate key; the library finds the row by head_name';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_head"."head_name" IS 'data_subject_keys';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_head"."erasure_count" IS 'Deletions of subject keys so far';
 
-INSERT INTO "data_subject_erasure_head" ("head_name", "erasure_count", "updated_datetime") VALUES
-  ('data_subject_keys', 0, (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'));
+
+-- -----------------------------------------------------------------------------
+-- Legal holds (from 0.1.0-beta.14): one row per hold placed through the erasure service, with
+-- its own identifier. A subject's keys carry legal_hold while at least one of its holds is open
+-- (released_datetime NULL), with the reason of the latest. Releasing a hold fills its released_*
+-- columns; rows are never deleted (grants). Replay after a restore of security_subject_keys sets
+-- the hold flags again from the open rows. References only; no personal data.
+-- -----------------------------------------------------------------------------
+CREATE TABLE "data_subject_legal_holds" (
+  "legal_hold_id" uuid NOT NULL,
+  "org_id" uuid DEFAULT NULL,
+  "data_subject_id" uuid NOT NULL,
+  "hold_reason" varchar(200) COLLATE pqca_ci NOT NULL,
+  "placed_datetime" timestamp(6) NOT NULL,
+  "placed_datetime_epoch" bigint NOT NULL,
+  "placed_by_sm_memb_id" uuid NOT NULL,
+  "released_datetime" timestamp(6) DEFAULT NULL,
+  "released_datetime_epoch" bigint DEFAULT NULL,
+  "released_by_sm_memb_id" uuid DEFAULT NULL,
+  "release_ref" varchar(200) COLLATE pqca_ci DEFAULT NULL,
+  PRIMARY KEY ("legal_hold_id"),
+  CONSTRAINT "chk_dslh_ids" CHECK (TRUE AND TRUE AND ("org_id" IS NULL OR TRUE)),
+  CONSTRAINT "chk_dslh_release" CHECK (("released_datetime" IS NULL) = ("released_datetime_epoch" IS NULL) AND ("released_datetime" IS NULL) = ("released_by_sm_memb_id" IS NULL))
+);
+COMMENT ON TABLE "security_keys"."data_subject_legal_holds" IS 'One row per legal hold; released holds stay (no DELETE by grants)';
+CREATE INDEX "idx_dslh_subject" ON "security_keys"."data_subject_legal_holds" ("org_id", "data_subject_id", "released_datetime");
+COMMENT ON COLUMN "security_keys"."data_subject_legal_holds"."hold_reason" IS 'Reference of the hold (e.g., a matter number); no personal data';
+COMMENT ON COLUMN "security_keys"."data_subject_legal_holds"."released_datetime" IS 'NULL while the hold is open';
+COMMENT ON COLUMN "security_keys"."data_subject_legal_holds"."release_ref" IS 'Authorizing reference of the release; no personal data';
 
 -- -----------------------------------------------------------------------------
 -- Retention-aware erasure (Section 9.8). The library enforces retention constraints that the

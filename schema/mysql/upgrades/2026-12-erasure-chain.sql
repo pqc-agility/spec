@@ -24,15 +24,14 @@ SET @pqca_upgrade = NULL;
 -- the chain. Events written before 0.1.0-beta.14 have no hashes and stay outside the chain.
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `data_subject_erasure_chain_head` (
+  `data_subject_erasure_chain_head_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Surrogate key; the library finds the row by chain_name',
   `chain_name`             varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'data_subject_erasure_events',
   `last_erasure_event_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `last_row_hash`          char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `updated_datetime`       datetime(6) NOT NULL,
-  PRIMARY KEY (`chain_name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Locked with SELECT ... FOR UPDATE while appending an erasure event';
+  PRIMARY KEY (`data_subject_erasure_chain_head_id`),
+  UNIQUE KEY `uk_dsech_name` (`chain_name`),
+  CONSTRAINT `chk_dsech_id` CHECK (REGEXP_LIKE(`data_subject_erasure_chain_head_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='One row, created by the library at the first erasure event (no row: the chain is empty); locked with SELECT ... FOR UPDATE while appending';
 
-INSERT INTO `data_subject_erasure_chain_head` (`chain_name`, `last_erasure_event_id`, `last_row_hash`, `updated_datetime`)
-SELECT 'data_subject_erasure_events', NULL, REPEAT('0', 64), UTC_TIMESTAMP(6) FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `data_subject_erasure_chain_head` WHERE `chain_name` = 'data_subject_erasure_events');
-
-GRANT SELECT, UPDATE ON `security_keys`.`data_subject_erasure_chain_head` TO 'pqca_erasure_operator';
+GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_erasure_chain_head` TO 'pqca_erasure_operator';

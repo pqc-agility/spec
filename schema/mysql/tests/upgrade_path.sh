@@ -87,9 +87,12 @@ SELECT 'grant-routine', Db, Routine_name, Routine_type, User, Host, Proc_priv FR
 $roles
 $members
 SQL
-  # Row counts: seeded rows (algorithm registry) must arrive by upgrade too.
+  # Row counts: seeded rows (algorithm registry) must arrive by upgrade too. The head tables are
+  # left out: the library creates their row at first use, so an older database has one and a new
+  # one has none.
   root -N -B -e "SELECT CONCAT('SELECT ''rows'', ''', TABLE_SCHEMA, ''', ''', TABLE_NAME, ''', COUNT(*) FROM \`', TABLE_SCHEMA, '\`.\`', TABLE_NAME, '\`;')
-                   FROM information_schema.TABLES WHERE TABLE_SCHEMA IN ($DBS) AND TABLE_TYPE = 'BASE TABLE'" \
+                   FROM information_schema.TABLES WHERE TABLE_SCHEMA IN ($DBS) AND TABLE_TYPE = 'BASE TABLE'
+                   AND TABLE_NAME NOT IN ('audit_chain_head', 'data_subject_erasure_head', 'data_subject_erasure_chain_head')" \
     | root -N -B >> "$1"
   sort -o "$1" "$1"
   grep -q '^column' "$1" || fail "snapshot $1 is empty"

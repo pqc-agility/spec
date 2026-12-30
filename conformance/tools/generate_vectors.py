@@ -266,17 +266,21 @@ def erasure_fields(e):
             F('org_id', 'absent') if e['org_id'] is None else F('org_id', 'uuid', e['org_id']),
             F('data_subject_id', 'uuid', e['data_subject_id']),
             F('key_label', 'absent') if e['key_label'] is None else F('key_label', 'utf8', e['key_label']),
+            F('legal_hold_id', 'absent') if e['legal_hold_id'] is None else F('legal_hold_id', 'uuid', e['legal_hold_id']),
             F('outcome', 'utf8', e['outcome']), F('request_ref', 'utf8', e['request_ref']),
             F('actor_sm_memb_id', 'uuid', e['actor']), F('event_datetime_epoch', 'uint64', e['epoch'])]
 erasure_events = [
     {'erasure_event_id': '0190f1a2-9100-7a01-8b02-0123456789ab', 'org_id': '0190f1a2-0000-7000-8000-0000000000c1',
-     'data_subject_id': '0190f1a2-0000-7000-8000-0000000000d1', 'key_label': None, 'outcome': 'hold_placed',
+     'data_subject_id': '0190f1a2-0000-7000-8000-0000000000d1', 'key_label': None,
+     'legal_hold_id': '0190f1a2-9100-7a00-8b01-0123456789ab', 'outcome': 'hold_placed',
      'request_ref': 'Litigation hold LH-12', 'actor': '0190f1a2-0000-7000-8000-000000000001', 'epoch': '1766016000000'},
     {'erasure_event_id': '0190f1a2-9100-7a02-8b03-0123456789ab', 'org_id': '0190f1a2-0000-7000-8000-0000000000c1',
-     'data_subject_id': '0190f1a2-0000-7000-8000-0000000000d1', 'key_label': None, 'outcome': 'hold_released',
+     'data_subject_id': '0190f1a2-0000-7000-8000-0000000000d1', 'key_label': None,
+     'legal_hold_id': '0190f1a2-9100-7a00-8b01-0123456789ab', 'outcome': 'hold_released',
      'request_ref': 'LH-12', 'actor': '0190f1a2-0000-7000-8000-000000000001', 'epoch': '1766016000500'},
     {'erasure_event_id': '0190f1a2-9100-7a03-8b04-0123456789ab', 'org_id': None,
-     'data_subject_id': '0190f1a2-0000-7000-8000-0000000000d2', 'key_label': 'customer-pii', 'outcome': 'executed',
+     'data_subject_id': '0190f1a2-0000-7000-8000-0000000000d2', 'key_label': 'customer-pii',
+     'legal_hold_id': None, 'outcome': 'executed',
      'request_ref': 'DSR-2026-0042', 'actor': '0190f1a2-0000-7000-8000-000000000002', 'epoch': '1766016001000'},
 ]
 prev = b'\x00' * 32

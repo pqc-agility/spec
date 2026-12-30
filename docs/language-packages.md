@@ -145,6 +145,29 @@ these settings then.
   overwritten and hold no secrets. Provisioning changes go into the audit chain. The CBOM shows
   the current settings and their history.
 
+### What a native backend replaces, and what stays in the core
+
+A native backend replaces the cryptographic primitives of the data operations only: protecting
+and opening fields, files, and messages, signatures, and blind indexes. Everything that writes
+records other services rely on stays in the Rust core, in every language and whatever the
+backend map says:
+
+* provisioning and the key lifecycle audit chain (`AUDIT_EVENT:v1`) with its checkpoints;
+* retention-aware erasure: requests, legal holds and their records, tombstones, replay after a
+  restore, and the erasure event chain (`ERASURE_EVENT:v1`);
+* the key change check and identifier generation (UUIDv7).
+
+These records are verified across services and languages, so one implementation writes them.
+They are not on the data path, so running them in the core costs no throughput.
+
+A language that ever implements one of them itself must match the core byte for byte: the
+vectors `audit-chain-001`, `audit-checkpoint-001` and `audit-checkpoint-002` (audit chain and
+checkpoints), `erasure-chain-001` (erasure event chain), and
+[`identifiers-v1`](../conformance/vectors/identifiers-v1.json) (identifiers), and pass the store
+scenarios of [`adapter-scenarios-v1`](../conformance/adapters/adapter-scenarios-v1.json). Those
+vectors are the contract: an implementation that differs from them in any byte is wrong, even
+when its own records verify against each other.
+
 ## 6. Concurrency and Runtime Guidance
 
 | Runtime | Guidance |
