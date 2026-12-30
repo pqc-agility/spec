@@ -147,7 +147,7 @@ Each requirement of [OWASP ASVS 5.0.0](https://owasp.org/www-project-application
 | 12.3.1 Encryption on every connection | L2 | Library | Production refuses connections without TLS and plain-HTTP secrets stores |
 | 12.3.2 Certificates validated | L2 | Library | Server certificates are verified, against `<prefix>_CA_FILE` where set |
 | 12.3.4 Trusted certificates internally | L2 | Shared | The application supplies its internal CA file |
-| 12.1.4 Certificate revocation | L3 | Gap | Server certificates of databases and secrets stores are not checked for revocation: the MySQL and HTTP clients offer no revocation list. Use short-lived server certificates from the internal CA, so that a compromised certificate expires soon |
+| 12.1.4 Certificate revocation | L3 | Partial | PostgreSQL: the server certificate is checked against the revocation lists in `<prefix>_CRL_FILE` (from 0.1.0-beta.14). MySQL, MariaDB and the HTTP clients (OpenBao, Vault, AWS) are not: their clients offer no revocation list. Use short-lived server certificates for those |
 | 12.3.5 Strong authentication between services | L3 | Shared | Credentials per part; short-lived credentials where the store offers them; TLS client certificates for PostgreSQL and MySQL (`<prefix>_CLIENT_CERT_FILE`, `<prefix>_CLIENT_KEY_FILE`, from 0.1.0-beta.13) |
 | 12.1.3, 12.1.5, 12.2.1–12.2.2, 12.3.3 | L1–L3 | Application | The application's own services and endpoints |
 
@@ -310,5 +310,5 @@ A personal open-source project: these are aims, not guarantees, and there is no 
 Tracked in the [project status and roadmap](project-status.md):
 * Signed policy data packs and signed library releases.
 * DAST against the sample applications.
-* ASVS 12.1.4: no certificate revocation lists for the library's connections (the MySQL and HTTP clients offer none); short-lived server certificates are the mitigation.
+* ASVS 12.1.4: no certificate revocation lists for the MySQL, MariaDB and HTTP connections (their clients offer none; PostgreSQL has `<prefix>_CRL_FILE`); short-lived server certificates are the mitigation.
 * Java package (pre-release), against Section 6: handles a program never closes are closed by a `java.lang.ref.Cleaner`, which runs on one JVM daemon thread (IX: the library starts no other threads); on Windows the packaged native library is extracted once per version to the user's temporary folder and reused, as a loaded DLL cannot be deleted (VI).

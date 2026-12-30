@@ -36,7 +36,7 @@ When an adapter meets an unsupported backend, it fails at startup or at the firs
 | Post-quantum hybrid TLS (`X25519MLKEM768`) | The library offers it first; the server must also offer it (OpenSSL 3.5 or later on the server) | Same | Same |
 | TLS client certificate (`<prefix>_CLIENT_CERT_FILE`, `_CLIENT_KEY_FILE`; from 0.1.0-beta.13) | Supported, with or without a password (`cert` authentication needs none); tested with PostgreSQL 19.0 | Supported, with the password (`REQUIRE X509`); tested with MySQL 8.4 | Same client as MySQL; not tested |
 | Key change check before every operation (`cache.key_change_check`; from 0.1.0-beta.13) | Supported | Supported (recursive query: MySQL 8.0 and later) | Same queries as MySQL; not tested |
-| Certificate revocation list for the server certificate | Not supported: use short-lived server certificates | Not supported: the driver offers no revocation list | Not supported |
+| Certificate revocation list for the server certificate (`<prefix>_CRL_FILE`; from 0.1.0-beta.14) | Supported: a revoked certificate, a list past its next update, or no list from an authority in the chain refuses the connection; the file is read again when it changes; tested with PostgreSQL 19.0 | Not supported: the driver offers no revocation list; use short-lived server certificates | Not supported (same client as MySQL) |
 | Short-lived users from Vault or OpenBao (`vault_dynamic`) | Supported (OpenBao database secrets engine) | Supported (OpenBao MySQL plugin) | Not tested |
 | Cloud IAM token sign-in (`iam_token`) | Not supported yet; refused as "not available" | Not supported yet | Not supported yet |
 | Other versions | Not tested. The schema needs 15 or later (`UNIQUE NULLS NOT DISTINCT`) | Not tested | Not tested |
