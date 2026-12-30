@@ -120,9 +120,12 @@ for v in canon['vectors']:
         c = encode(v['fields'])
         check(vid + ' canonical', c.hex() == exp['canonical_hex'] and len(c) == exp['canonical_length']
               and hashlib.sha256(c).hexdigest() == exp['canonical_sha256'])
-    elif op == 'audit_chain_v1':
+    elif op in ('audit_chain_v1', 'erasure_chain_v1'):
+        # Both chains: row_hash = SHA-256(prev_row_hash || canonical event), from 32 zero bytes.
+        tag = {'audit_chain_v1': 'AUDIT_EVENT:v1', 'erasure_chain_v1': 'ERASURE_EVENT:v1'}[op]
         prev = bytes(32)
         for i, e in enumerate(v['events']):
+            check(f'{vid} event {i} tag', field_bytes(e['fields'][0]) == tag.encode())
             check(f'{vid} event {i} prev', prev.hex() == e['expected']['prev_row_hash'])
             row = hashlib.sha256(prev + encode(e['fields'])).digest()
             check(f'{vid} event {i} row_hash', row.hex() == e['expected']['row_hash'])
