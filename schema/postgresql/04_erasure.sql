@@ -65,6 +65,7 @@ CREATE TABLE "data_subject_erasure_events" (
 COMMENT ON TABLE "security_keys"."data_subject_erasure_events" IS 'Append-only (grants), hash-chained (ERASURE_EVENT:v1); replayed in event-time order after any restore of security_subject_keys';
 CREATE INDEX "idx_dsee_subject" ON "security_keys"."data_subject_erasure_events" ("data_subject_id");
 CREATE INDEX "idx_dsee_time" ON "security_keys"."data_subject_erasure_events" ("event_datetime");
+CREATE INDEX "idx_dsee_legal_hold" ON "security_keys"."data_subject_erasure_events" ("legal_hold_id", "outcome");
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."key_label" IS 'NULL = all subject keys of this data subject';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."legal_hold_id" IS 'For hold_placed and hold_released: the hold (data_subject_legal_holds); NULL for a release of keys held with no hold record';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."request_ref" IS 'Authorizing request reference (for hold_placed, the hold reason; for replayed, the replay with its since time); no personal data';

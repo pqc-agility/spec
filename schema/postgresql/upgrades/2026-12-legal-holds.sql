@@ -8,6 +8,8 @@ SET search_path TO "security_keys", public;
 
 ALTER TABLE "data_subject_erasure_events" ADD COLUMN IF NOT EXISTS "legal_hold_id" uuid DEFAULT NULL;
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."legal_hold_id" IS 'For hold_placed and hold_released: the hold (data_subject_legal_holds); NULL for a release of keys held with no hold record';
+-- Verification looks up each hold's hold_placed and hold_released events by legal_hold_id.
+CREATE INDEX IF NOT EXISTS "idx_dsee_legal_hold" ON "security_keys"."data_subject_erasure_events" ("legal_hold_id", "outcome");
 
 -- -----------------------------------------------------------------------------
 -- Legal holds (from 0.1.0-beta.14): one row per hold placed through the erasure service, with

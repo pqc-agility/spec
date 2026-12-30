@@ -17,6 +17,18 @@ EXECUTE pqca_upgrade_stmt;
 DEALLOCATE PREPARE pqca_upgrade_stmt;
 SET @pqca_upgrade = NULL;
 
+-- Verification looks up each hold's hold_placed and hold_released events by legal_hold_id.
+SET @pqca_upgrade = IF(
+  (SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = 'security_keys' AND TABLE_NAME = 'data_subject_erasure_events'
+      AND INDEX_NAME = 'idx_dsee_legal_hold') = 0,
+  'ALTER TABLE `data_subject_erasure_events` ADD KEY `idx_dsee_legal_hold` (`legal_hold_id`, `outcome`)',
+  'DO 0');
+PREPARE pqca_upgrade_stmt FROM @pqca_upgrade;
+EXECUTE pqca_upgrade_stmt;
+DEALLOCATE PREPARE pqca_upgrade_stmt;
+SET @pqca_upgrade = NULL;
+
 -- -----------------------------------------------------------------------------
 -- Legal holds (from 0.1.0-beta.14): one row per hold placed through the erasure service, with
 -- its own identifier. A subject's keys carry legal_hold while at least one of its holds is open

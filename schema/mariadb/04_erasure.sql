@@ -55,6 +55,7 @@ CREATE TABLE `data_subject_erasure_events` (
   UNIQUE KEY `uk_dsee_prev` (`prev_row_hash`),
   KEY `idx_dsee_subject` (`data_subject_id`),
   KEY `idx_dsee_time` (`event_datetime`),
+  KEY `idx_dsee_legal_hold` (`legal_hold_id`, `outcome`),
   CONSTRAINT `chk_dsee_chain` CHECK ((`prev_row_hash` IS NULL) = (`row_hash` IS NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only (grants), hash-chained (ERASURE_EVENT:v1); replayed in event-time order after any restore of security_subject_keys';
 

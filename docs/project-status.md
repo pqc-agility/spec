@@ -251,7 +251,7 @@ Reviewed on 2026-12-23. Roadmap steps 1-5 are complete for Rust and PHP; the tem
 10. **Go:** a module over the C ABI (cgo), import path `pqcagility.dev/go` with its vanity page on the website; no registry account needed. After .NET.
 11. **Node.js:** released as `0.1.0-beta.9` on npm with provenance (`latest`), with the core in seven platform packages published by trusted publishing; the guides show it beside Rust, Python and PHP.
 12. **CBOMkit Action v2.4.0 retest** (allowed from 22 December 2026; digest `sha256:e8a8cfbfbfe47c9e277bd7ab689f645314b838325216b1bc110f83f9cadcb38d`); update the inventory page.
-13. **Website demo:** the Rust core with its pure-Rust provider compiled to WebAssembly, so no server holds keys, with sample code beside each step; then a role-based entry on Home.
+13. **Website demo:** the Rust core with its pure-Rust provider compiled to WebAssembly, so no server holds keys, with sample code beside each step; then a role-based entry on Home. Also a recorded walk-through of the important features, once more of the roadmap is done (the talk planned for January 2027 needs no demo).
 
 **Test coverage by language** (layers as in [language packages, Section 8](language-packages.md#8-test-scope-by-layer); reviewed 2026-12-27). ✓ done, — missing.
 * Header and operation lists, data conversion, configuration errors, every operation family through the core: ✓ Python, PHP, Node.js, Java.

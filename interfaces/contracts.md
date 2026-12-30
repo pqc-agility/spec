@@ -369,7 +369,10 @@ interface IErasureService {
   setLegalHold(orgId?: Uuid, dataSubjectId: Uuid, reason: String, actor: ActorContext) -> LegalHold
   // legalHoldId absent: every open hold of the subject, and keys held with no record (placed
   // before 0.1.0-beta.14 or by the deprecated engine method). An id that is not an open hold of
-  // the subject: not found.
+  // the subject: not found. Language packages give "every hold" its own method,
+  // releaseAllLegalHolds, and refuse a missing or empty legalHoldId in releaseLegalHold
+  // (invalid_request), so that a missing value (a misspelt key, a failed lookup) never widens
+  // the call (from 0.1.0-beta.14).
   releaseLegalHold(orgId?: Uuid, dataSubjectId: Uuid, legalHoldId?: Uuid, actor: ActorContext) -> HoldRelease
   // Retention constraints come from the application (the library interprets no regulation).
   // keyLabel absent = every label of the subject. Upsert by (orgId, dataSubjectId, keyLabel, basisRef).
@@ -383,7 +386,9 @@ interface IErasureService {
   // pending or completed request returns that request (processed again while pending; a completed
   // one only while the subject has no keys in that scope). A request
   // for every label of a subject with no keys and no tombstones erases nothing: closed as
-  // cancelled, completed = false (from 0.1.0-beta.14).
+  // cancelled, completed = false (from 0.1.0-beta.14). Language packages give "every label" its
+  // own method, requestErasureAllLabels, and refuse a missing or empty keyLabel in requestErasure
+  // (invalid_request), as for releaseLegalHold (from 0.1.0-beta.14).
   requestErasure(orgId?: Uuid, dataSubjectId: Uuid, keyLabel?: String, requestRef: String, actor: ActorContext) -> ErasureDecision
   processDueErasures(today: Date, limit: UInt32, actor: ActorContext) -> List<ErasedLabel>   // scheduled job; the application
                                                    // then clears those blind indexes and its own mapping data
