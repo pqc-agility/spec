@@ -98,7 +98,12 @@ import, policy packs, text decoding and the C ABI).
     OpenBao Transit, or AWS KMS) and bound to the value (`DB_FIELD_SUBJECT:v2`);
   * erasure destroys the wrapped key and records a tombstone, so the label cannot be silently
     reused;
-  * retention rules and legal holds defer erasure until nothing keeps the data.
+  * retention rules and legal holds defer erasure until nothing keeps the data; each legal hold
+    is a record of its own, and the keys stay held while any hold is open;
+  * erasure events form a hash chain (`ERASURE_EVENT:v1`) that names the hold each hold event
+    placed or released, so an event changed, removed, or inserted outside the library is detected;
+  * after a restore of the subject keys, the replay checks that chain first, then deletes again
+    what was erased since and sets the holds again from their records.
 * **Remains:**
   * values the application keeps outside Mode C fields (other columns, blind indexes, logs,
     caches) must be deleted by the application; `process_due` reports what it erased for that

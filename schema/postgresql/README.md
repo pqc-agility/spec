@@ -35,9 +35,9 @@ PostgreSQL lets every user create temporary tables by default. The library never
 
 ## Tests
 
-`tests/upgrade_path.sh` checks the upgrade path, in CI: a database created by each earlier release (the spec commits in `BASELINES`; add each release's), upgraded with `upgrades/*.sql` twice, must match a fresh one (tables, columns, constraints, indexes, views, functions, triggers, seeded rows, roles, every grant), and then passes the smoke tests and grant checks.
+`tests/upgrade_path.sh` checks the upgrade path, in CI: a database created by each earlier release (the spec commits in `BASELINES`; add each release's), upgraded with `upgrades/*.sql` twice, must match a fresh one (tables, columns, constraints, indexes, views, functions, triggers, seeded rows (except the head tables, whose rows the library creates), roles, every grant), and then passes the smoke tests and grant checks.
 
-`tests/run_all.sh` runs the full suite—66 smoke tests, 20 grant checks, and policy-pack imports on the fresh and upgrade paths (the last import repeated) under the `pqca_policy_admin` role with the pack checks—in CI:
+`tests/run_all.sh` runs the full suite—66 smoke tests, 24 grant checks, and policy-pack imports on the fresh and upgrade paths (the last import repeated) under the `pqca_policy_admin` role with the pack checks—in CI:
 
 ```sh
 PG_EXEC="docker exec -i pqca-postgres" PG_ARGS="-h127.0.0.1" ROOT_PW=... bash schema/postgresql/tests/run_all.sh

@@ -60,6 +60,6 @@ python conformance/tools/verify_vectors.py .       # 96 checks
 ## Continuous Integration
 [`.github/workflows/conformance.yml`](../.github/workflows/conformance.yml) runs on every push and pull request:
 1. **Vectors, schemas, and generated files:** vectors regenerate identically, the independent verifier passes, every policy pack validates against its JSON Schema, the current pack passes strict validation and its committed MySQL import is up to date, and the generated history tables are up to date.
-2. **MySQL 8.4:** [`schema/mysql/tests/run_all.sh`](../schema/mysql/tests/run_all.sh) builds the schema, runs the 55 smoke tests and 20 grant checks, and imports the policy packs (fresh and upgrade paths, each twice) under `pqca_policy_admin`, followed by the pack checks.
+2. **MySQL 8.4:** [`schema/mysql/tests/run_all.sh`](../schema/mysql/tests/run_all.sh) builds the schema, runs the 66 smoke tests and 24 grant checks, and imports the policy packs (fresh and upgrade paths, each twice) under `pqca_policy_admin`, followed by the pack checks.
 
 Language bindings run these same vector files in their own CI.

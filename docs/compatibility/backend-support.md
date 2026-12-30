@@ -30,6 +30,10 @@ When an adapter meets an unsupported backend, it fails at startup or at the firs
 | Provisioning, rotation jobs, policy evaluation | Supported | Supported | Supported |
 | Retention-aware erasure | Supported | Supported | Supported |
 | Audit hash chain | Supported | Supported | Supported |
+| Erasure event hash chain (`ERASURE_EVENT:v1`, `verify_event_chain`; from 0.1.0-beta.14) | Supported | Supported | Supported |
+| Legal hold records, one per hold, released by identifier or all at once (from 0.1.0-beta.14) | Supported | Supported | Supported |
+| Restore replay (`replay_erasure_events`: chain check, erasures, tombstones, holds; from 0.1.0-beta.14) | Supported | Supported (window functions: MySQL 8.0 and later) | Supported (window functions: MariaDB 10.2 and later) |
+| Head rows created by the library at first use (from 0.1.0-beta.14) | Supported (inside the transaction) | Supported (before the transaction, to avoid gap-lock deadlocks) | Supported (as MySQL) |
 | Signed audit checkpoints (`audit_checkpoints`) | Supported | Supported | Supported |
 | Typed store errors | Supported (SQLSTATE) | Supported (MySQL error numbers) | Supported (MySQL error numbers) |
 | Verified TLS to the database | Supported; required in the production profile | Supported; required in the production profile | Supported; required in the production profile |
