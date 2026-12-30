@@ -1098,7 +1098,7 @@ Retrieved December 2026. Provider plans change; the originals are authoritative.
 * **NIST SP 800-52 Rev. 2:** *Guidelines for the Selection, Configuration, and Use of TLS Implementations* — https://csrc.nist.gov/pubs/sp/800/52/r2/final
 
 **Government guidance**
-* **NSA:** *Announcing the Commercial National Security Algorithm Suite 2.0* — https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSA_CNSA_2.0_ALGORITHMS_.PDF
+* **NSA:** *NSA Releases Future Quantum-Resistant (QR) Algorithm Requirements for National Security Systems* (announces CNSA 2.0 and links the advisory) — https://www.nsa.gov/Press-Room/News-Highlights/Article/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/
 * **NSA:** *The Commercial National Security Algorithm Suite 2.0 and Quantum Computing FAQ* — https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0_FAQ_.PDF
 * **BSI TR-02102-1 (version 2026-01):** *Cryptographic Mechanisms: Recommendations and Key Lengths* — https://www.bsi.bund.de/EN/Themen/Unternehmen-und-Organisationen/Standards-und-Zertifizierung/Technische-Richtlinien/TR-nach-Thema-sortiert/tr02102/tr02102_node.html
 * **ANSSI (2022):** *ANSSI views on the Post-Quantum Cryptography transition* — https://messervices.cyber.gouv.fr/documents-guides/EN_Position.pdf
