@@ -95,6 +95,56 @@ A binding is the inbound adapter for the C ABI ([interface contracts, Section 4.
 * Credentials never appear in configuration text: password files, environment variables, workload identity (Kubernetes service accounts, cloud instance and workload roles), or short-lived database credentials from a secrets store.
 * The development secrets store requires `"profile": "development"`.
 
+### Backend map (design agreed 2026-12-30; not implemented yet)
+
+Each installation has a backend map: which implementation runs each algorithm. The settings in
+the Blueprint (Section 6.4: `crypto.backend`, `algorithm_backends`, `core_providers`) are its
+first part; the rest arrives with the first native backend, and the configuration schema gains
+these settings then.
+
+* **Two levels.** The package uses `core` (the Rust core through the C ABI) or `native` (the
+  runtime's own cryptography). Inside each, a library does the work:
+
+  | Backend | Libraries |
+  | :--- | :--- |
+  | `core` | AWS-LC (C), OpenSSL (C), RustCrypto (pure Rust) |
+  | `native`, Node.js | `node:crypto` (OpenSSL, C) |
+  | `native`, Python | `cryptography` (OpenSSL, C) |
+  | `native`, Java | the JDK's providers (pure Java) |
+  | `native`, PHP | `openssl` and `sodium` (C) |
+
+  A C library integrated directly by a package would be one more entry in the map.
+* **The developer chooses, per algorithm.** Reasons differ: performance, scale, reliability, or a
+  known bug in one implementation that is not fixed yet. Each choice is one of:
+  * `prefer`: use this implementation; if it is not available, use the core and warn at startup,
+    naming the algorithm and what is missing;
+  * `require`: use this implementation or refuse to start, naming the missing prerequisite (as
+    `algorithm_backends` pins do today).
+* **Exclusions.** An implementation can be excluded by backend, library and version range, set by
+  the developer or shipped in the signed policy pack (for example, a library version with a known
+  bug). An excluded implementation is never chosen; a `require` for it refuses to start.
+* **Defaults.** Where only one implementation serves an algorithm, it is selected and reported.
+  The core is always the fallback, and always installed.
+* **Profiles and policy state requirements, not implementations** (algorithms, minimum security
+  category, validated module). The backend map picks an implementation that meets them; it never
+  widens what is allowed.
+* **Same results.** Every implementation in the map gives byte-identical results for the core's
+  reference values ([`core-operations-v1`](../conformance/vectors/core-operations-v1.json)), and
+  each opens and verifies what the others produced (Section 8).
+* **Prerequisites differ by language** and are checked at startup:
+  * Node.js native: Node.js linked to OpenSSL 3.5 or later. FIPS mode is needed only where
+    validated modules are required.
+  * Java native: JDK 24 or later (ML-KEM, ML-DSA). SLH-DSA stays on the core.
+  * Where a prerequisite is missing, `prefer` falls back to the core with a warning, and
+    `require` refuses to start.
+* **Encodings follow the same convention.** The developer chooses the output encoding per key
+  version (`output_encoding`, `ds_output_encoding`, `bi_output_encoding`: `HEX` or `BASE64`); the
+  library does the work, and every backend gives the same output.
+* **Configuration history.** Each service start records its effective backend map and settings
+  with their SHA-256, when they took effect, and which set they replaced. Records are never
+  overwritten and hold no secrets. Provisioning changes go into the audit chain. The CBOM shows
+  the current settings and their history.
+
 ## 6. Concurrency and Runtime Guidance
 
 | Runtime | Guidance |
