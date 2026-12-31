@@ -122,11 +122,14 @@ import, policy packs, text decoding and the C ABI).
     erasure commits finishes with the key it holds;
   * someone who can write to the database (the erasure operator's credential, or the schema
     owner) can remove the newest erasure events and set the chain head back to match, add a
-    well-formed event at the end (the hash is not keyed), or rebuild the chain: a removal of events
-    up to the saved position shows only against a report kept outside the database and passed
-    to the next verification (`verifyEventChainWith(previous)`); events after that position can be
-    removed without trace, and an addition shows only once signed checkpoints cover this chain
-    as they cover the audit log;
+    well-formed event at the end (the hash is not keyed), or rebuild the chain. From
+    0.1.0-beta.15, signed checkpoints cover this chain as they cover the audit log (contracts
+    Section 4.5): a removal, addition or rebuild up to the latest checkpoint fails verification
+    against that checkpoint, signed with a key the database cannot use; events after the latest
+    checkpoint can still be removed or added without trace until the next one, so write
+    checkpoints on a schedule and keep copies outside the database (a deleted checkpoint row
+    shows only against the external copy). A report saved from an earlier verification
+    (`verifyEventChainWith(previous)`) still works, unsigned, up to its own position;
   * the erasure operator's credential may update only the columns the library changes (the
     chain head's last event, hash and time; a hold record's release columns), so the record of
     where the chain began and who placed a hold stay as written. A hold record inserted, closed,

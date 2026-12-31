@@ -82,6 +82,7 @@ GRANT USAGE ON SCHEMA "security_subject_keys" TO pqca_erasure_operator;
 GRANT SELECT, DELETE, UPDATE ON "security_subject_keys"."data_subject_keys" TO pqca_erasure_operator;
 GRANT USAGE ON SCHEMA "security_keys" TO pqca_erasure_operator;
 GRANT SELECT, INSERT ON "security_keys"."data_subject_erasure_events" TO pqca_erasure_operator;
+GRANT SELECT, INSERT ON "security_keys"."data_subject_erasure_checkpoints" TO pqca_erasure_operator;
 GRANT SELECT, INSERT, UPDATE ON "security_keys"."data_subject_erasure_head" TO pqca_erasure_operator;
 -- The chain head and the hold records: UPDATE only on the columns the library changes, so the
 -- record of where the chain began, and who placed a hold and why, stay as written.

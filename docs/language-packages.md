@@ -162,7 +162,8 @@ They are not on the data path, so running them in the core costs no throughput.
 
 A language that ever implements one of them itself must match the core byte for byte: the
 vectors `audit-chain-001`, `audit-checkpoint-001` and `audit-checkpoint-002` (audit chain and
-checkpoints), `erasure-chain-001` (erasure event chain), and
+checkpoints), `erasure-chain-001` (erasure event chain), `erasure-checkpoint-001`
+(erasure chain checkpoints), and
 [`identifiers-v1`](../conformance/vectors/identifiers-v1.json) (identifiers), and pass the store
 scenarios of [`adapter-scenarios-v1`](../conformance/adapters/adapter-scenarios-v1.json). Those
 vectors are the contract: an implementation that differs from them in any byte is wrong, even

@@ -48,6 +48,10 @@ check "auditor reads checkpoints"                aud  "SELECT COUNT(*) FROM secu
 check "auditor reads audit log"                    aud  "SELECT COUNT(*) FROM security_keys.key_lifecycle_audit_log" ok
 check "auditor cannot read subject keys"           aud  "SELECT COUNT(*) FROM security_subject_keys.data_subject_keys" denied
 check "erasure operator cannot delete events"      era  "DELETE FROM security_keys.data_subject_erasure_events" denied
+check "erasure operator reads checkpoints"      era  "SELECT COUNT(*) FROM security_keys.data_subject_erasure_checkpoints" ok
+check "erasure operator cannot change checkpoints" era "UPDATE security_keys.data_subject_erasure_checkpoints SET signature = signature" denied
+check "erasure operator cannot delete checkpoints" era "DELETE FROM security_keys.data_subject_erasure_checkpoints" denied
+check "runtime cannot write erasure checkpoints"  rt   "DELETE FROM security_keys.data_subject_erasure_checkpoints" denied
 check "erasure operator cannot delete hold records" era "DELETE FROM security_keys.data_subject_legal_holds" denied
 check "erasure operator advances the chain head"  era  "UPDATE security_keys.data_subject_erasure_chain_head SET last_row_hash = last_row_hash WHERE 1 = 0" ok
 check "erasure operator cannot change the chain start" era "UPDATE security_keys.data_subject_erasure_chain_head SET unchained_event_count = 0" denied

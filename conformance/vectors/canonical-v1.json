@@ -1481,6 +1481,65 @@
         "canonical_hex": "0000001341554449545f434845434b504f494e543a76310000002430313930663161322d393130302d376330312d386430322d303132333435363738396163000000176b65795f6c6966656379636c655f61756469745f6c6f6700000008000000000000000000000020000000000000000000000000000000000000000000000000000000000000000000000000000000080000019b2ec28a60000000094d4c2d4453412d36350000004b61726e3a6177733a6b6d733a65752d776573742d323a3131313132323232333333333a6b65792f30313930663161322d616161612d376262622d386363632d303132333435363738396162",
         "canonical_sha256": "10625849b6d15736d2f11b592d6fae365d64e1b6b6d05c5f575ad61371612980"
       }
+    },
+    {
+      "id": "erasure-checkpoint-001",
+      "domain": "AUDIT_CHECKPOINT:v1",
+      "section": "interfaces/contracts.md 4.5",
+      "operation": "audit_checkpoint_v1",
+      "description": "Signed input of a checkpoint of the erasure event chain after the three events of erasure-chain-001: chain_name data_subject_erasure_events, and last_audit_event_id carries the last erasure event's id (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).",
+      "fields": [
+        {
+          "name": "domain_tag",
+          "type": "utf8",
+          "value": "AUDIT_CHECKPOINT:v1"
+        },
+        {
+          "name": "checkpoint_id",
+          "type": "uuid",
+          "value": "0190f1a2-9100-7c01-8d02-0123456789ad"
+        },
+        {
+          "name": "chain_name",
+          "type": "utf8",
+          "value": "data_subject_erasure_events"
+        },
+        {
+          "name": "event_count",
+          "type": "uint64",
+          "value": "3"
+        },
+        {
+          "name": "last_row_hash",
+          "type": "hex",
+          "value": "87815e397db14e8016e623528c0db929050387a9257c343ae310104dde714250"
+        },
+        {
+          "name": "last_audit_event_id",
+          "type": "uuid",
+          "value": "0190f1a2-9100-7a03-8b04-0123456789ab"
+        },
+        {
+          "name": "created_epoch_ms",
+          "type": "uint64",
+          "value": "1766016120000"
+        },
+        {
+          "name": "signature_algorithm",
+          "type": "utf8",
+          "value": "ML-DSA-65"
+        },
+        {
+          "name": "signer_key_id",
+          "type": "utf8",
+          "value": "transit/erasure-audit:v1"
+        }
+      ],
+      "expected": {
+        "canonical_length": 235,
+        "canonical_hex": "0000001341554449545f434845434b504f494e543a76310000002430313930663161322d393130302d376330312d386430322d3031323334353637383961640000001b646174615f7375626a6563745f657261737572655f6576656e74730000000800000000000000030000002087815e397db14e8016e623528c0db929050387a9257c343ae310104dde7142500000002430313930663161322d393130302d376130332d386230342d303132333435363738396162000000080000019b2ec374c0000000094d4c2d4453412d3635000000187472616e7369742f657261737572652d61756469743a7631",
+        "canonical_sha256": "a80976318f50a706d94c2a46e87573f02c3df7e0cf7879103bf3e314791782d4"
+      }
     }
   ]
 }

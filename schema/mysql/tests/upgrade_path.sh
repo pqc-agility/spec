@@ -19,9 +19,9 @@ DIALECT=${DIALECT:-mysql}
 if [ "$DIALECT" = mariadb ]; then CLIENT=mariadb; SCHEMA=schema/mariadb; else CLIENT=mysql; SCHEMA=schema/mysql; fi
 PW=${ROOT_PW:?set ROOT_PW}
 # The spec commits of the released versions (the commit each Rust release pins as `spec`):
-# 0.1.0-beta.4, 0.1.0-beta.5, 0.1.0-beta.11, 0.1.0-beta.13 (beta.6 to beta.9 have beta.5's schema;
+# 0.1.0-beta.4, 0.1.0-beta.5, 0.1.0-beta.11, 0.1.0-beta.13, 0.1.0-beta.14 (beta.6 to beta.9 have beta.5's schema;
 # beta.10 was not released; beta.12 has beta.11's). Add each new release whose schema changes here.
-BASELINES=${BASELINES:-"a50ca31082e91dba23002252a7b2628953ff0935 759fd4ee61daf26be933ef9393e5f39e3dbe9d34 2309b47c783328009fc5ec04563e792ce86c7d2c 0f70a2daac1b0db9260ca494a3045b6e0b8a6179"}
+BASELINES=${BASELINES:-"a50ca31082e91dba23002252a7b2628953ff0935 759fd4ee61daf26be933ef9393e5f39e3dbe9d34 2309b47c783328009fc5ec04563e792ce86c7d2c 0f70a2daac1b0db9260ca494a3045b6e0b8a6179 cd8c1fcf675527727326e8cdd4181f32e876f8b4"}
 root() { $EXEC $CLIENT $ARGS -uroot -p"$PW" "$@" 2>&1 | grep -v "Using a password"; }
 status=0
 fail() { echo "FAILED: $1"; status=1; }
