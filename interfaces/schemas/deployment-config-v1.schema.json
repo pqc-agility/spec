@@ -143,6 +143,13 @@
         "accept_v1": { "type": "boolean", "default": true, "description": "Open Mode C values written before the subject key commitment (DB_FIELD_SUBJECT:v1). Set to false once a rotation job (rotate_batch, validation, cutover) has completed for every Mode C column; re-wrapping subject keys alone does not rewrite values; the default becomes false at 1.0." }
       }
     },
+    "erasure": {
+      "type": "object", "additionalProperties": false,
+      "description": "Erasure (Mode C). Times are stored in UTC; erasure dates (retention ends, today) are calendar dates in time_zone.",
+      "properties": {
+        "time_zone": { "type": "string", "minLength": 1, "pattern": "^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$", "default": "UTC", "description": "IANA time zone name (Asia/Kolkata, America/New_York) in which erasure dates are reckoned, with its daylight saving rules: today() and processDueToday use it, and a later day is refused exactly. Refused: an unknown name, an abbreviation or rule name (IST, EST), a fixed offset (+05:30, Etc/GMT-5), other letter case than the time zone database's. Without it, today is the UTC date and the future-day refusal allows one day. From 0.1.0-beta.15." }
+      }
+    },
     "audit_checkpoints": {
       "type": "object", "additionalProperties": false,
       "description": "Signed audit checkpoints (interface contracts Section 4.5). The signer is connected only when a checkpoint is written; backend support in docs/compatibility/backend-support.md.",

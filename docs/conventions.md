@@ -46,7 +46,12 @@ stable and predictable, which is what these rules are for.
 
 * One file per service part (`pqca.json` or the language's equivalent), top-level sections by
   concern: `profile`, `service_name`, `crypto`, `database`, `secrets`, `key_wrapping`,
-  `subject_values`, `audit_checkpoints`, `cache`.
+  `subject_values`, `audit_checkpoints`, `erasure`, `cache`.
+* Times are stored in UTC (`*_datetime` and `*_datetime_epoch`). Showing them in a user's or
+  tenant's time zone, and converting what a user enters to UTC before a query, is the
+  application's work. A setting that needs a calendar date in a place (`erasure.time_zone`) takes
+  an IANA time zone name (`Asia/Kolkata`), whose rules include daylight saving, never an
+  abbreviation (`IST`) or a fixed offset (`+05:30`).
 * Secrets and addresses come from environment variables, never from the file. Each part
   (application, provisioning, policy administration, erasure) has its own prefix, named by
   `env_prefix`, so each runs with its own least-privilege account.
