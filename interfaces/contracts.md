@@ -405,19 +405,22 @@ interface IErasureService {
   today() -> Date                                  // today's date in the erasure time zone
   // Times are stored in UTC. Erasure dates (retention ends, `today`) are calendar dates in the
   // deployment's erasure time zone: configuration `erasure.time_zone`, an IANA name such as
-  // Asia/Kolkata or America/New_York (its rules include daylight saving), default UTC. Refused at
-  // startup (invalid_config): an unknown name, a bare abbreviation or rule name (IST, EST), a fixed
-  // offset (+05:30, Etc/GMT-5), a name in other letter case than the time zone database's.
-  // `today` (requestErasure and processDueErasures) is today's date, from the clock: a later day
-  // is refused (invalid_request), as erasure decides on the day it is given, so a later day would
-  // erase data before its retention ends (from 0.1.0-beta.15). With erasure.time_zone the check is
-  // exact; without it, today is the UTC date and one day of tolerance lets an application pass a
-  // local date ahead of UTC. Tests that move time forward ask for a future day explicitly (C
-  // library: allow_future_day: true; Rust: the *_allow_future_day methods; packages: an
-  // allowFutureDay option), never by default. C library: the `today` operation returns
-  // {today, time_zone}; process_due without `today` processes today's date. An implementation in
-  // another language uses its own IANA time zone support (Java java.time, Python zoneinfo, PHP
-  // DateTimeZone, JavaScript Intl).
+  // Asia/Kolkata or America/New_York (its rules include daylight saving); none by default. Refused
+  // at startup (invalid_config): an unknown name, a bare abbreviation or rule name (IST, EST), a
+  // fixed offset (+05:30, Etc/GMT-5), a name in other letter case than the time zone database's.
+  // `today` (requestErasure and processDueErasures) is today's date, from the clock: a later day is
+  // refused (invalid_request), as erasure decides on the day it is given, so a later day would erase
+  // data before its retention ends (from 0.1.0-beta.15). With erasure.time_zone the check is exact;
+  // without it, today is the UTC date and one day of tolerance lets an application pass a local date
+  // ahead of UTC. Tests that move time forward ask for a future day explicitly (C library:
+  // allow_future_day: true; Rust: the *_allow_future_day methods; packages: allow_future_day=True
+  // in Python, allowFutureDay in PHP, Node.js and Java), never by default. C library: the `today`
+  // operation returns {today, time_zone}; process_due without `today` processes today's date. The
+  // zone rules come from the host's time zone database (a bundled copy where it has none), read
+  // at startup: keep it current and the same on every host that runs erasure, and restart after
+  // an update. An
+  // implementation in another language uses its own IANA time zone support (Java java.time, Python
+  // zoneinfo, PHP DateTimeZone, JavaScript Intl).
   cancelErasureRequest(requestId: Uuid, reason: String, actor: ActorContext)
   reinstate(orgId?: Uuid, dataSubjectId: Uuid, keyLabel: String, actor: ActorContext)   // lifts a tombstone
   // Erasure is one-way: a person who comes back gets a new dataSubjectId. reinstate is for undoing a
