@@ -126,9 +126,10 @@ import, policy packs, text decoding and the C ABI).
     0.1.0-beta.15, signed checkpoints cover this chain as they cover the audit log (contracts
     Section 4.5): a removal, addition or rebuild up to the latest checkpoint fails verification
     against that checkpoint, signed with a key the database cannot use; events after the latest
-    checkpoint can still be removed or added without trace until the next one, so write
-    checkpoints on a schedule and keep copies outside the database (a deleted checkpoint row
-    shows only against the external copy). A report saved from an earlier verification
+    checkpoint can still be removed or added without trace, and the next checkpoint signs the
+    chain as it finds it, so it would cover them too: verify the chain before writing each
+    checkpoint, write checkpoints on a schedule, and keep copies outside the database (a deleted
+    checkpoint row shows only against the external copy). A report saved from an earlier verification
     (`verifyEventChainWith(previous)`) still works, unsigned, up to its own position;
   * the erasure operator's credential may update only the columns the library changes (the
     chain head's last event, hash and time; a hold record's release columns), so the record of
