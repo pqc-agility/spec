@@ -412,9 +412,10 @@ interface IErasureService {
   // refused (invalid_request), as erasure decides on the day it is given, so a later day would erase
   // data before its retention ends (from 0.1.0-beta.15). With erasure.time_zone the check is exact;
   // without it, today is the UTC date and one day of tolerance lets an application pass a local date
-  // ahead of UTC. Tests that move time forward ask for a future day explicitly (C library:
-  // allow_future_day: true; Rust: the *_allow_future_day methods; packages: allow_future_day=True
-  // in Python, allowFutureDay in PHP, Node.js and Java), never by default. C library: the `today`
+  // ahead of UTC. Tests that move time forward simulate a later date explicitly (C library:
+  // simulate_future_date: true; Rust: the *_simulate_future_date methods; Python:
+  // simulate_future_date=True; PHP, Node.js and Java: simulateFutureDate), never by default.
+  // C library: the `today`
   // operation returns {today, time_zone}; process_due without `today` processes today's date. The
   // zone rules come from the host's time zone database (TZDIR, else the system zoneinfo, in a
   // container the image's; a bundled copy where there is none), read at startup, never the host's
