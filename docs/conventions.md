@@ -51,7 +51,12 @@ stable and predictable, which is what these rules are for.
   tenant's time zone, and converting what a user enters to UTC before a query, is the
   application's work. A setting that needs a calendar date in a place (`erasure.time_zone`) takes
   an IANA time zone name (`Asia/Kolkata`), whose rules include daylight saving, never an
-  abbreviation (`IST`) or a fixed offset (`+05:30`).
+  abbreviation (`IST`) or a fixed offset (`+05:30`). The zone only picks a calendar date; it never
+  changes a stored time.
+* Older systems convert at their own edge: one that still sends `IST`, `EST` or `+05:30` maps it to
+  UTC, or to an IANA name, before calling the library. Only the application knows which place its
+  abbreviation means, so the library refuses it rather than guess. Native backends follow the same
+  rule (UTC inside, IANA names for zones), each with its language's own time zone support.
 * Secrets and addresses come from environment variables, never from the file. Each part
   (application, provisioning, policy administration, erasure) has its own prefix, named by
   `env_prefix`, so each runs with its own least-privilege account.
