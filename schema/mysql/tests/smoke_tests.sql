@@ -32,7 +32,7 @@ END//
 DELIMITER ;
 
 -- Common values
-SET @now = '2026-12-18 00:00:00.000000', @ep = 1766016000000, @actor = '0190f1a2-0000-7000-8000-000000000001';
+SET @now = '2026-12-18 00:00:00.000000', @ep = 1797552000000000, @actor = '0190f1a2-0000-7000-8000-000000000001';
 SET @cp = '0190f1a2-0000-7000-8000-0000000000c1', @fp = REPEAT('a', 64);
 SET @aud = CONCAT("'", @now, "',", @ep, ",'", @actor, "'");                 -- created_datetime, epoch, created_by
 SELECT algorithm_id INTO @aes    FROM security_keys.crypto_algorithm_registry WHERE algorithm_name = 'AES-256-CTR';
