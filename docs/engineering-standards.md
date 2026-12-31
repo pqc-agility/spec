@@ -269,6 +269,8 @@ Each tool has one job and one place. CI runs are kept few (weekly where a push a
 
 **Locally before each release** (containers, pinned images): Psalm taint analysis (PHP, which CodeQL does not cover), Bandit and pip-audit (Python), composer audit (PHP), Gitleaks and TruffleHog (git history), Opengrep (pattern rules; preferred to Semgrep for its LGPL license), and cargo-semver-checks (Rust API). Trivy, Grype, and Syft only if container images or further SBOMs are published.
 
+**The release gate:** one script runs every local suite in a fixed order on the commits to be released (clean and pushed trees, format, Clippy, `unsafe` placement, workspace tests, the C library's versioned name, the schema suites, both stores, the C ABI against the database, sanitizers, and each package against a fresh database), then checks that CI, supply-chain and fuzzing passed on the Rust commit and runs the macOS workflow on it. It judges each step by its exit code and by failure markers in its log, as some suites print a failed test and still exit 0, and keeps one log per step with a summary as the release's evidence.
+
 ### 8.2 Lessons and Practices
 From the project's own security review (2026-12). Each practice exists because something was missed without it.
 
