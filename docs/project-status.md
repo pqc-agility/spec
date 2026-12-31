@@ -18,7 +18,7 @@
 
 ## Resume Here
 
-**Current step:** `0.1.0-beta.14` released 2026-12-31: Rust (crates.io), PHP (Packagist), Node.js (npm); Python installs from its GitHub commit; Java tagged after midnight UTC so its Maven Central release counts toward January; the website follows the Java release. beta.15 work under Plan 14 (approved 2026-12-31; see *Releases from beta.14 to 0.2.0*, item 2): steps 1 and 2 done and pushed; step 3 mostly done (website code check local, Node `first-column` and the Configuration page's SQL remain); step 4 (Plan 15, erasure checkpoints) implemented in spec, Rust and the four packages, store suites passing on PostgreSQL 19, MySQL 8.4 and MariaDB 12.3, fail-first done for each guard; not yet pushed.
+**Current step:** `0.1.0-beta.14` released 2026-12-31: Rust (crates.io), PHP (Packagist), Node.js (npm); Python installs from its GitHub commit; Java tagged after midnight UTC so its Maven Central release counts toward January; the website follows the Java release. beta.15 work under Plan 14 (approved 2026-12-31; see *Releases from beta.14 to 0.2.0*, item 2): steps 1 and 2 done and pushed; step 3 done locally (website code check; Node `first-column` is a CI-run example; the Configuration page's PostgreSQL setup runs as written in the website's db-setup check); step 4 (Plan 15, erasure checkpoints) implemented in spec, Rust and the four packages and checked locally: store suites on PostgreSQL 19, MySQL 8.4 and MariaDB 12.3, fail-first for each guard, the C ABI suites under Valgrind, the four package suites and every package's example programs on fresh databases. Not yet pushed; next is the push (spec, Rust, then the packages and the website), then step 5.
 
 | # | Release preparation item | Owner | State |
 | :--- | :--- | :--- | :--- |
