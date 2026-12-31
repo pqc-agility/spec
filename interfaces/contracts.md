@@ -401,6 +401,12 @@ interface IErasureService {
   requestErasure(orgId?: Uuid, dataSubjectId: Uuid, keyLabel?: String, requestRef: String, actor: ActorContext) -> ErasureDecision
   processDueErasures(today: Date, limit: UInt32, actor: ActorContext) -> List<ErasedLabel>   // scheduled job; the application
                                                    // then clears those blind indexes and its own mapping data
+  // `today` (requestErasure and processDueErasures) is today's date in UTC, from the clock. A day
+  // more than one day after the clock's UTC date is refused (invalid_request): erasure decides on
+  // the day it is given, so a later day would erase data before its retention ends (from
+  // 0.1.0-beta.15). Tests that move time forward ask for a future day explicitly (C library:
+  // allow_future_day: true; Rust: the *_allow_future_day methods; packages: an allowFutureDay
+  // option), never by default.
   cancelErasureRequest(requestId: Uuid, reason: String, actor: ActorContext)
   reinstate(orgId?: Uuid, dataSubjectId: Uuid, keyLabel: String, actor: ActorContext)   // lifts a tombstone
   // Erasure is one-way: a person who comes back gets a new dataSubjectId. reinstate is for undoing a
@@ -429,6 +435,11 @@ interface IErasureService {
   // verifyEventChainWith(previous) needs one, so that a missing report, or one with missing or
   // mistyped values, is refused (invalid_request), never read as "no earlier report". Until an
   // application has a real report, it calls verifyEventChain(): a made-up report checks nothing.
+  // With signed checkpoints (Section 4.5; from 0.1.0-beta.15): checks the chain against the copies
+  // kept outside the database and, on request, the stored rows; reports checkpointsChecked, each
+  // checkpoint counted once. A request for checkpoints that ends with none (an empty list, or only
+  // the stored rows and none stored) is refused (invalid_request), so a missing set of copies
+  // never passes as checked; checking the chain alone is verifyEventChain.
   verifyEventChain(previous?: EventChainReport) -> EventChainReport
 }
 record EventChainReport {                          // keep lastRowHash and events outside the database
