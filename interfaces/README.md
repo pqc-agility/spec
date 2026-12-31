@@ -27,7 +27,7 @@ enum EnumName { value_one | value_two }
 | `Bytes` | Raw byte string | `byte[]` (Java), `byte[]` / `ReadOnlyMemory<byte>` (.NET), `Buffer` / `Uint8Array` (Node.js), `bytes` (Python), `[]byte` (Go), `Vec<u8>` / `&[u8]` (Rust), `string` (PHP), `String` (Ruby, binary) |
 | `Uuid` | Lowercase 36-character UUID string (Blueprint Section 9.1) | String types |
 | `UInt32`, `UInt64` | Unsigned integers | `long` where unsigned types are absent; values above 2^53 must not pass through IEEE-754 doubles |
-| `Instant` | UTC timestamp with millisecond or better precision | Platform date-time types |
+| `Instant` | UTC timestamp to the microsecond (stored epochs are microseconds; a UUIDv7 holds milliseconds, as RFC 9562 defines) | Platform date-time types |
 | `Stream` | Readable/writable byte stream processed in constant memory | `InputStream`/`OutputStream`, `Stream`, Node streams, file-like objects, `io.Reader`/`io.Writer`, `Read`/`Write` |
 | `List<T>`, `Map<K,V>`, `T?` | Collections and optional values | Platform equivalents |
 

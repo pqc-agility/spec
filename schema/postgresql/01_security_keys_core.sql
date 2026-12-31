@@ -17,7 +17,7 @@ DO $$ BEGIN CREATE COLLATION public.pqca_ci (provider = icu, locale = 'und-u-ks-
 --   * Collations: ascii_bin for UUIDs, codes, identifiers that enter signed inputs (key_label,
 --     service/table/column names), and encoded cryptographic values; utf8mb4_0900_ai_ci for
 --     human-readable text (the default of every table).
---   * Audit columns: *_datetime (DATETIME(6), UTC) + *_datetime_epoch (milliseconds) + *_by_sm_memb_id.
+--   * Audit columns: *_datetime (DATETIME(6), UTC) + *_datetime_epoch (microseconds, the same instant) + *_by_sm_memb_id.
 --   * Current-state tables carry record_version (1 on insert, +1 per change). The provisioning
 --     layer writes a full snapshot to the matching *_history table (08_history.sql) in the same
 --     transaction. No triggers are used; append-only behaviour is enforced through grants.
@@ -257,7 +257,7 @@ CREATE INDEX "idx_mbik_label_status" ON "security_keys"."message_blind_index_key
 
 -- -----------------------------------------------------------------------------
 -- 6. Key lifecycle audit log — append-only (grants), hash-chained (Section 8.2, 3.3)
---    row_hash = SHA-256(prev_row_hash || AUDIT_EVENT:v1 canonical encoding of the event).
+--    row_hash = SHA-256(prev_row_hash || AUDIT_EVENT:v2 canonical encoding of the event).
 --    The chain itself defines the order: UNIQUE (prev_row_hash) keeps it linear, and the
 --    application appends under a lock on audit_chain_head. The first row's prev_row_hash is
 --    64 zeros. Anchoring the head outside the database is recommended.
@@ -308,7 +308,7 @@ COMMENT ON COLUMN "security_keys"."audit_chain_head"."chain_name" IS 'key_lifecy
 
 
 -- -----------------------------------------------------------------------------
--- Signed audit checkpoints (AUDIT_CHECKPOINT:v1, Blueprint Section 9.6). Each row records the
+-- Signed audit checkpoints (AUDIT_CHECKPOINT:v2, Blueprint Section 9.6). Each row records the
 -- chain at one point (event count, last row_hash, last event) signed with a key the database
 -- cannot use: an ML-DSA key in a KMS (AWS KMS, OpenBao Transit) or a key file kept outside
 -- the database. Someone who can write to the database can rebuild the hash chain, but cannot
@@ -322,14 +322,14 @@ CREATE TABLE "audit_checkpoints" (
   "event_count" bigint NOT NULL,
   "last_row_hash" char(64) COLLATE "C" NOT NULL,
   "last_audit_event_id" uuid DEFAULT NULL,
-  "created_epoch_ms" bigint NOT NULL,
+  "created_epoch_us" bigint NOT NULL,
   "signature_algorithm" varchar(64) COLLATE "C" NOT NULL,
   "signer_key_id" varchar(512) COLLATE "C" NOT NULL,
   "signature" varchar(8192) COLLATE "C" NOT NULL,
   "created_datetime" timestamp(6) NOT NULL,
   PRIMARY KEY ("checkpoint_id"),
   CONSTRAINT "chk_acp_ids" CHECK (TRUE),
-  CONSTRAINT "chk_acp_count" CHECK ("event_count" >= 0 AND "created_epoch_ms" >= 0),
+  CONSTRAINT "chk_acp_count" CHECK ("event_count" >= 0 AND "created_epoch_us" >= 0),
   CONSTRAINT "chk_acp_hash" CHECK (("last_row_hash" ~ '^[0-9a-f]{64}$')),
   CONSTRAINT "chk_acp_id" CHECK ("last_audit_event_id" IS NULL OR TRUE)
 );

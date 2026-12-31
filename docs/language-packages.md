@@ -161,8 +161,8 @@ These records are verified across services and languages, so one implementation 
 They are not on the data path, so running them in the core costs no throughput.
 
 A language that ever implements one of them itself must match the core byte for byte: the
-vectors `audit-chain-001`, `audit-checkpoint-001` and `audit-checkpoint-002` (audit chain and
-checkpoints), `erasure-chain-001` (erasure event chain), `erasure-checkpoint-001`
+vectors `audit-chain-002`, `audit-checkpoint-003` and `audit-checkpoint-004` (audit chain and
+checkpoints), `erasure-chain-002` (erasure event chain), `erasure-checkpoint-002`
 (erasure chain checkpoints), and
 [`identifiers-v1`](../conformance/vectors/identifiers-v1.json) (identifiers), and pass the store
 scenarios of [`adapter-scenarios-v1`](../conformance/adapters/adapter-scenarios-v1.json). Those

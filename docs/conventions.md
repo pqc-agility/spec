@@ -47,7 +47,10 @@ stable and predictable, which is what these rules are for.
 * One file per service part (`pqca.json` or the language's equivalent), top-level sections by
   concern: `profile`, `service_name`, `crypto`, `database`, `secrets`, `key_wrapping`,
   `subject_values`, `audit_checkpoints`, `erasure`, `cache`.
-* Times are stored in UTC (`*_datetime` and `*_datetime_epoch`). Showing them in a user's or
+* Times are stored in UTC, to the microsecond (from 0.2.0): `*_datetime` (`timestamp(6)` or
+  `DATETIME(6)`) and `*_datetime_epoch` (microseconds since 1970-01-01T00:00Z) come from one clock
+  reading, so they record the same instant; so do the epochs in signed records (`*_epoch_us`).
+  UUIDv7 identifiers keep milliseconds, as RFC 9562 defines. Showing them in a user's or
   tenant's time zone, and converting what a user enters to UTC before a query, is the
   application's work. A setting that needs a calendar date in a place (`erasure.time_zone`) takes
   an IANA time zone name (`Asia/Kolkata`), whose rules include daylight saving, never an

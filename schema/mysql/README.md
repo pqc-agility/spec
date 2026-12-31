@@ -12,7 +12,7 @@ This is the reference **MySQL adapter** for the repository ports defined in the 
 | `01_security_keys_core.sql` | `security_keys` | Algorithm registry, counterparties, `message_encryption_keys`, `message_digital_signature_keys`, `message_blind_index_keys`, hash-chained `key_lifecycle_audit_log` and `audit_chain_head` |
 | `02_policy.sql` | `security_keys` | Policy data packs, authorities, publications, append-only rules / milestones / requirements with `v_current_*` views, policy profiles, algorithm settings, assignments, transition actions |
 | `03_operations.sql` | `security_keys` | Field crypto policies, wire channel policies, rotation jobs and validation results, provider inventory (CBOM evidence) |
-| `04_erasure.sql` | `security_subject_keys`, `security_keys` | Mode C `data_subject_keys` (own database, own short backup retention); append-only `data_subject_erasure_events`, hash-chained (`ERASURE_EVENT:v1`) with its head `data_subject_erasure_chain_head`; the erasure counter `data_subject_erasure_head`; legal hold records `data_subject_legal_holds` (one per hold); retention constraints, erasure requests, and tombstones |
+| `04_erasure.sql` | `security_subject_keys`, `security_keys` | Mode C `data_subject_keys` (own database, own short backup retention); append-only `data_subject_erasure_events`, hash-chained (`ERASURE_EVENT:v2`) with its head `data_subject_erasure_chain_head`; the erasure counter `data_subject_erasure_head`; legal hold records `data_subject_legal_holds` (one per hold); retention constraints, erasure requests, and tombstones |
 | `05_seed_algorithm_registry.sql` | `security_keys` | Registry seed with **fixed UUIDs**: ciphers, KEMs, signatures, composites (RFC 10073), MACs, KDF, key wrap, hashes |
 | `06_dev_only.sql` | `security_keys_dev` | **Development/test only** secret store for the `dev_database_table` adapter |
 | `07_application_templates.sql` | each service's database | **Templates, not library tables:** `crypto_envelopes` (sidecar), `wire_replay_guard`, `wire_sequence_state`, and the illustrative `customers_example` table (see below) |
@@ -35,7 +35,7 @@ Run the files in numeric order, then the tests. Regenerate `08_history.sql` with
 
 | File | Changes | Needed by |
 | :--- | :--- | :--- |
-| `2026-12-audit-checkpoints.sql` | `audit_checkpoints` (signed audit checkpoints, `AUDIT_CHECKPOINT:v1`) and its grants | 0.1.0-beta.5 |
+| `2026-12-audit-checkpoints.sql` | `audit_checkpoints` (signed audit checkpoints, `AUDIT_CHECKPOINT:v2`) and its grants | 0.1.0-beta.5 |
 | `2026-12-inventory-connections.sql` | `crypto_provider_inventory.connections_json` (TLS of outbound connections, for CBOM protocol entries) | 0.1.0-beta.10 |
 | `2026-12-inventory-content-hash.sql` | `crypto_provider_inventory.content_sha256` and its unique key; the runtime role may update the two time columns (after `…-inventory-connections`) | 0.1.0-beta.11 |
 | `2026-12-erasure-head.sql` | `data_subject_erasure_head`, the erasure counter read by the key change check | 0.1.0-beta.13 (from 0.1.0-beta.14 the library creates its row) |
@@ -43,7 +43,7 @@ Run the files in numeric order, then the tests. Regenerate `08_history.sql` with
 | `2026-12-erasure-chain.sql` | `prev_row_hash`, `row_hash` and `UNIQUE (prev_row_hash)` on `data_subject_erasure_events`; `data_subject_erasure_chain_head` with its surrogate key and the record of where the chain began (`unchained_event_count`, `unchained_until_epoch`); grants with `INSERT` on the head | 0.1.0-beta.14 |
 | `2026-12-head-ids.sql` | Surrogate UUID keys on `audit_chain_head` and `data_subject_erasure_head` (names stay unique); an existing row gets a UUIDv7 formed in SQL, once; `INSERT` for the roles that write heads (after `…-erasure-head`) | 0.1.0-beta.14 |
 | `2026-12-legal-holds.sql` | `data_subject_legal_holds` (one row per hold) and `data_subject_erasure_events.legal_hold_id`; grants (the erasure operator may insert and update hold records, not delete them) | 0.1.0-beta.14 |
-| `2027-01-erasure-checkpoints.sql` | `data_subject_erasure_checkpoints` (signed checkpoints of the erasure event chain, `AUDIT_CHECKPOINT:v1`); the erasure operator may insert and read them | 0.1.0-beta.15 (to write checkpoints) |
+| `2027-01-erasure-checkpoints.sql` | `data_subject_erasure_checkpoints` (signed checkpoints of the erasure event chain, `AUDIT_CHECKPOINT:v2`); the erasure operator may insert and read them | 0.1.0-beta.15 (to write checkpoints) |
 
 Holds placed before `2026-12-legal-holds.sql` have no record: releasing every hold of the subject releases them; place the holds that matter again through the erasure service so that each gets a record. Events written before `2026-12-erasure-chain.sql` stay outside the chain: verification counts them and does not check them, and the chain head records their number and the newest one's time when the library creates it. Update every service that writes erasure data before the first chained event: an event without a hash written later fails verification until the schema owner, having checked it, records it in the head (`unchained_event_count`, `unchained_until_epoch`). The two upgrades give `pqca_erasure_operator` UPDATE only on the columns the library changes: on `data_subject_erasure_chain_head` the last event, last hash and update time, and on `data_subject_legal_holds` the release columns. A role of your own that runs erasures needs the same column grants, and no table-wide UPDATE on these two tables; UPDATE granted at database level, or directly to a login user, is not narrowed by the upgrades and must be removed by hand.
 
@@ -69,7 +69,7 @@ MYSQL_EXEC="docker exec -i pqca-mysql" ROOT_PW=<test-only> bash tests/grant_chec
 * **Audit chain:** order is defined by `prev_row_hash` links, not a sequence number; `UNIQUE (prev_row_hash)` rejects forks; appends lock `audit_chain_head`. The head tables (`audit_chain_head`, `data_subject_erasure_chain_head`, `data_subject_erasure_head`) have a UUID primary key and no seeded rows: the library creates each row at first use, with an identifier it generates.
 * **Business keys:** data references keys by (`org_id`, `key_label`, `key_version`), never by row identifier; look up with `org_id <=> ?` (NULL-safe) for application-scope keys.
 * **Production tables hold no secret key material**—only secrets-store references and public-key fingerprints.
-* Audit columns: `*_datetime` (`DATETIME(6)`, UTC), `*_datetime_epoch` (milliseconds), `*_by_sm_memb_id`.
+* Audit columns: `*_datetime` (`DATETIME(6)`, UTC), `*_datetime_epoch` (microseconds, the same instant), `*_by_sm_memb_id`.
 
 ## Collation and Porting Guide
 
@@ -100,7 +100,7 @@ MongoDB stores the same logical model as collections. The structural differences
 | Transactions (current state + history + audit event) | Multi-document transactions | **Require a replica set or sharded cluster** |
 | `SELECT … FOR UPDATE` | No direct equivalent; inside a transaction, update the current document first (e.g., `findOneAndUpdate` filtered on `record_version`) to take its write lock | Concurrent transactions on the same document fail with `WriteConflict`; retry the whole transaction |
 | Roles: insert-only for append-only tables, no delete on key metadata | Custom roles granting only `find` and `insert` (no `update`, `remove`) on the relevant collections | Same append-only and no-delete guarantees through grants |
-| `DATETIME(6)` | BSON `Date` has **millisecond** precision only | Keep `*_datetime_epoch` (milliseconds); store sub-millisecond values separately if they are required |
+| `DATETIME(6)` | BSON `Date` has **millisecond** precision only | Keep `*_datetime_epoch` (microseconds, an int64) as the exact value; the `Date` is for display and queries |
 | `BIGINT` epoch, `INT UNSIGNED` versions | `long` (int64) | Values fit; there is no unsigned type |
 | `JSON` columns | Embedded documents | — |
 | Sidecar `crypto_envelopes` | Separate collection, or an embedded sub-document `{ ciphertext, ds, bi, key_label, key_version }` beside each protected field | Embedding is the natural inline pattern in MongoDB; the canonical signed input is unchanged |

@@ -62,18 +62,18 @@ CREATE TABLE "data_subject_erasure_events" (
   CONSTRAINT "uk_dsee_prev" UNIQUE ("prev_row_hash"),
   CONSTRAINT "chk_dsee_chain" CHECK (("prev_row_hash" IS NULL) = ("row_hash" IS NULL))
 );
-COMMENT ON TABLE "security_keys"."data_subject_erasure_events" IS 'Append-only (grants), hash-chained (ERASURE_EVENT:v1); replayed in event-time order after any restore of security_subject_keys';
+COMMENT ON TABLE "security_keys"."data_subject_erasure_events" IS 'Append-only (grants), hash-chained (ERASURE_EVENT:v2); replayed in event-time order after any restore of security_subject_keys';
 CREATE INDEX "idx_dsee_subject" ON "security_keys"."data_subject_erasure_events" ("data_subject_id");
 CREATE INDEX "idx_dsee_time" ON "security_keys"."data_subject_erasure_events" ("event_datetime");
 CREATE INDEX "idx_dsee_legal_hold" ON "security_keys"."data_subject_erasure_events" ("legal_hold_id", "outcome");
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."key_label" IS 'NULL = all subject keys of this data subject';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."legal_hold_id" IS 'For hold_placed and hold_released: the hold (data_subject_legal_holds); NULL for a release of keys held with no hold record';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."request_ref" IS 'Authorizing request reference (for hold_placed, the hold reason; for replayed, the replay with its since time); no personal data';
-COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."prev_row_hash" IS 'ERASURE_EVENT:v1 chain: row_hash of the previous event (64 zeros for the first); NULL only for events written before 0.1.0-beta.14';
-COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."row_hash" IS 'SHA-256(prev_row_hash || ERASURE_EVENT:v1 canonical encoding of the event)';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."prev_row_hash" IS 'ERASURE_EVENT:v2 chain: row_hash of the previous event (64 zeros for the first); NULL only for events written before 0.1.0-beta.14';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_events"."row_hash" IS 'SHA-256(prev_row_hash || ERASURE_EVENT:v2 canonical encoding of the event)';
 
 -- -----------------------------------------------------------------------------
--- Erasure event chain head (ERASURE_EVENT:v1). Each event's row_hash = SHA-256(prev_row_hash ||
+-- Erasure event chain head (ERASURE_EVENT:v2). Each event's row_hash = SHA-256(prev_row_hash ||
 -- canonical event); UNIQUE (prev_row_hash) keeps the chain linear, and the library appends under
 -- a lock on this row. Changing or deleting an event, or inserting one outside the library, breaks
 -- the chain. Events written before 0.1.0-beta.14 have no hashes and stay outside the chain.
@@ -97,7 +97,7 @@ COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."unchained_e
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."unchained_until_epoch" IS 'Newest event_datetime_epoch among those events (0: none); verification refuses an unchained event dated later';
 
 -- -----------------------------------------------------------------------------
--- Signed checkpoints of the erasure event chain (AUDIT_CHECKPOINT:v1 with chain_name
+-- Signed checkpoints of the erasure event chain (AUDIT_CHECKPOINT:v2 with chain_name
 -- data_subject_erasure_events, as for the audit chain). Each row records the chain at one point,
 -- signed with a key the database cannot use, so a rebuilt or shortened chain fails against an
 -- earlier checkpoint. Written by the erasure operator; append-only (INSERT only). Also copy each
@@ -109,18 +109,18 @@ CREATE TABLE "data_subject_erasure_checkpoints" (
   "event_count" bigint NOT NULL,
   "last_row_hash" char(64) COLLATE "C" NOT NULL,
   "last_erasure_event_id" uuid DEFAULT NULL,
-  "created_epoch_ms" bigint NOT NULL,
+  "created_epoch_us" bigint NOT NULL,
   "signature_algorithm" varchar(64) COLLATE "C" NOT NULL,
   "signer_key_id" varchar(512) COLLATE "C" NOT NULL,
   "signature" varchar(8192) COLLATE "C" NOT NULL,
   "created_datetime" timestamp(6) NOT NULL,
   PRIMARY KEY ("checkpoint_id"),
   CONSTRAINT "chk_dsecp_ids" CHECK (TRUE),
-  CONSTRAINT "chk_dsecp_count" CHECK ("event_count" >= 0 AND "created_epoch_ms" >= 0),
+  CONSTRAINT "chk_dsecp_count" CHECK ("event_count" >= 0 AND "created_epoch_us" >= 0),
   CONSTRAINT "chk_dsecp_hash" CHECK (("last_row_hash" ~ '^[0-9a-f]{64}$')),
   CONSTRAINT "chk_dsecp_id" CHECK ("last_erasure_event_id" IS NULL OR TRUE)
 );
-COMMENT ON TABLE "security_keys"."data_subject_erasure_checkpoints" IS 'Signed checkpoints of the erasure event chain (AUDIT_CHECKPOINT:v1); INSERT only';
+COMMENT ON TABLE "security_keys"."data_subject_erasure_checkpoints" IS 'Signed checkpoints of the erasure event chain (AUDIT_CHECKPOINT:v2); INSERT only';
 CREATE INDEX "idx_dsecp_chain" ON "security_keys"."data_subject_erasure_checkpoints" ("chain_name", "event_count");
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_checkpoints"."checkpoint_id" IS 'UUIDv7; signed into the checkpoint';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_checkpoints"."chain_name" IS 'data_subject_erasure_events';

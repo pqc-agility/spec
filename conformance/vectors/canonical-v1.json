@@ -996,7 +996,7 @@
     },
     {
       "id": "audit-details-jcs-001",
-      "domain": "AUDIT_EVENT:v1",
+      "domain": "AUDIT_EVENT:v2",
       "section": "interfaces/contracts.md 4.4",
       "operation": "jcs_details_v1",
       "description": "details_json canonical form (RFC 8785 JCS, integers only): members sorted by UTF-16 code units (U+1F600 sorts before U+FF01), no whitespace, RFC 8785 escaping. The stored text may differ; verifiers parse and canonicalize again.",
@@ -1025,18 +1025,18 @@
       ]
     },
     {
-      "id": "audit-chain-001",
-      "domain": "AUDIT_EVENT:v1",
+      "id": "audit-chain-002",
+      "domain": "AUDIT_EVENT:v2",
       "section": "interfaces/contracts.md 4.4",
-      "operation": "audit_chain_v1",
-      "description": "Two chained audit events: row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.",
+      "operation": "audit_chain_v2",
+      "description": "Two chained audit events (event_datetime_epoch in microseconds): row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.",
       "events": [
         {
           "fields": [
             {
               "name": "domain_tag",
               "type": "utf8",
-              "value": "AUDIT_EVENT:v1"
+              "value": "AUDIT_EVENT:v2"
             },
             {
               "name": "audit_event_id",
@@ -1099,12 +1099,12 @@
             {
               "name": "event_datetime_epoch",
               "type": "uint64",
-              "value": "1766016000000"
+              "value": "1766016000000123"
             }
           ],
           "expected": {
             "prev_row_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-            "row_hash": "51d5361c198ef59ba4babb4b3d7d0d7eea254e70af8c0ba3e6728c134e6e3816"
+            "row_hash": "df007c440f00dace98df8f5076df55b2f51790e952a9f6f879744c0516ff71a8"
           }
         },
         {
@@ -1112,7 +1112,7 @@
             {
               "name": "domain_tag",
               "type": "utf8",
-              "value": "AUDIT_EVENT:v1"
+              "value": "AUDIT_EVENT:v2"
             },
             {
               "name": "audit_event_id",
@@ -1176,29 +1176,29 @@
             {
               "name": "event_datetime_epoch",
               "type": "uint64",
-              "value": "1766016000500"
+              "value": "1766016000500456"
             }
           ],
           "expected": {
-            "prev_row_hash": "51d5361c198ef59ba4babb4b3d7d0d7eea254e70af8c0ba3e6728c134e6e3816",
-            "row_hash": "75779e35ff307fc775d1234afb3946caffbacfab6cca3302190f43a9add3a6bb"
+            "prev_row_hash": "df007c440f00dace98df8f5076df55b2f51790e952a9f6f879744c0516ff71a8",
+            "row_hash": "e824b2c9b6f54acc04ee6880d57b4a0424a42f30d380bf05a8dff57a310b5bd5"
           }
         }
       ]
     },
     {
-      "id": "erasure-chain-001",
-      "domain": "ERASURE_EVENT:v1",
+      "id": "erasure-chain-002",
+      "domain": "ERASURE_EVENT:v2",
       "section": "interfaces/contracts.md 4.4",
-      "operation": "erasure_chain_v1",
-      "description": "Three chained erasure events (a hold placed and released, then an erasure without org_id): row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.",
+      "operation": "erasure_chain_v2",
+      "description": "Three chained erasure events (event_datetime_epoch in microseconds; a hold placed and released, then an erasure without org_id): row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.",
       "events": [
         {
           "fields": [
             {
               "name": "domain_tag",
               "type": "utf8",
-              "value": "ERASURE_EVENT:v1"
+              "value": "ERASURE_EVENT:v2"
             },
             {
               "name": "erasure_event_id",
@@ -1242,12 +1242,12 @@
             {
               "name": "event_datetime_epoch",
               "type": "uint64",
-              "value": "1766016000000"
+              "value": "1766016000000001"
             }
           ],
           "expected": {
             "prev_row_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-            "row_hash": "9004207845bf1c990fb65104f5ebd3bd6a8eb2dd0985f6d245b92f9d57c0060d"
+            "row_hash": "56f1c0ffe76a043cab7f7f8a1d76583a12b4c918f84f9adca85976033281f88f"
           }
         },
         {
@@ -1255,7 +1255,7 @@
             {
               "name": "domain_tag",
               "type": "utf8",
-              "value": "ERASURE_EVENT:v1"
+              "value": "ERASURE_EVENT:v2"
             },
             {
               "name": "erasure_event_id",
@@ -1299,12 +1299,12 @@
             {
               "name": "event_datetime_epoch",
               "type": "uint64",
-              "value": "1766016000500"
+              "value": "1766016000500250"
             }
           ],
           "expected": {
-            "prev_row_hash": "9004207845bf1c990fb65104f5ebd3bd6a8eb2dd0985f6d245b92f9d57c0060d",
-            "row_hash": "4880f0be9ae0dfc0f15cf99643594b0e2f0cd499545bf2d2ffe199ace1e4c5a1"
+            "prev_row_hash": "56f1c0ffe76a043cab7f7f8a1d76583a12b4c918f84f9adca85976033281f88f",
+            "row_hash": "432b97d24555d05628129cee739f497ff71408425670d14d49eedeaf3ca1a95f"
           }
         },
         {
@@ -1312,7 +1312,7 @@
             {
               "name": "domain_tag",
               "type": "utf8",
-              "value": "ERASURE_EVENT:v1"
+              "value": "ERASURE_EVENT:v2"
             },
             {
               "name": "erasure_event_id",
@@ -1355,27 +1355,27 @@
             {
               "name": "event_datetime_epoch",
               "type": "uint64",
-              "value": "1766016001000"
+              "value": "1766016001000999"
             }
           ],
           "expected": {
-            "prev_row_hash": "4880f0be9ae0dfc0f15cf99643594b0e2f0cd499545bf2d2ffe199ace1e4c5a1",
-            "row_hash": "87815e397db14e8016e623528c0db929050387a9257c343ae310104dde714250"
+            "prev_row_hash": "432b97d24555d05628129cee739f497ff71408425670d14d49eedeaf3ca1a95f",
+            "row_hash": "3dba2d77fab9c9fd2e8d7a45b276b43a4ad60cd77d30368897effac1b8ef1d27"
           }
         }
       ]
     },
     {
-      "id": "audit-checkpoint-001",
-      "domain": "AUDIT_CHECKPOINT:v1",
+      "id": "audit-checkpoint-003",
+      "domain": "AUDIT_CHECKPOINT:v2",
       "section": "interfaces/contracts.md 4.5",
-      "operation": "audit_checkpoint_v1",
-      "description": "Signed input of a checkpoint after the two events of audit-chain-001 (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).",
+      "operation": "audit_checkpoint_v2",
+      "description": "Signed input of a checkpoint after the two events of audit-chain-002 (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).",
       "fields": [
         {
           "name": "domain_tag",
           "type": "utf8",
-          "value": "AUDIT_CHECKPOINT:v1"
+          "value": "AUDIT_CHECKPOINT:v2"
         },
         {
           "name": "checkpoint_id",
@@ -1395,7 +1395,7 @@
         {
           "name": "last_row_hash",
           "type": "hex",
-          "value": "75779e35ff307fc775d1234afb3946caffbacfab6cca3302190f43a9add3a6bb"
+          "value": "e824b2c9b6f54acc04ee6880d57b4a0424a42f30d380bf05a8dff57a310b5bd5"
         },
         {
           "name": "last_audit_event_id",
@@ -1403,9 +1403,9 @@
           "value": "0190f1a2-9000-7a02-8b03-0123456789ab"
         },
         {
-          "name": "created_epoch_ms",
+          "name": "created_epoch_us",
           "type": "uint64",
-          "value": "1766016060000"
+          "value": "1766016060000789"
         },
         {
           "name": "signature_algorithm",
@@ -1420,21 +1420,21 @@
       ],
       "expected": {
         "canonical_length": 282,
-        "canonical_hex": "0000001341554449545f434845434b504f494e543a76310000002430313930663161322d393130302d376330312d386430322d303132333435363738396162000000176b65795f6c6966656379636c655f61756469745f6c6f670000000800000000000000020000002075779e35ff307fc775d1234afb3946caffbacfab6cca3302190f43a9add3a6bb0000002430313930663161322d393030302d376130322d386230332d303132333435363738396162000000080000019b2ec28a60000000094d4c2d4453412d36350000004b61726e3a6177733a6b6d733a65752d776573742d323a3131313132323232333333333a6b65792f30313930663161322d616161612d376262622d386363632d303132333435363738396162",
-        "canonical_sha256": "3314c6fb9ee8b2adf2116fa18c99f834ecb85cae26fd53eae1e4416e12936ce6"
+        "canonical_hex": "0000001341554449545f434845434b504f494e543a76320000002430313930663161322d393130302d376330312d386430322d303132333435363738396162000000176b65795f6c6966656379636c655f61756469745f6c6f6700000008000000000000000200000020e824b2c9b6f54acc04ee6880d57b4a0424a42f30d380bf05a8dff57a310b5bd50000002430313930663161322d393030302d376130322d386230332d303132333435363738396162000000080006462ea7ec8a15000000094d4c2d4453412d36350000004b61726e3a6177733a6b6d733a65752d776573742d323a3131313132323232333333333a6b65792f30313930663161322d616161612d376262622d386363632d303132333435363738396162",
+        "canonical_sha256": "a8e7ed5852ed3bbf4a445226f7a1569fe775c98c8cabc949af4d04c7185e8176"
       }
     },
     {
-      "id": "audit-checkpoint-002",
-      "domain": "AUDIT_CHECKPOINT:v1",
+      "id": "audit-checkpoint-004",
+      "domain": "AUDIT_CHECKPOINT:v2",
       "section": "interfaces/contracts.md 4.5",
-      "operation": "audit_checkpoint_v1",
+      "operation": "audit_checkpoint_v2",
       "description": "Signed input of a checkpoint of an empty chain: event_count 0, last_row_hash 32 zero bytes, last_audit_event_id zero-length.",
       "fields": [
         {
           "name": "domain_tag",
           "type": "utf8",
-          "value": "AUDIT_CHECKPOINT:v1"
+          "value": "AUDIT_CHECKPOINT:v2"
         },
         {
           "name": "checkpoint_id",
@@ -1461,9 +1461,9 @@
           "type": "absent"
         },
         {
-          "name": "created_epoch_ms",
+          "name": "created_epoch_us",
           "type": "uint64",
-          "value": "1766016060000"
+          "value": "1766016060000789"
         },
         {
           "name": "signature_algorithm",
@@ -1478,21 +1478,21 @@
       ],
       "expected": {
         "canonical_length": 246,
-        "canonical_hex": "0000001341554449545f434845434b504f494e543a76310000002430313930663161322d393130302d376330312d386430322d303132333435363738396163000000176b65795f6c6966656379636c655f61756469745f6c6f6700000008000000000000000000000020000000000000000000000000000000000000000000000000000000000000000000000000000000080000019b2ec28a60000000094d4c2d4453412d36350000004b61726e3a6177733a6b6d733a65752d776573742d323a3131313132323232333333333a6b65792f30313930663161322d616161612d376262622d386363632d303132333435363738396162",
-        "canonical_sha256": "10625849b6d15736d2f11b592d6fae365d64e1b6b6d05c5f575ad61371612980"
+        "canonical_hex": "0000001341554449545f434845434b504f494e543a76320000002430313930663161322d393130302d376330312d386430322d303132333435363738396163000000176b65795f6c6966656379636c655f61756469745f6c6f6700000008000000000000000000000020000000000000000000000000000000000000000000000000000000000000000000000000000000080006462ea7ec8a15000000094d4c2d4453412d36350000004b61726e3a6177733a6b6d733a65752d776573742d323a3131313132323232333333333a6b65792f30313930663161322d616161612d376262622d386363632d303132333435363738396162",
+        "canonical_sha256": "afa7cbdc37e3709fa589220276fbd3c86f435c6a6b2e63ae9e7c0d9deadbaf9c"
       }
     },
     {
-      "id": "erasure-checkpoint-001",
-      "domain": "AUDIT_CHECKPOINT:v1",
+      "id": "erasure-checkpoint-002",
+      "domain": "AUDIT_CHECKPOINT:v2",
       "section": "interfaces/contracts.md 4.5",
-      "operation": "audit_checkpoint_v1",
-      "description": "Signed input of a checkpoint of the erasure event chain after the three events of erasure-chain-001: chain_name data_subject_erasure_events, and last_audit_event_id carries the last erasure event's id (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).",
+      "operation": "audit_checkpoint_v2",
+      "description": "Signed input of a checkpoint of the erasure event chain after the three events of erasure-chain-002: chain_name data_subject_erasure_events, and last_audit_event_id carries the last erasure event's id (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).",
       "fields": [
         {
           "name": "domain_tag",
           "type": "utf8",
-          "value": "AUDIT_CHECKPOINT:v1"
+          "value": "AUDIT_CHECKPOINT:v2"
         },
         {
           "name": "checkpoint_id",
@@ -1512,7 +1512,7 @@
         {
           "name": "last_row_hash",
           "type": "hex",
-          "value": "87815e397db14e8016e623528c0db929050387a9257c343ae310104dde714250"
+          "value": "3dba2d77fab9c9fd2e8d7a45b276b43a4ad60cd77d30368897effac1b8ef1d27"
         },
         {
           "name": "last_audit_event_id",
@@ -1520,9 +1520,9 @@
           "value": "0190f1a2-9100-7a03-8b04-0123456789ab"
         },
         {
-          "name": "created_epoch_ms",
+          "name": "created_epoch_us",
           "type": "uint64",
-          "value": "1766016120000"
+          "value": "1766016120000321"
         },
         {
           "name": "signature_algorithm",
@@ -1537,8 +1537,8 @@
       ],
       "expected": {
         "canonical_length": 235,
-        "canonical_hex": "0000001341554449545f434845434b504f494e543a76310000002430313930663161322d393130302d376330312d386430322d3031323334353637383961640000001b646174615f7375626a6563745f657261737572655f6576656e74730000000800000000000000030000002087815e397db14e8016e623528c0db929050387a9257c343ae310104dde7142500000002430313930663161322d393130302d376130332d386230342d303132333435363738396162000000080000019b2ec374c0000000094d4c2d4453412d3635000000187472616e7369742f657261737572652d61756469743a7631",
-        "canonical_sha256": "a80976318f50a706d94c2a46e87573f02c3df7e0cf7879103bf3e314791782d4"
+        "canonical_hex": "0000001341554449545f434845434b504f494e543a76320000002430313930663161322d393130302d376330312d386430322d3031323334353637383961640000001b646174615f7375626a6563745f657261737572655f6576656e7473000000080000000000000003000000203dba2d77fab9c9fd2e8d7a45b276b43a4ad60cd77d30368897effac1b8ef1d270000002430313930663161322d393130302d376130332d386230342d303132333435363738396162000000080006462eab800f41000000094d4c2d4453412d3635000000187472616e7369742f657261737572652d61756469743a7631",
+        "canonical_sha256": "676761c673402e05b15151aba99a3299f83df617e79177bdc51dac163be2bd19"
       }
     }
   ]

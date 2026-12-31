@@ -93,7 +93,7 @@
      "refs": ["Blueprint Section 8.2"], "mysql_evidence": ["schema/mysql/tests/smoke_tests.sql", "pqc-agility-rust tests/provisioning.rs"],
      "postgresql_evidence": ["schema/postgresql/tests/smoke_tests.sql", "pqc-agility-rust store-postgres tests/provisioning.rs"]},
     {"id": "ST-03", "level": "store", "title": "Audit hash chain",
-     "requirement": "Audit events are appended under a lock on the chain head, each hashing the previous one (AUDIT_EVENT:v1, details in RFC 8785 form), and verification detects an altered event.",
+     "requirement": "Audit events are appended under a lock on the chain head, each hashing the previous one (AUDIT_EVENT:v2, details in RFC 8785 form), and verification detects an altered event.",
      "refs": ["contracts 4.4"], "mysql_evidence": ["pqc-agility-rust tests/provisioning.rs counterparties_and_tampered_audit_chain", "canonical-v1.json audit_chain_v1"],
      "postgresql_evidence": ["pqc-agility-rust store-postgres tests/provisioning.rs counterparties_and_tampered_audit_chain"]},
     {"id": "ST-04", "level": "store", "title": "Least-privilege roles",

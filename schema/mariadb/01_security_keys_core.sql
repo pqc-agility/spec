@@ -14,7 +14,7 @@
 --   * Collations: ascii_bin for UUIDs, codes, identifiers that enter signed inputs (key_label,
 --     service/table/column names), and encoded cryptographic values; utf8mb4_0900_ai_ci for
 --     human-readable text (the default of every table).
---   * Audit columns: *_datetime (DATETIME(6), UTC) + *_datetime_epoch (milliseconds) + *_by_sm_memb_id.
+--   * Audit columns: *_datetime (DATETIME(6), UTC) + *_datetime_epoch (microseconds, the same instant) + *_by_sm_memb_id.
 --   * Current-state tables carry record_version (1 on insert, +1 per change). The provisioning
 --     layer writes a full snapshot to the matching *_history table (08_history.sql) in the same
 --     transaction. No triggers are used; append-only behaviour is enforced through grants.
@@ -234,7 +234,7 @@ CREATE TABLE `message_blind_index_keys` (
 
 -- -----------------------------------------------------------------------------
 -- 6. Key lifecycle audit log — append-only (grants), hash-chained (Section 8.2, 3.3)
---    row_hash = SHA-256(prev_row_hash || AUDIT_EVENT:v1 canonical encoding of the event).
+--    row_hash = SHA-256(prev_row_hash || AUDIT_EVENT:v2 canonical encoding of the event).
 --    The chain itself defines the order: UNIQUE (prev_row_hash) keeps it linear, and the
 --    application appends under a lock on audit_chain_head. The first row's prev_row_hash is
 --    64 zeros. Anchoring the head outside the database is recommended.
@@ -278,7 +278,7 @@ CREATE TABLE `audit_chain_head` (
 
 
 -- -----------------------------------------------------------------------------
--- Signed audit checkpoints (AUDIT_CHECKPOINT:v1, Blueprint Section 9.6). Each row records the
+-- Signed audit checkpoints (AUDIT_CHECKPOINT:v2, Blueprint Section 9.6). Each row records the
 -- chain at one point (event count, last row_hash, last event) signed with a key the database
 -- cannot use: an ML-DSA key in a KMS (AWS KMS, OpenBao Transit) or a key file kept outside
 -- the database. Someone who can write to the database can rebuild the hash chain, but cannot
@@ -292,7 +292,7 @@ CREATE TABLE `audit_checkpoints` (
   `event_count`            bigint NOT NULL COMMENT 'Events in the chain up to and including last_audit_event_id',
   `last_row_hash`          char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `last_audit_event_id`    char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL for an empty chain',
-  `created_epoch_ms`       bigint NOT NULL,
+  `created_epoch_us`       bigint NOT NULL,
   `signature_algorithm`    varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'ML-DSA-65',
   `signer_key_id`          varchar(512) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'KMS key ARN, Transit key name and version, or key file fingerprint',
   `signature`              varchar(8192) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Base64',
@@ -300,7 +300,7 @@ CREATE TABLE `audit_checkpoints` (
   PRIMARY KEY (`checkpoint_id`),
   KEY `idx_acp_chain` (`chain_name`, `event_count`),
   CONSTRAINT `chk_acp_ids` CHECK ((`checkpoint_id` REGEXP '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')),
-  CONSTRAINT `chk_acp_count` CHECK (`event_count` >= 0 AND `created_epoch_ms` >= 0),
+  CONSTRAINT `chk_acp_count` CHECK (`event_count` >= 0 AND `created_epoch_us` >= 0),
   CONSTRAINT `chk_acp_hash` CHECK ((`last_row_hash` REGEXP '^[0-9a-f]{64}$')),
   CONSTRAINT `chk_acp_id` CHECK (`last_audit_event_id` IS NULL OR (`last_audit_event_id` REGEXP '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Signed checkpoints of the audit chain; INSERT only';

@@ -196,9 +196,9 @@ vectors.append({'id': 'file-001', 'domain': 'FILE:v1', 'section': '9.4; Appendix
                              'file_ds_hex': fds.hex(), 'footer_length': len(footer), 'object_length': len(obj),
                              'object_sha256': hashlib.sha256(obj).hexdigest()}})
 
-# AUDIT_EVENT:v1 hash chain (interfaces/contracts.md, Section 4.4)
+# AUDIT_EVENT:v2 hash chain (interfaces/contracts.md, Section 4.4)
 def audit_fields(e):
-    return [F('domain_tag', 'utf8', 'AUDIT_EVENT:v1'), F('audit_event_id', 'uuid', e['audit_event_id']), F('event_type', 'utf8', e['event_type']),
+    return [F('domain_tag', 'utf8', 'AUDIT_EVENT:v2'), F('audit_event_id', 'uuid', e['audit_event_id']), F('event_type', 'utf8', e['event_type']),
             F('org_id', 'absent') if e['org_id'] is None else F('org_id', 'uuid', e['org_id']),
             F('key_label', 'utf8', e['key_label']), F('key_version', 'uint32', e['key_version']),
             F('target_table', 'utf8', e['target_table']), F('target_id', 'uuid', e['target_id']),
@@ -210,11 +210,11 @@ events = [
     {'audit_event_id': '0190f1a2-9000-7a01-8b02-0123456789ab', 'event_type': 'key_version_added', 'org_id': None, 'key_label': 'customer-pii',
      'key_version': 4, 'target_table': 'message_encryption_keys', 'target_id': '0190f1a2-9000-7a01-8b02-0000000000a4', 'old_value': None,
      'new_value': 'active', 'request_ref': 'CHG-2026-1201', 'details_json': '{"reason":"scheduled rotation"}',
-     'actor': '0190f1a2-0000-7000-8000-000000000001', 'epoch': '1766016000000'},
+     'actor': '0190f1a2-0000-7000-8000-000000000001', 'epoch': '1766016000000123'},
     {'audit_event_id': '0190f1a2-9000-7a02-8b03-0123456789ab', 'event_type': 'status_changed', 'org_id': None, 'key_label': 'customer-pii',
      'key_version': 3, 'target_table': 'message_encryption_keys', 'target_id': '0190f1a2-9000-7a01-8b02-0000000000a3', 'old_value': 'active',
      'new_value': 'verify_decrypt_only', 'request_ref': 'CHG-2026-1201', 'details_json': '{}',
-     'actor': '0190f1a2-0000-7000-8000-000000000001', 'epoch': '1766016000500'},
+     'actor': '0190f1a2-0000-7000-8000-000000000001', 'epoch': '1766016000500456'},
 ]
 prev = b'\x00' * 32
 chain = []
@@ -251,18 +251,18 @@ jcs_cases = [
     '{}',
 ]
 jcs_invalid = ['{"x":1.5}', '{"x":1e3}', 'not json']
-vectors.append({'id': 'audit-details-jcs-001', 'domain': 'AUDIT_EVENT:v1', 'section': 'interfaces/contracts.md 4.4', 'operation': 'jcs_details_v1',
+vectors.append({'id': 'audit-details-jcs-001', 'domain': 'AUDIT_EVENT:v2', 'section': 'interfaces/contracts.md 4.4', 'operation': 'jcs_details_v1',
                 'description': 'details_json canonical form (RFC 8785 JCS, integers only): members sorted by UTF-16 code units (U+1F600 sorts before U+FF01), no whitespace, RFC 8785 escaping. The stored text may differ; verifiers parse and canonicalize again.',
                 'cases': [{'input': c, 'canonical': jcs(json.loads(c))} for c in jcs_cases],
                 'invalid': jcs_invalid})
 
-vectors.append({'id': 'audit-chain-001', 'domain': 'AUDIT_EVENT:v1', 'section': 'interfaces/contracts.md 4.4', 'operation': 'audit_chain_v1',
-                'description': 'Two chained audit events: row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.',
+vectors.append({'id': 'audit-chain-002', 'domain': 'AUDIT_EVENT:v2', 'section': 'interfaces/contracts.md 4.4', 'operation': 'audit_chain_v2',
+                'description': 'Two chained audit events (event_datetime_epoch in microseconds): row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.',
                 'events': chain})
 
-# ERASURE_EVENT:v1 hash chain of data_subject_erasure_events (interfaces/contracts.md, Section 4.4)
+# ERASURE_EVENT:v2 hash chain of data_subject_erasure_events (interfaces/contracts.md, Section 4.4)
 def erasure_fields(e):
-    return [F('domain_tag', 'utf8', 'ERASURE_EVENT:v1'), F('erasure_event_id', 'uuid', e['erasure_event_id']),
+    return [F('domain_tag', 'utf8', 'ERASURE_EVENT:v2'), F('erasure_event_id', 'uuid', e['erasure_event_id']),
             F('org_id', 'absent') if e['org_id'] is None else F('org_id', 'uuid', e['org_id']),
             F('data_subject_id', 'uuid', e['data_subject_id']),
             F('key_label', 'absent') if e['key_label'] is None else F('key_label', 'utf8', e['key_label']),
@@ -273,15 +273,15 @@ erasure_events = [
     {'erasure_event_id': '0190f1a2-9100-7a01-8b02-0123456789ab', 'org_id': '0190f1a2-0000-7000-8000-0000000000c1',
      'data_subject_id': '0190f1a2-0000-7000-8000-0000000000d1', 'key_label': None,
      'legal_hold_id': '0190f1a2-9100-7a00-8b01-0123456789ab', 'outcome': 'hold_placed',
-     'request_ref': 'Litigation hold LH-12', 'actor': '0190f1a2-0000-7000-8000-000000000001', 'epoch': '1766016000000'},
+     'request_ref': 'Litigation hold LH-12', 'actor': '0190f1a2-0000-7000-8000-000000000001', 'epoch': '1766016000000001'},
     {'erasure_event_id': '0190f1a2-9100-7a02-8b03-0123456789ab', 'org_id': '0190f1a2-0000-7000-8000-0000000000c1',
      'data_subject_id': '0190f1a2-0000-7000-8000-0000000000d1', 'key_label': None,
      'legal_hold_id': '0190f1a2-9100-7a00-8b01-0123456789ab', 'outcome': 'hold_released',
-     'request_ref': 'LH-12', 'actor': '0190f1a2-0000-7000-8000-000000000001', 'epoch': '1766016000500'},
+     'request_ref': 'LH-12', 'actor': '0190f1a2-0000-7000-8000-000000000001', 'epoch': '1766016000500250'},
     {'erasure_event_id': '0190f1a2-9100-7a03-8b04-0123456789ab', 'org_id': None,
      'data_subject_id': '0190f1a2-0000-7000-8000-0000000000d2', 'key_label': 'customer-pii',
      'legal_hold_id': None, 'outcome': 'executed',
-     'request_ref': 'DSR-2026-0042', 'actor': '0190f1a2-0000-7000-8000-000000000002', 'epoch': '1766016001000'},
+     'request_ref': 'DSR-2026-0042', 'actor': '0190f1a2-0000-7000-8000-000000000002', 'epoch': '1766016001000999'},
 ]
 prev = b'\x00' * 32
 erasure_chain = []
@@ -290,26 +290,33 @@ for e in erasure_events:
     row = hashlib.sha256(prev + canonical(fields)).digest()
     erasure_chain.append({'fields': fields, 'expected': {'prev_row_hash': prev.hex(), 'row_hash': row.hex()}})
     prev = row
-vectors.append({'id': 'erasure-chain-001', 'domain': 'ERASURE_EVENT:v1', 'section': 'interfaces/contracts.md 4.4', 'operation': 'erasure_chain_v1',
-                'description': 'Three chained erasure events (a hold placed and released, then an erasure without org_id): row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.',
+vectors.append({'id': 'erasure-chain-002', 'domain': 'ERASURE_EVENT:v2', 'section': 'interfaces/contracts.md 4.4', 'operation': 'erasure_chain_v2',
+                'description': 'Three chained erasure events (event_datetime_epoch in microseconds; a hold placed and released, then an erasure without org_id): row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.',
                 'events': erasure_chain})
 
-def checkpoint_vec(vid, description, checkpoint_id, count, last_hash, last_id):
-    fields = [F('domain_tag', 'utf8', 'AUDIT_CHECKPOINT:v1'), F('checkpoint_id', 'uuid', checkpoint_id),
-              F('chain_name', 'utf8', 'key_lifecycle_audit_log'), F('event_count', 'uint64', str(count)),
+AWS_SIGNER = 'arn:aws:kms:eu-west-2:111122223333:key/0190f1a2-aaaa-7bbb-8ccc-0123456789ab'
+
+def checkpoint_vec(vid, description, checkpoint_id, count, last_hash, last_id,
+                   chain_name='key_lifecycle_audit_log', created='1766016060000789', signer=AWS_SIGNER):
+    fields = [F('domain_tag', 'utf8', 'AUDIT_CHECKPOINT:v2'), F('checkpoint_id', 'uuid', checkpoint_id),
+              F('chain_name', 'utf8', chain_name), F('event_count', 'uint64', str(count)),
               F('last_row_hash', 'hex', last_hash),
               F('last_audit_event_id', 'uuid', last_id) if last_id else F('last_audit_event_id', 'absent'),
-              F('created_epoch_ms', 'uint64', '1766016060000'), F('signature_algorithm', 'utf8', 'ML-DSA-65'),
-              F('signer_key_id', 'utf8', 'arn:aws:kms:eu-west-2:111122223333:key/0190f1a2-aaaa-7bbb-8ccc-0123456789ab')]
+              F('created_epoch_us', 'uint64', created), F('signature_algorithm', 'utf8', 'ML-DSA-65'),
+              F('signer_key_id', 'utf8', signer)]
     c = canonical(fields)
-    return {'id': vid, 'domain': 'AUDIT_CHECKPOINT:v1', 'section': 'interfaces/contracts.md 4.5', 'operation': 'audit_checkpoint_v1',
+    return {'id': vid, 'domain': 'AUDIT_CHECKPOINT:v2', 'section': 'interfaces/contracts.md 4.5', 'operation': 'audit_checkpoint_v2',
             'description': description, 'fields': fields,
             'expected': {'canonical_length': len(c), 'canonical_hex': c.hex(), 'canonical_sha256': hashlib.sha256(c).hexdigest()}}
 
-vectors.append(checkpoint_vec('audit-checkpoint-001', 'Signed input of a checkpoint after the two events of audit-chain-001 (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).',
+vectors.append(checkpoint_vec('audit-checkpoint-003', 'Signed input of a checkpoint after the two events of audit-chain-002 (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).',
                               '0190f1a2-9100-7c01-8d02-0123456789ab', len(chain), chain[-1]['expected']['row_hash'], chain[-1]['fields'][1]['value']))
-vectors.append(checkpoint_vec('audit-checkpoint-002', 'Signed input of a checkpoint of an empty chain: event_count 0, last_row_hash 32 zero bytes, last_audit_event_id zero-length.',
+vectors.append(checkpoint_vec('audit-checkpoint-004', 'Signed input of a checkpoint of an empty chain: event_count 0, last_row_hash 32 zero bytes, last_audit_event_id zero-length.',
                               '0190f1a2-9100-7c01-8d02-0123456789ac', 0, '00' * 32, None))
+vectors.append(checkpoint_vec('erasure-checkpoint-002', 'Signed input of a checkpoint of the erasure event chain after the three events of erasure-chain-002: chain_name data_subject_erasure_events, and last_audit_event_id carries the last erasure event\'s id (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).',
+                              '0190f1a2-9100-7c01-8d02-0123456789ad', len(erasure_chain), erasure_chain[-1]['expected']['row_hash'],
+                              erasure_chain[-1]['fields'][1]['value'], chain_name='data_subject_erasure_events',
+                              created='1766016120000321', signer='transit/erasure-audit:v1'))
 
 write('canonical-v1.json', {'format': FORMAT, 'suite': 'canonical', 'spec': 'Blueprint v8.2, Section 9.1 and Appendix B',
                             'field_types': {'utf8': 'UTF-8 bytes', 'uuid': 'lowercase 36-character string as UTF-8 bytes',
