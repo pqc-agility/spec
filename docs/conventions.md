@@ -53,6 +53,10 @@ stable and predictable, which is what these rules are for.
   an IANA time zone name (`Asia/Kolkata`), whose rules include daylight saving, never an
   abbreviation (`IST`) or a fixed offset (`+05:30`). The zone only picks a calendar date; it never
   changes a stored time.
+* SQL in the library, its examples and its tests writes UTC: PostgreSQL `now() AT TIME ZONE 'UTC'`
+  (or a bound UTC value) into a `timestamp` column, MySQL and MariaDB `UTC_TIMESTAMP(6)`; never a
+  bare `now()`, `NOW()` or `CURRENT_TIMESTAMP` into a column without a zone, as those follow the
+  database session's time zone. A `*_datetime` and its `*_datetime_epoch` record the same instant.
 * Older systems convert at their own edge: one that still sends `IST`, `EST` or `+05:30` maps it to
   UTC, or to an IANA name, before calling the library. Only the application knows which place its
   abbreviation means, so the library refuses it rather than guess. Native backends follow the same
