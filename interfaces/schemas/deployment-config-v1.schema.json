@@ -147,7 +147,8 @@
       "type": "object", "additionalProperties": false,
       "description": "Erasure (Mode C). Times are stored in UTC; erasure dates (retention ends, today) are calendar dates in time_zone.",
       "properties": {
-        "time_zone": { "type": "string", "minLength": 1, "pattern": "^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$", "description": "IANA time zone name (Asia/Kolkata, America/New_York) in which erasure dates are reckoned, with its daylight saving rules: today() and processDueToday use it, and a later day is refused exactly. Refused: an unknown name, an abbreviation or rule name (IST, EST), a fixed offset (+05:30, Etc/GMT-5), other letter case than the time zone database's. Omitted (no default): today is the UTC date and the future-day refusal allows one day ahead; an explicit \"UTC\" makes it exact. From 0.1.0-beta.15." }
+        "time_zone": { "type": "string", "minLength": 1, "pattern": "^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$", "description": "IANA time zone name (Asia/Kolkata, America/New_York) in which erasure dates are reckoned, with its daylight saving rules: today() and processDueToday use it, and a later day is refused exactly. Refused: an unknown name, an abbreviation or rule name (IST, EST), a fixed offset (+05:30, Etc/GMT-5), other letter case than the time zone database's. Omitted (no default): today is the UTC date and the future-day refusal allows one day ahead; an explicit \"UTC\" makes it exact. From 0.1.0-beta.15." },
+        "allow_simulated_dates": { "type": "boolean", "default": false, "description": "Allows erasure as of a later date (simulate_future_date in request_erasure and process_due), for tests and simulations that move time forward only; refused (invalid_request) while false. Never set it for real data." }
       }
     },
     "audit_checkpoints": {
