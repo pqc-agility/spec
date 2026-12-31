@@ -45,6 +45,11 @@ check "auditor reads audit log"                    aud  "SELECT COUNT(*) FROM se
 check "auditor cannot read subject keys"           aud  "SELECT COUNT(*) FROM security_subject_keys.data_subject_keys" denied
 check "erasure operator cannot delete events"      era  "DELETE FROM security_keys.data_subject_erasure_events" denied
 check "erasure operator cannot delete hold records" era "DELETE FROM security_keys.data_subject_legal_holds" denied
+check "erasure operator advances the chain head"  era  "UPDATE security_keys.data_subject_erasure_chain_head SET last_row_hash = last_row_hash WHERE 1 = 0" ok
+check "erasure operator cannot change the chain start" era "UPDATE security_keys.data_subject_erasure_chain_head SET unchained_event_count = 0" denied
+check "erasure operator closes a hold record"     era  "UPDATE security_keys.data_subject_legal_holds SET release_ref = release_ref WHERE 1 = 0" ok
+check "erasure operator cannot change a hold reason" era "UPDATE security_keys.data_subject_legal_holds SET hold_reason = 'x'" denied
+check "erasure operator cannot change who placed a hold" era "UPDATE security_keys.data_subject_legal_holds SET placed_by_sm_memb_id = placed_by_sm_memb_id" denied
 check "erasure operator creates/moves the counter" era  "INSERT INTO security_keys.data_subject_erasure_head AS h (data_subject_erasure_head_id, head_name, erasure_count, updated_datetime) VALUES ('0190f1a2-0000-7000-8000-000000000c12', 'data_subject_keys', 0, $NOW) ON CONFLICT (head_name) DO UPDATE SET erasure_count = h.erasure_count" ok
 check "runtime reads the erasure counter"            rt   "SELECT erasure_count FROM security_keys.data_subject_erasure_head" ok
 check "runtime cannot move the erasure counter"       rt   "UPDATE security_keys.data_subject_erasure_head SET erasure_count = 0" denied

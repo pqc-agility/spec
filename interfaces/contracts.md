@@ -368,7 +368,7 @@ interface IErasureService {
   // writes an event naming the hold.
   setLegalHold(orgId?: Uuid, dataSubjectId: Uuid, reason: String, actor: ActorContext) -> LegalHold
   // legalHoldId absent: every open hold of the subject, and keys held with no record (placed
-  // before 0.1.0-beta.14 or by the deprecated engine method). An id that is not an open hold of
+  // before 0.1.0-beta.14, including by the engine's former hold method). An id that is not an open hold of
   // the subject: not found. Language packages give "every hold" its own method,
   // releaseAllLegalHolds, and refuse a missing or empty legalHoldId in releaseLegalHold
   // (invalid_request), so that a missing value (a misspelt key, a failed lookup) never widens
@@ -378,6 +378,10 @@ interface IErasureService {
   // keyLabel absent = every label of the subject. Upsert by (orgId, dataSubjectId, keyLabel, basisRef).
   setRetention(orgId?: Uuid, dataSubjectId: Uuid, keyLabel?: String, basisRef: String, rule: RetentionRule, actor: ActorContext) -> Uuid
   recordTrigger(orgId?: Uuid, dataSubjectId: Uuid, triggerName: String, occurredOn: Date, actor: ActorContext) -> UInt64
+  // keyLabel absent = the rule set without a label (not every rule). Language packages give it its
+  // own method, releaseSubjectRetention, and refuse a missing or empty keyLabel in
+  // releaseRetention (invalid_request), so that a missing value never releases the subject-wide
+  // rule, which could make every label erasable (from 0.1.0-beta.14).
   releaseRetention(orgId?: Uuid, dataSubjectId: Uuid, keyLabel?: String, basisRef: String, actor: ActorContext)
   // Records the request, erases every label in scope whose constraints have passed (deletes the
   // wrapped key, writes a tombstone and an event), and defers the rest; any open hold record of
@@ -390,7 +394,10 @@ interface IErasureService {
   // own method, requestErasureAllLabels, and refuse a missing or empty keyLabel in requestErasure
   // (invalid_request), as for releaseLegalHold (from 0.1.0-beta.14). The C library and the Rust
   // API keep an absent legal_hold_id or key_label meaning "all"; every language package over the
-  // C library (and a package's generic call()) must keep this guard in its named methods.
+  // C library (and a package's generic call()) must keep this guard in its named methods. Where
+  // the language drops extra arguments (PHP, JavaScript), the "all" methods refuse them
+  // (invalid_request), so that a label or hold id meant to narrow the call is never ignored. A
+  // typed language may refuse a null instead with its own type error (PHP: TypeError).
   requestErasure(orgId?: Uuid, dataSubjectId: Uuid, keyLabel?: String, requestRef: String, actor: ActorContext) -> ErasureDecision
   processDueErasures(today: Date, limit: UInt32, actor: ActorContext) -> List<ErasedLabel>   // scheduled job; the application
                                                    // then clears those blind indexes and its own mapping data
@@ -412,7 +419,12 @@ interface IErasureService {
   // removed and the head set back; events after that position can be removed without trace).
   // Fails too if a legal hold record has no hold_placed event for its tenant and data subject, a
   // closed one no hold_released event with its releasing actor and reference, or an open one a
-  // hold_released event. C library: previous_events and previous_last_row_hash.
+  // hold_released event (the release reference compared exactly, case and accents included).
+  // C library: previous_events and previous_last_row_hash, both or neither; either given as null
+  // is refused. Language packages: verifyEventChain() takes no report and
+  // verifyEventChainWith(previous) needs one, so that a missing report, or one with missing or
+  // mistyped values, is refused (invalid_request), never read as "no earlier report". Until an
+  // application has a real report, it calls verifyEventChain(): a made-up report checks nothing.
   verifyEventChain(previous?: EventChainReport) -> EventChainReport
 }
 record EventChainReport {                          // keep lastRowHash and events outside the database
@@ -429,7 +441,6 @@ record Deferral { keyLabel: String; until?: Date; bases: List<String>; legalHold
 // A label is erasable on day D when no legal hold applies and every active constraint covering it
 // has ended: retain_until < D, or trigger_occurred_on + days < D. A constraint whose trigger has
 // not occurred blocks indefinitely.
-enum ErasureOutcome { executed | deferred_legal_hold }
 ```
 
 ---
@@ -892,8 +903,8 @@ record SecurityEvent {
   outcome: success | failure; reason?: InternalReason; correlationId?: Uuid
 }
 // Every failure is recorded, and the same correlationId is returned with the CryptoError. Successes are recorded for
-// erase_data_subject, reinstate_data_subject, set_legal_hold, release_legal_hold, rewrap_subject_keys, rotate_batch,
-// and validate_batch. Events never carry plaintext, key material, ciphertext, signatures, blind indexes, or record keys.
+// rewrap_subject_keys, rotate_batch and validate_batch. (The erasure service records its own operations as
+// hash-chained erasure events, Section 4.4.) Events never carry plaintext, key material, ciphertext, signatures, blind indexes, or record keys.
 ```
 
 * Inputs beyond the size limits of Blueprint Section 9.9 fail before any decoding, parsing, or cryptographic work.

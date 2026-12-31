@@ -292,6 +292,12 @@ From the project's own security review (2026-12). Each practice exists because s
 * Caches are bounded, and expired entries are removed in bulk rather than on every insert.
 * Work that must repeat while a process runs (such as the inventory refresh) runs within an ordinary call when due, with no background thread, and tolerates a clock set back.
 
+**Design, from the beta.14 reviews**
+* A missing value never widens a call. Where leaving a parameter out would mean "every hold", "every label" or "the subject-wide rule", the language packages give that meaning its own method and refuse a missing or empty value in the narrow one; a call written for an earlier signature fails rather than running with another meaning. The same holds for an optional input that weakens a check, such as the saved report of a verification.
+* A role may update only the columns the library changes (column-level grants), so evidence such as where a chain began or who placed a hold stays as written; verification then checks what grants cannot, such as a record and its event agreeing.
+* Docs say what a check does not show as plainly as what it shows, for example events appended with write access until signed checkpoints exist.
+* MariaDB's `INSERT … ON DUPLICATE KEY UPDATE` needs UPDATE on every inserted column: with column-level grants, create a row with a plain INSERT and treat a duplicate key as "already there".
+
 **Fixing**
 * A regression test comes first and is shown to fail without the fix.
 * A fix that would change a published API gets its own plan.

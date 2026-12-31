@@ -124,14 +124,14 @@ import, policy packs, text decoding and the C ABI).
     owner) can remove the newest erasure events and set the chain head back to match, add a
     well-formed event at the end (the hash is not keyed), or rebuild the chain: a removal of events
     up to the saved position shows only against a report kept outside the database and passed
-    to the next verification (`verifyEventChain(previous)`); events after that position can be
+    to the next verification (`verifyEventChainWith(previous)`); events after that position can be
     removed without trace, and an addition shows only once signed checkpoints cover this chain
     as they cover the audit log;
   * the erasure operator's credential may update only the columns the library changes (the
     chain head's last event, hash and time; a hold record's release columns), so the record of
     where the chain began and who placed a hold stay as written. A hold record inserted, closed,
-    re-opened, or given another releasing actor or reference directly, with no matching event,
-    fails verification; but the same credential can also append a well-formed, chained
+    re-opened, or given another releasing actor or reference directly (the reference is compared
+    exactly, case and accents included), with no matching event, fails verification; but the same credential can also append a well-formed, chained
     `hold_placed` or `hold_released` event and move the head (the hash is not keyed), and then
     verification passes, until signed checkpoints. The release time is not compared with its
     event. On a database just upgraded, the credential can also create the chain head before
