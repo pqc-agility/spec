@@ -31,21 +31,9 @@ This is the reference **MySQL adapter** for the repository ports defined in the 
 
 Run the files in numeric order, then the tests. Regenerate `08_history.sql` with `python tools/gen_history.py .` after changing tables in 01–03.
 
-**Upgrades (`upgrades/`):** a database created by an earlier release is brought to the current schema by running every file in `upgrades/`, as the schema owner, in name order; each is safe to repeat, and a new database needs none of them. Each one is needed before the release named here is deployed (the same files exist for [PostgreSQL](../postgresql/upgrades/) and, generated, for [MariaDB](../mariadb/upgrades/)):
+**Upgrades (`upgrades/`):** 0.2.0 starts afresh (times in microseconds): a 0.2.0 library needs a database created from this schema, and there is no upgrade from a 0.1.0 database (see the fresh-start notes in the Rust library's changelog). From 0.2.0-beta.1 on, a database created by an earlier release is brought to the current schema by running every file in `upgrades/`, as the schema owner, in name order; each is safe to repeat, and a new database needs none of them (the same files exist for [PostgreSQL](../postgresql/upgrades/) and, generated, for [MariaDB](../mariadb/upgrades/)). None yet.
 
-| File | Changes | Needed by |
-| :--- | :--- | :--- |
-| `2026-12-audit-checkpoints.sql` | `audit_checkpoints` (signed audit checkpoints, `AUDIT_CHECKPOINT:v2`) and its grants | 0.1.0-beta.5 |
-| `2026-12-inventory-connections.sql` | `crypto_provider_inventory.connections_json` (TLS of outbound connections, for CBOM protocol entries) | 0.1.0-beta.10 |
-| `2026-12-inventory-content-hash.sql` | `crypto_provider_inventory.content_sha256` and its unique key; the runtime role may update the two time columns (after `…-inventory-connections`) | 0.1.0-beta.11 |
-| `2026-12-erasure-head.sql` | `data_subject_erasure_head`, the erasure counter read by the key change check | 0.1.0-beta.13 (from 0.1.0-beta.14 the library creates its row) |
-| `2026-12-hold-placed.sql` | Erasure event outcomes `hold_placed` and `replayed` | 0.1.0-beta.14 |
-| `2026-12-erasure-chain.sql` | `prev_row_hash`, `row_hash` and `UNIQUE (prev_row_hash)` on `data_subject_erasure_events`; `data_subject_erasure_chain_head` with its surrogate key and the record of where the chain began (`unchained_event_count`, `unchained_until_epoch`); grants with `INSERT` on the head | 0.1.0-beta.14 |
-| `2026-12-head-ids.sql` | Surrogate UUID keys on `audit_chain_head` and `data_subject_erasure_head` (names stay unique); an existing row gets a UUIDv7 formed in SQL, once; `INSERT` for the roles that write heads (after `…-erasure-head`) | 0.1.0-beta.14 |
-| `2026-12-legal-holds.sql` | `data_subject_legal_holds` (one row per hold) and `data_subject_erasure_events.legal_hold_id`; grants (the erasure operator may insert and update hold records, not delete them) | 0.1.0-beta.14 |
-| `2027-01-erasure-checkpoints.sql` | `data_subject_erasure_checkpoints` (signed checkpoints of the erasure event chain, `AUDIT_CHECKPOINT:v2`); the erasure operator may insert and read them | 0.1.0-beta.15 (to write checkpoints) |
-
-Holds placed before `2026-12-legal-holds.sql` have no record: releasing every hold of the subject releases them; place the holds that matter again through the erasure service so that each gets a record. Events written before `2026-12-erasure-chain.sql` stay outside the chain: verification counts them and does not check them, and the chain head records their number and the newest one's time when the library creates it. Update every service that writes erasure data before the first chained event: an event without a hash written later fails verification until the schema owner, having checked it, records it in the head (`unchained_event_count`, `unchained_until_epoch`). The two upgrades give `pqca_erasure_operator` UPDATE only on the columns the library changes: on `data_subject_erasure_chain_head` the last event, last hash and update time, and on `data_subject_legal_holds` the release columns. A role of your own that runs erasures needs the same column grants, and no table-wide UPDATE on these two tables; UPDATE granted at database level, or directly to a login user, is not narrowed by the upgrades and must be removed by hand.
+`pqca_erasure_operator` has UPDATE only on the columns the library changes: on `data_subject_erasure_chain_head` the last event, last hash and update time, and on `data_subject_legal_holds` the release columns. A role of your own that runs erasures needs the same column grants, and no table-wide UPDATE on these two tables.
 
 ```bash
 # Kubernetes (e.g., Rancher Desktop / k3s)

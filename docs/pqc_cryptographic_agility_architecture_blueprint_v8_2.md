@@ -694,7 +694,6 @@ Encryption/KEM keys, signature/MAC keys, and blind-index keys are maintained in 
   * **Created at first use:** the schema seeds no row. The library creates each row, with its own UUIDv7, the first time it appends or counts; until then a missing row means an empty chain (the 32 zero-byte start) or a count of zero, and readers treat it so. Roles that append or count therefore hold `INSERT` as well as `UPDATE` on the head they write.
   * **How the row is created:** on PostgreSQL, inside the transaction (`INSERT … ON CONFLICT (name) DO NOTHING`, then the row is locked). On MySQL and MariaDB, before the transaction, in its own autocommit statement (`INSERT … ON DUPLICATE KEY UPDATE`): inside a transaction a locking read of a missing row takes a gap lock, and two first writers would deadlock. The erasure count is incremented by an upsert of the same kind.
   * **Lock order:** every transaction that writes an erasure event locks the erasure chain head before any subject key (Section 9.8).
-  * **Upgrades:** databases created before these keys existed gain them through `2026-12-head-ids.sql`, which gives each existing head row a UUIDv7 formed in SQL, once (PostgreSQL `uuidv7()`; MySQL and MariaDB an expression over the current time and random bytes); this is the only identifier the database forms.
 
 *(See Appendix A and the reference schema in [`schema/mysql/`](../schema/mysql/).)*
 
