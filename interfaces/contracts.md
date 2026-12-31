@@ -403,6 +403,10 @@ interface IErasureService {
                                                    // then clears those blind indexes and its own mapping data
   cancelErasureRequest(requestId: Uuid, reason: String, actor: ActorContext)
   reinstate(orgId?: Uuid, dataSubjectId: Uuid, keyLabel: String, actor: ActorContext)   // lifts a tombstone
+  // Erasure is one-way: a person who comes back gets a new dataSubjectId. reinstate is for undoing a
+  // mistaken erasure, after the application has cleared the person's values from before it: those
+  // never open again (key_not_found before reinstatement; signature_invalid after it, as a Mode C
+  // value does not carry its subject key identifier and is checked against the new key's).
   // After a restore of the subject keys from a backup taken at `since` (Unix milliseconds, not
   // later than now; otherwise invalid_request): verifies the event chain first and replays
   // nothing if it fails; deletes again every key erased since (keys created after the erasure
