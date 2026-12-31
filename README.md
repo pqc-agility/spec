@@ -14,6 +14,7 @@ HTTPS protects data on the wire and TDE protects it on disk, but neither stops d
 | [Application development](docs/application-development.md) | The same approach for applications: choosing an architecture and design patterns, security, data, operations, testing and releases. |
 | [Framework development](docs/framework-development.md) | The same approach for frameworks and platforms that other teams build on: extension points, compatibility, and support for event-driven and microservice applications. |
 | [Language packages](docs/language-packages.md) | Template for PQC Agility in each language: naming, repository layout, backends (native, core, auto) and I/O settings, configuration, concurrency, quality and release requirements, and the order of languages |
+| [Stability and versioning](docs/stability-and-versioning.md) | What stays stable between releases (formats, vectors, schema upgrades, C ABI), what may change before 1.0, version numbers, deprecation and removal, and older versions. |
 | [Security policy](SECURITY.md) | How to report security problems in the specification privately. |
 | [Project status and roadmap](docs/project-status.md) | Completed work, next steps, backlog, and the decisions log for resuming work. |
 | [Interface contracts](interfaces/contracts.md) | Language-neutral contracts for runtime, provisioning, erasure, policy, and adapter ports; [JSON Schema for the wire envelope](interfaces/schemas/wire-envelope-v1.schema.json). |

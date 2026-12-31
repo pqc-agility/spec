@@ -93,8 +93,9 @@ stable and predictable, which is what these rules are for.
 ## 7. Versions and change
 
 * Semantic versioning. Before 1.0, a beta may change behaviour; each changelog entry says what to
-  check when updating. Byte formats `v1` and the schema are frozen for the beta.
+  check when updating. Byte formats `v1` are stable; the schema changes only with an upgrade script.
 * After 1.0: a name, default or reason is removed only after a deprecation in a minor release.
+* The full statement: [Stability and versioning](stability-and-versioning.md).
 
 ## 8. Documentation
 
