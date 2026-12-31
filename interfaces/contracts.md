@@ -416,9 +416,11 @@ interface IErasureService {
   // allow_future_day: true; Rust: the *_allow_future_day methods; packages: allow_future_day=True
   // in Python, allowFutureDay in PHP, Node.js and Java), never by default. C library: the `today`
   // operation returns {today, time_zone}; process_due without `today` processes today's date. The
-  // zone rules come from the host's time zone database (a bundled copy where it has none), read
-  // at startup: keep it current and the same on every host that runs erasure, and restart after
-  // an update. An
+  // zone rules come from the host's time zone database (TZDIR, else the system zoneinfo, in a
+  // container the image's; a bundled copy where there is none), read at startup, never the host's
+  // own zone setting: keep it current and the same on every host that runs erasure, and restart
+  // after an update. Applications take erasure dates from today(), not from their language's own
+  // copy of the rules. An
   // implementation in another language uses its own IANA time zone support (Java java.time, Python
   // zoneinfo, PHP DateTimeZone, JavaScript Intl).
   cancelErasureRequest(requestId: Uuid, reason: String, actor: ActorContext)
