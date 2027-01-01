@@ -48,18 +48,18 @@ CREATE TABLE `data_subject_erasure_events` (
   `actor_sm_memb_id`       char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `event_datetime`         datetime(6) NOT NULL,
   `event_datetime_epoch`   bigint NOT NULL,
-  `prev_row_hash`          char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'ERASURE_EVENT:v2 chain: row_hash of the previous event (64 zeros for the first); NULL only for events written before 0.1.0-beta.14',
-  `row_hash`               char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'SHA-256(prev_row_hash || ERASURE_EVENT:v2 canonical encoding of the event)',
+  `prev_row_hash`          char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'ERASURE_EVENT:v1 chain: row_hash of the previous event (64 zeros for the first); NULL only for events written before 0.1.0-beta.14',
+  `row_hash`               char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'SHA-256(prev_row_hash || ERASURE_EVENT:v1 canonical encoding of the event)',
   PRIMARY KEY (`erasure_event_id`),
   UNIQUE KEY `uk_dsee_prev` (`prev_row_hash`),
   KEY `idx_dsee_subject` (`data_subject_id`),
   KEY `idx_dsee_time` (`event_datetime`),
   KEY `idx_dsee_legal_hold` (`legal_hold_id`, `outcome`),
   CONSTRAINT `chk_dsee_chain` CHECK ((`prev_row_hash` IS NULL) = (`row_hash` IS NULL))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only (grants), hash-chained (ERASURE_EVENT:v2); replayed in event-time order after any restore of security_subject_keys';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only (grants), hash-chained (ERASURE_EVENT:v1); replayed in event-time order after any restore of security_subject_keys';
 
 -- -----------------------------------------------------------------------------
--- Erasure event chain head (ERASURE_EVENT:v2). Each event's row_hash = SHA-256(prev_row_hash ||
+-- Erasure event chain head (ERASURE_EVENT:v1). Each event's row_hash = SHA-256(prev_row_hash ||
 -- canonical event); UNIQUE (prev_row_hash) keeps the chain linear, and the library appends under
 -- a lock on this row. Changing or deleting an event, or inserting one outside the library, breaks
 -- the chain. Events written before 0.1.0-beta.14 have no hashes and stay outside the chain.
@@ -78,7 +78,7 @@ CREATE TABLE `data_subject_erasure_chain_head` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='One row, created by the library at the first erasure event (no row: the chain is empty); locked with SELECT ... FOR UPDATE while appending';
 
 -- -----------------------------------------------------------------------------
--- Signed checkpoints of the erasure event chain (AUDIT_CHECKPOINT:v2 with chain_name
+-- Signed checkpoints of the erasure event chain (AUDIT_CHECKPOINT:v1 with chain_name
 -- data_subject_erasure_events, as for the audit chain). Each row records the chain at one point,
 -- signed with a key the database cannot use, so a rebuilt or shortened chain fails against an
 -- earlier checkpoint. Written by the erasure operator; append-only (INSERT only). Also copy each
@@ -101,7 +101,7 @@ CREATE TABLE `data_subject_erasure_checkpoints` (
   CONSTRAINT `chk_dsecp_count` CHECK (`event_count` >= 0 AND `created_datetime_epoch` >= 0),
   CONSTRAINT `chk_dsecp_hash` CHECK (REGEXP_LIKE(`last_row_hash`, '^[0-9a-f]{64}$', 'c')),
   CONSTRAINT `chk_dsecp_id` CHECK (`last_erasure_event_id` IS NULL OR REGEXP_LIKE(`last_erasure_event_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Signed checkpoints of the erasure event chain (AUDIT_CHECKPOINT:v2); INSERT only';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Signed checkpoints of the erasure event chain (AUDIT_CHECKPOINT:v1); INSERT only';
 
 
 -- -----------------------------------------------------------------------------

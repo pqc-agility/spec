@@ -46,17 +46,24 @@ stable and predictable, which is what these rules are for.
 
 * One file per service part (`pqca.json` or the language's equivalent), top-level sections by
   concern: `profile`, `service_name`, `crypto`, `database`, `secrets`, `key_wrapping`,
-  `subject_values`, `audit_checkpoints`, `erasure`, `cache`.
+  `subject_values`, `audit_checkpoints`, `erasure`, `cache`, and the library's one `time_zone`.
 * Times are stored in UTC, to the microsecond (from 0.2.0): `*_datetime` (`timestamp(6)` or
   `DATETIME(6)`) and `*_datetime_epoch` (microseconds since 1970-01-01T00:00Z) come from one clock
-  reading, so they record the same instant. Every epoch, in a column, a signed record or an
-  input (`since_datetime_epoch`), is microseconds, so names carry no unit suffix.
-  UUIDv7 identifiers keep milliseconds, as RFC 9562 defines. Showing them in a user's or
-  tenant's time zone, and converting what a user enters to UTC before a query, is the
-  application's work. A setting that needs a calendar date in a place (`erasure.time_zone`) takes
+  reading, so they record the same instant. Every instant is named `<what>_datetime_epoch`
+  (`event_datetime_epoch`, `sent_datetime_epoch`, `since_datetime_epoch`), next to
+  `<what>_datetime` where it is stored; every epoch, in a column, a signed record, a message or
+  an input, is microseconds, so names carry no unit suffix. A duration names its unit, in
+  seconds (`window_seconds`, `key_cache_ttl_seconds`). UUIDv7 identifiers keep milliseconds, as
+  RFC 9562 defines. Showing times in a user's or tenant's time zone, and converting what a user
+  enters to UTC before a query, is the application's work. The library has one time zone setting,
+  top-level `time_zone`, for every calendar date it reckons (erasure dates among them); it takes
   an IANA time zone name (`Asia/Kolkata`), whose rules include daylight saving, never an
   abbreviation (`IST`) or a fixed offset (`+05:30`). The zone only picks a calendar date; it never
   changes a stored time.
+* Labels (domain tags such as `WIRE:v1` and `AUDIT_EVENT:v1`) stay as they are when the
+  specification moves to a new version (0.2.0 moved every epoch to microseconds and kept the
+  labels); the specification version says what the fields mean. Where data must say which
+  specification version wrote it, it carries that as a value.
 * SQL in the library, its examples and its tests writes UTC: PostgreSQL `now() AT TIME ZONE 'UTC'`
   (or a bound UTC value) into a `timestamp` column, MySQL and MariaDB `UTC_TIMESTAMP(6)`; never a
   bare `now()`, `NOW()` or `CURRENT_TIMESTAMP` into a column without a zone, as those follow the

@@ -130,7 +130,7 @@ vectors.append(mac_vec('wire-001', 'WIRE:v1', '9.5; Appendix B.5', 'Webhook enve
     F('receiver_org_id', 'uuid', '0190f1a2-7e00-7c44-9d55-0123456789ab'), F('signer_key_label', 'utf8', 'acme-webhook-sig'),
     F('signer_key_version', 'uint32', 2), F('recipient_key_label', 'utf8', 'acme-webhook-enc'), F('recipient_key_version', 'uint32', 5),
     F('message_id', 'uuid', '0190f1a2-7f00-7d66-ae77-0123456789ab'), F('endpoint', 'utf8', 'POST /hooks/payments'),
-    F('session_id', 'absent'), F('stream_id', 'absent'), F('sequence', 'absent'), F('timestamp_epoch_ms', 'uint64', '1765000000000'),
+    F('session_id', 'absent'), F('stream_id', 'absent'), F('sequence', 'absent'), F('sent_datetime_epoch', 'uint64', '1765000000000000'),
     F('kem_ciphertext', 'absent'), F('iv', 'hex', IV), F('ciphertext', 'hex', CT)], 'ds_key'))
 
 vectors.append(mac_vec('wire-002', 'WIRE:v1', '9.5', 'WebTransport stream message: session, stream, and sequence bound; uint64 values above 2^53.', [
@@ -139,7 +139,7 @@ vectors.append(mac_vec('wire-002', 'WIRE:v1', '9.5', 'WebTransport stream messag
     F('signer_key_version', 'uint32', 1), F('recipient_key_label', 'utf8', 'gateway-enc'), F('recipient_key_version', 'uint32', 1),
     F('message_id', 'absent'), F('endpoint', 'absent'), F('session_id', 'utf8', 'sess-7f3a'),
     F('stream_id', 'uint64', '9007199254740993'), F('sequence', 'uint64', '18446744073709551615'),
-    F('timestamp_epoch_ms', 'uint64', '1765000000123'),
+    F('sent_datetime_epoch', 'uint64', '1765000000123456'),
     F('kem_ciphertext', 'absent'), F('iv', 'hex', IV), F('ciphertext', 'hex', CT)], 'ds_key'))
 
 vectors.append(mac_vec('log-field-001', 'LOG_FIELD:v1', '9.7; Appendix B.7', 'Sensitive log field signed input.', [
@@ -196,9 +196,9 @@ vectors.append({'id': 'file-001', 'domain': 'FILE:v1', 'section': '9.4; Appendix
                              'file_ds_hex': fds.hex(), 'footer_length': len(footer), 'object_length': len(obj),
                              'object_sha256': hashlib.sha256(obj).hexdigest()}})
 
-# AUDIT_EVENT:v2 hash chain (interfaces/contracts.md, Section 4.4)
+# AUDIT_EVENT:v1 hash chain (interfaces/contracts.md, Section 4.4)
 def audit_fields(e):
-    return [F('domain_tag', 'utf8', 'AUDIT_EVENT:v2'), F('audit_event_id', 'uuid', e['audit_event_id']), F('event_type', 'utf8', e['event_type']),
+    return [F('domain_tag', 'utf8', 'AUDIT_EVENT:v1'), F('audit_event_id', 'uuid', e['audit_event_id']), F('event_type', 'utf8', e['event_type']),
             F('org_id', 'absent') if e['org_id'] is None else F('org_id', 'uuid', e['org_id']),
             F('key_label', 'utf8', e['key_label']), F('key_version', 'uint32', e['key_version']),
             F('target_table', 'utf8', e['target_table']), F('target_id', 'uuid', e['target_id']),
@@ -251,18 +251,18 @@ jcs_cases = [
     '{}',
 ]
 jcs_invalid = ['{"x":1.5}', '{"x":1e3}', 'not json']
-vectors.append({'id': 'audit-details-jcs-001', 'domain': 'AUDIT_EVENT:v2', 'section': 'interfaces/contracts.md 4.4', 'operation': 'jcs_details_v1',
+vectors.append({'id': 'audit-details-jcs-001', 'domain': 'AUDIT_EVENT:v1', 'section': 'interfaces/contracts.md 4.4', 'operation': 'jcs_details_v1',
                 'description': 'details_json canonical form (RFC 8785 JCS, integers only): members sorted by UTF-16 code units (U+1F600 sorts before U+FF01), no whitespace, RFC 8785 escaping. The stored text may differ; verifiers parse and canonicalize again.',
                 'cases': [{'input': c, 'canonical': jcs(json.loads(c))} for c in jcs_cases],
                 'invalid': jcs_invalid})
 
-vectors.append({'id': 'audit-chain-002', 'domain': 'AUDIT_EVENT:v2', 'section': 'interfaces/contracts.md 4.4', 'operation': 'audit_chain_v2',
+vectors.append({'id': 'audit-chain-002', 'domain': 'AUDIT_EVENT:v1', 'section': 'interfaces/contracts.md 4.4', 'operation': 'audit_chain_v1',
                 'description': 'Two chained audit events (event_datetime_epoch in microseconds): row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.',
                 'events': chain})
 
-# ERASURE_EVENT:v2 hash chain of data_subject_erasure_events (interfaces/contracts.md, Section 4.4)
+# ERASURE_EVENT:v1 hash chain of data_subject_erasure_events (interfaces/contracts.md, Section 4.4)
 def erasure_fields(e):
-    return [F('domain_tag', 'utf8', 'ERASURE_EVENT:v2'), F('erasure_event_id', 'uuid', e['erasure_event_id']),
+    return [F('domain_tag', 'utf8', 'ERASURE_EVENT:v1'), F('erasure_event_id', 'uuid', e['erasure_event_id']),
             F('org_id', 'absent') if e['org_id'] is None else F('org_id', 'uuid', e['org_id']),
             F('data_subject_id', 'uuid', e['data_subject_id']),
             F('key_label', 'absent') if e['key_label'] is None else F('key_label', 'utf8', e['key_label']),
@@ -290,7 +290,7 @@ for e in erasure_events:
     row = hashlib.sha256(prev + canonical(fields)).digest()
     erasure_chain.append({'fields': fields, 'expected': {'prev_row_hash': prev.hex(), 'row_hash': row.hex()}})
     prev = row
-vectors.append({'id': 'erasure-chain-002', 'domain': 'ERASURE_EVENT:v2', 'section': 'interfaces/contracts.md 4.4', 'operation': 'erasure_chain_v2',
+vectors.append({'id': 'erasure-chain-002', 'domain': 'ERASURE_EVENT:v1', 'section': 'interfaces/contracts.md 4.4', 'operation': 'erasure_chain_v1',
                 'description': 'Three chained erasure events (event_datetime_epoch in microseconds; a hold placed and released, then an erasure without org_id): row_hash = SHA-256(prev_row_hash || canonical event); the first prev_row_hash is 32 zero bytes.',
                 'events': erasure_chain})
 
@@ -298,14 +298,14 @@ AWS_SIGNER = 'arn:aws:kms:eu-west-2:111122223333:key/0190f1a2-aaaa-7bbb-8ccc-012
 
 def checkpoint_vec(vid, description, checkpoint_id, count, last_hash, last_id,
                    chain_name='key_lifecycle_audit_log', created='1766016060000789', signer=AWS_SIGNER):
-    fields = [F('domain_tag', 'utf8', 'AUDIT_CHECKPOINT:v2'), F('checkpoint_id', 'uuid', checkpoint_id),
+    fields = [F('domain_tag', 'utf8', 'AUDIT_CHECKPOINT:v1'), F('checkpoint_id', 'uuid', checkpoint_id),
               F('chain_name', 'utf8', chain_name), F('event_count', 'uint64', str(count)),
               F('last_row_hash', 'hex', last_hash),
               F('last_audit_event_id', 'uuid', last_id) if last_id else F('last_audit_event_id', 'absent'),
               F('created_datetime_epoch', 'uint64', created), F('signature_algorithm', 'utf8', 'ML-DSA-65'),
               F('signer_key_id', 'utf8', signer)]
     c = canonical(fields)
-    return {'id': vid, 'domain': 'AUDIT_CHECKPOINT:v2', 'section': 'interfaces/contracts.md 4.5', 'operation': 'audit_checkpoint_v2',
+    return {'id': vid, 'domain': 'AUDIT_CHECKPOINT:v1', 'section': 'interfaces/contracts.md 4.5', 'operation': 'audit_checkpoint_v1',
             'description': description, 'fields': fields,
             'expected': {'canonical_length': len(c), 'canonical_hex': c.hex(), 'canonical_sha256': hashlib.sha256(c).hexdigest()}}
 
@@ -379,14 +379,14 @@ write('identifiers-v1.json', {'format': FORMAT, 'suite': 'identifiers', 'spec': 
 env = {'v': 'WIRE:v1', 'channel': 'webhook', 'sender_org_id': ORG, 'receiver_org_id': '0190f1a2-7e00-7c44-9d55-0123456789ab',
        'signer_key_label': 'acme-webhook-sig', 'signer_key_version': 2, 'recipient_key_label': 'acme-webhook-enc', 'recipient_key_version': 5,
        'message_id': '0190f1a2-7f00-7d66-ae77-0123456789ab', 'endpoint': 'POST /hooks/payments', 'session_id': None, 'stream_id': None,
-       'sequence': None, 'timestamp_epoch_ms': '1765000000000', 'kem_ciphertext': None, 'iv': base64.b64encode(bytes.fromhex(IV)).decode(),
+       'sequence': None, 'sent_datetime_epoch': '1765000000000000', 'kem_ciphertext': None, 'iv': base64.b64encode(bytes.fromhex(IV)).decode(),
        'ciphertext': base64.b64encode(bytes.fromhex(CT)).decode(),
        'signature': base64.b64encode(bytes.fromhex(next(v for v in vectors if v['id'] == 'wire-001')['expected']['mac_hex'])).decode()}
 def variant(desc, **changes):
     e = dict(env); e.update(changes)
     return {'description': desc, 'envelope': {k: v for k, v in e.items() if v is not ...}, 'valid': False}
 wire_cases = [{'description': 'Appendix B.5 envelope', 'envelope': env, 'valid': True, 'signed_input_vector': 'wire-001'},
-              variant('uint64 sent as a JSON number', timestamp_epoch_ms=1765000000000),
+              variant('uint64 sent as a JSON number', sent_datetime_epoch=1765000000000000),
               variant('unknown field', extra='x'),
               variant('unknown version', v='WIRE:v2'),
               variant('webhook without endpoint', endpoint=None),

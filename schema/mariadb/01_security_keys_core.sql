@@ -234,7 +234,7 @@ CREATE TABLE `message_blind_index_keys` (
 
 -- -----------------------------------------------------------------------------
 -- 6. Key lifecycle audit log — append-only (grants), hash-chained (Section 8.2, 3.3)
---    row_hash = SHA-256(prev_row_hash || AUDIT_EVENT:v2 canonical encoding of the event).
+--    row_hash = SHA-256(prev_row_hash || AUDIT_EVENT:v1 canonical encoding of the event).
 --    The chain itself defines the order: UNIQUE (prev_row_hash) keeps it linear, and the
 --    application appends under a lock on audit_chain_head. The first row's prev_row_hash is
 --    64 zeros. Anchoring the head outside the database is recommended.
@@ -278,7 +278,7 @@ CREATE TABLE `audit_chain_head` (
 
 
 -- -----------------------------------------------------------------------------
--- Signed audit checkpoints (AUDIT_CHECKPOINT:v2, Blueprint Section 9.6). Each row records the
+-- Signed audit checkpoints (AUDIT_CHECKPOINT:v1, Blueprint Section 9.6). Each row records the
 -- chain at one point (event count, last row_hash, last event) signed with a key the database
 -- cannot use: an ML-DSA key in a KMS (AWS KMS, OpenBao Transit) or a key file kept outside
 -- the database. Someone who can write to the database can rebuild the hash chain, but cannot

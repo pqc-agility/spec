@@ -8,7 +8,7 @@
   "required": [
     "v", "channel", "sender_org_id", "receiver_org_id",
     "signer_key_label", "signer_key_version", "recipient_key_label", "recipient_key_version",
-    "timestamp_epoch_ms", "iv", "ciphertext", "signature"
+    "sent_datetime_epoch", "iv", "ciphertext", "signature"
   ],
   "properties": {
     "v": { "const": "WIRE:v1" },
@@ -24,7 +24,7 @@
     "session_id": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 255 }, { "type": "null" }] },
     "stream_id": { "oneOf": [{ "$ref": "#/$defs/uint64" }, { "type": "null" }] },
     "sequence": { "oneOf": [{ "$ref": "#/$defs/uint64" }, { "type": "null" }] },
-    "timestamp_epoch_ms": { "$ref": "#/$defs/uint64" },
+    "sent_datetime_epoch": { "$ref": "#/$defs/uint64" },
     "kem_ciphertext": { "oneOf": [{ "$ref": "#/$defs/base64" }, { "type": "null" }] },
     "iv": { "$ref": "#/$defs/base64" },
     "ciphertext": { "$ref": "#/$defs/base64" },

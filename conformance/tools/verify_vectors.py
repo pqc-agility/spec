@@ -116,14 +116,14 @@ for v in canon['vectors']:
         # The AES-256-CTR commitment itself needs AES (not in the standard library): the Rust
         # provider tests recompute it with three providers.
         check(vid + ' commitment length', len(bytes.fromhex(exp['commitment_hex'])) == 32)
-    elif op == 'audit_checkpoint_v2':
-        check(vid + ' tag', field_bytes(v['fields'][0]) == b'AUDIT_CHECKPOINT:v2')
+    elif op == 'audit_checkpoint_v1':
+        check(vid + ' tag', field_bytes(v['fields'][0]) == b'AUDIT_CHECKPOINT:v1')
         c = encode(v['fields'])
         check(vid + ' canonical', c.hex() == exp['canonical_hex'] and len(c) == exp['canonical_length']
               and hashlib.sha256(c).hexdigest() == exp['canonical_sha256'])
-    elif op in ('audit_chain_v2', 'erasure_chain_v2'):
+    elif op in ('audit_chain_v1', 'erasure_chain_v1'):
         # Both chains: row_hash = SHA-256(prev_row_hash || canonical event), from 32 zero bytes.
-        tag = {'audit_chain_v2': 'AUDIT_EVENT:v2', 'erasure_chain_v2': 'ERASURE_EVENT:v2'}[op]
+        tag = {'audit_chain_v1': 'AUDIT_EVENT:v1', 'erasure_chain_v1': 'ERASURE_EVENT:v1'}[op]
         prev = bytes(32)
         for i, e in enumerate(v['events']):
             check(f'{vid} event {i} tag', field_bytes(e['fields'][0]) == tag.encode())

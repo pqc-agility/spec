@@ -760,7 +760,7 @@ Every language binding must produce byte-identical signed and MAC'd inputs, or c
    * Strings (`key_label`, table and column names, normalized plaintext): UTF-8 bytes.
    * UUIDs (`org_id`, `record_pk`, idempotency and webhook IDs): the **lowercase 36-character** RFC 9562 string, matching the `CHAR(36)` storage format. As RFC 9562 requires, parsers accept UUIDs in upper or lower case. The library converts every UUID to lowercase **once, at the input boundary** (API request, webhook header, file header, import), before it is stored, compared, or signed. This rule is fixed rather than configurable: if one deployment signed uppercase and another lowercase, their signatures would not verify against each other. Lowercasing on input also matters for queries, because `ascii_bin` columns compare case-sensitively.
    * Non-UUID primary keys (brownfield tables, typically bound through the sidecar pattern, Section 10): integer keys as their **decimal string** (no leading zeros or sign for positive values); **composite keys** as one field per key column, in the table's declared key-column order.
-   * Integers (`key_version`, `row_version`, sequence numbers): 4-byte big-endian unsigned (`uint32`). 64-bit values such as `timestamp_epoch_ms` use 8-byte big-endian.
+   * Integers (`key_version`, `row_version`, sequence numbers): 4-byte big-endian unsigned (`uint32`). 64-bit values such as `sent_datetime_epoch` use 8-byte big-endian.
    * Absent optional fields (e.g., `org_id IS NULL`, no `kem_ciphertext`, no `row_version`): a zero-length field (`00000000`). They are never omitted.
 4. **Domain tags:** The first field is always a versioned domain tag—`DB_FIELD:v1`, `DB_FIELD_SUBJECT:v2` (and `v1`, read only), `BLIND_INDEX:v1`, `BLIND_INDEX_COMPOUND:v1`, `FILE:v1`, `FILE_HEADER:v1`, `FILE_FOOTER:v1`, `FILE_CHUNK:v1`, `WIRE:v1`, `LOG_FIELD:v1`, `KEM_DEK:v1`, `SUBJECT_KEK:v1`, `AUDIT_EVENT:v1`, `ERASURE_EVENT:v1`, `AUDIT_CHECKPOINT:v1`. A new layout gets a new version (`v2`); verifiers select the layout from the tag.
 
@@ -907,10 +907,10 @@ Extending the classic Payment Gateway <-> Merchant two-step `Encrypt-then-Sign` 
 
 | Channel | Transport Layer & Representative Stacks | Application-Layer `WireCryptoEnvelope` | Replay, Ordering & Context Binding |
 | :--- | :--- | :--- | :--- |
-| **B2B / Payment APIs** | HTTPS (TLS 1.3) + mTLS | Asymmetric KEM (`ML-KEM-768/1024`) + `AES-256-CTR` encrypted with recipient's public key, signed (`*_ds`) with sender's `ML-DSA-65` private key. | Binds `sender_org_id`, `receiver_org_id`, the idempotency key (`message_id`, `UUIDv7/v8`), `endpoint`, and `timestamp_epoch_ms` into `SigInput`. |
-| **WebSockets** (`wss://`) | TLS 1.3 + RBAC on HTTP `Upgrade` *(e.g., Socket.IO in Node.js, SignalR in .NET)* | One `WireCryptoEnvelope` per text frame. | Binds `session_id` + monotonic `frame_seq` + `timestamp_epoch_ms` into `SigInput` to block frame replay or cross-session injection. |
-| **WebTransport** (`https://` HTTP/3 QUIC) | QUIC / TLS 1.3 multi-stream & datagrams *(e.g., Envoy proxy, Rust `wtransport` / `quinn` gateways)* | One `WireCryptoEnvelope` per stream message, length-delimited. Datagrams are not covered in v1 (see below). | Binds `session_id` + `stream_id` + `sequence` + `timestamp_epoch_ms` into `SigInput`. |
-| **Webhooks** (Inbound & Outbound HTTP POST) | TLS 1.3 + mTLS (where supported) | `WireCryptoEnvelope` as the JSON request body. | Binds the webhook ID (`message_id`, `UUIDv7`), `endpoint`, and `timestamp_epoch_ms` into `SigInput`; rejects timestamps outside a strict window (e.g., +/- 5 min) and de-duplicates `message_id`. |
+| **B2B / Payment APIs** | HTTPS (TLS 1.3) + mTLS | Asymmetric KEM (`ML-KEM-768/1024`) + `AES-256-CTR` encrypted with recipient's public key, signed (`*_ds`) with sender's `ML-DSA-65` private key. | Binds `sender_org_id`, `receiver_org_id`, the idempotency key (`message_id`, `UUIDv7/v8`), `endpoint`, and `sent_datetime_epoch` into `SigInput`. |
+| **WebSockets** (`wss://`) | TLS 1.3 + RBAC on HTTP `Upgrade` *(e.g., Socket.IO in Node.js, SignalR in .NET)* | One `WireCryptoEnvelope` per text frame. | Binds `session_id` + monotonic `frame_seq` + `sent_datetime_epoch` into `SigInput` to block frame replay or cross-session injection. |
+| **WebTransport** (`https://` HTTP/3 QUIC) | QUIC / TLS 1.3 multi-stream & datagrams *(e.g., Envoy proxy, Rust `wtransport` / `quinn` gateways)* | One `WireCryptoEnvelope` per stream message, length-delimited. Datagrams are not covered in v1 (see below). | Binds `session_id` + `stream_id` + `sequence` + `sent_datetime_epoch` into `SigInput`. |
+| **Webhooks** (Inbound & Outbound HTTP POST) | TLS 1.3 + mTLS (where supported) | `WireCryptoEnvelope` as the JSON request body. | Binds the webhook ID (`message_id`, `UUIDv7`), `endpoint`, and `sent_datetime_epoch` into `SigInput`; rejects timestamps outside a strict window (e.g., +/- 5 min) and de-duplicates `message_id`. |
 
 **`WIRE:v1` signed input (normative).** Every channel uses one field list, in this order, encoded per Section 9.1. Fields a channel does not use are zero-length, never omitted.
 
@@ -929,7 +929,7 @@ Extending the classic Payment Gateway <-> Merchant two-step `Encrypt-then-Sign` 
 | 11 | `session_id` | string | `ws`, `wt` |
 | 12 | `stream_id` | `uint64` | `wt` |
 | 13 | `sequence` | `uint64`, strictly increasing per session (and stream) | `ws`, `wt` |
-| 14 | `timestamp_epoch_ms` | `uint64` | all |
+| 14 | `sent_datetime_epoch` | `uint64`, microseconds since 1970-01-01T00:00Z | all |
 | 15 | `kem_ciphertext` | bytes | Mode B only |
 | 16 | `IV` | bytes | all |
 | 17 | `ciphertext` | bytes | all |
@@ -953,7 +953,7 @@ Binding both sender and receiver prevents a message intended for one party from 
 1. Parse the envelope; reject an unknown version or unknown fields.
 2. Check that `receiver_org_id` is the receiving organization and that `channel` matches the transport.
 3. Resolve the signer's key from the metadata store as a counterparty key for `sender_org_id` (Section 8.2), in state `active` or `verify_decrypt_only`; the algorithm comes from the registry, never from the message.
-4. Check freshness: `timestamp_epoch_ms` within the configured window; `sequence` greater than the last accepted value for the session (and stream); `message_id` not already recorded.
+4. Check freshness: `sent_datetime_epoch` within the configured window; `sequence` greater than the last accepted value for the session (and stream); `message_id` not already recorded.
 5. Rebuild `SigInput` and verify `signature`.
 6. Decapsulate and derive the data key (Mode B) or resolve the shared key (Mode A), then decrypt.
 7. Only after successful verification, record `message_id` (and the new `sequence`) in the replay store, so that forged messages cannot fill the replay store with identifiers.
@@ -1276,7 +1276,7 @@ Uses the B.1 `IV`, `ciphertext`, and `*_ds` HMAC key. Mode A (shared symmetric k
 | `message_id` | `0190f1a2-7f00-7d66-ae77-0123456789ab` |
 | `endpoint` | `POST /hooks/payments` |
 | `session_id`, `stream_id`, `sequence` | absent |
-| `timestamp_epoch_ms` | `1765000000000` |
+| `sent_datetime_epoch` | `1765000000000000` (µs) |
 
 `SigInput` (291 bytes), one field per line, joined without separators:
 
@@ -1294,7 +1294,7 @@ Uses the B.1 `IV`, `ciphertext`, and `*_ds` HMAC key. Mode A (shared symmetric k
 00000000
 00000000
 00000000
-000000080000019af232b200
+000000080006454216075000
 00000000
 00000010000102030405060708090a0b0c0d0e0f
 000000113f9a6c21d40b8e57a1c2f30e9d4b7a65e2
@@ -1302,7 +1302,7 @@ Uses the B.1 `IV`, `ciphertext`, and `*_ds` HMAC key. Mode A (shared symmetric k
 
 `HMAC-SHA512(ds_key, SigInput)` (hex):
 ```text
-768d32b0ebbc20e1f9bf0ebd701d1fa5238a5253d9620231bb405e6e55379a41cda01f7c1e4e6a403a62356c26c8a0ec7aef63c908905a958e16d981654d4f89
+c1f48b61c15647f0a413e71e482f4127e8d2ea192c3e114149e8255955499cbb8679195a0e74c8963be25d864b837d519809a357b66db0d19aeb9db2f24a03db
 ```
 
 Resulting envelope:
@@ -1321,11 +1321,11 @@ Resulting envelope:
   "session_id": null,
   "stream_id": null,
   "sequence": null,
-  "timestamp_epoch_ms": "1765000000000",
+  "sent_datetime_epoch": "1765000000000000",
   "kem_ciphertext": null,
   "iv": "AAECAwQFBgcICQoLDA0ODw==",
   "ciphertext": "P5psIdQLjlehwvMOnUt6ZeI=",
-  "signature": "do0ysOu8IOH5vw69cB0fpSOKUlPZYgIxu0BeblU3mkHNoB98Hk5qQDpiNWwmyKDseu9jyQiQWpWOFtmBZU1PiQ=="
+  "signature": "wfSLYcFWR/CkE+ceSC9BJ+jS6hksPhFBSeglWVVJnLuGeRlaDnTIljviXYZLg31RmAmjV7ZtsNGa652y8koD2w=="
 }
 ```
 
