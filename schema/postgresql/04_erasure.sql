@@ -85,7 +85,7 @@ CREATE TABLE "data_subject_erasure_chain_head" (
   "last_row_hash" char(64) COLLATE "C" NOT NULL,
   "updated_datetime" timestamp(6) NOT NULL,
   "unchained_event_count" bigint NOT NULL DEFAULT 0,
-  "unchained_until_epoch" bigint NOT NULL DEFAULT 0,
+  "unchained_until_datetime_epoch" bigint NOT NULL DEFAULT 0,
   PRIMARY KEY ("data_subject_erasure_chain_head_id"),
   CONSTRAINT "uk_dsech_name" UNIQUE ("chain_name"),
   CONSTRAINT "chk_dsech_id" CHECK (TRUE)
@@ -94,7 +94,7 @@ COMMENT ON TABLE "security_keys"."data_subject_erasure_chain_head" IS 'One row, 
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."data_subject_erasure_chain_head_id" IS 'Surrogate key; the library finds the row by chain_name';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."chain_name" IS 'data_subject_erasure_events';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."unchained_event_count" IS 'Events without hashes (written before the chain began) when the library created this row; verification requires the same count';
-COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."unchained_until_epoch" IS 'Newest event_datetime_epoch among those events (0: none); verification refuses an unchained event dated later';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."unchained_until_datetime_epoch" IS 'Newest event_datetime_epoch among those events (0: none); verification refuses an unchained event dated later';
 
 -- -----------------------------------------------------------------------------
 -- Signed checkpoints of the erasure event chain (AUDIT_CHECKPOINT:v2 with chain_name

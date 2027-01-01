@@ -72,7 +72,7 @@ CREATE TABLE `data_subject_erasure_chain_head` (
   `last_row_hash`          char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `updated_datetime`       datetime(6) NOT NULL,
   `unchained_event_count`  bigint NOT NULL DEFAULT 0 COMMENT 'Events without hashes (written before the chain began) when the library created this row; verification requires the same count',
-  `unchained_until_epoch`  bigint NOT NULL DEFAULT 0 COMMENT 'Newest event_datetime_epoch among those events (0: none); verification refuses an unchained event dated later',
+  `unchained_until_datetime_epoch`  bigint NOT NULL DEFAULT 0 COMMENT 'Newest event_datetime_epoch among those events (0: none); verification refuses an unchained event dated later',
   PRIMARY KEY (`data_subject_erasure_chain_head_id`),
   UNIQUE KEY `uk_dsech_name` (`chain_name`),
   CONSTRAINT `chk_dsech_id` CHECK ((`data_subject_erasure_chain_head_id` REGEXP '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'))

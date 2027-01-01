@@ -54,10 +54,10 @@ CREATE TABLE `wire_replay_guard` (
   `sender_org_id`          char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `channel`                enum('b2b','ws','wt','webhook') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `message_id`             char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `expires_at`             datetime(6) NOT NULL,
+  `expires_datetime`             datetime(6) NOT NULL,
   `recorded_at`            datetime(6) NOT NULL,
   PRIMARY KEY (`sender_org_id`, `channel`, `message_id`),
-  KEY `idx_wrg_expiry` (`expires_at`)
+  KEY `idx_wrg_expiry` (`expires_datetime`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Rows are recorded only after successful verification; purge expired rows';
 
 CREATE TABLE `wire_sequence_state` (

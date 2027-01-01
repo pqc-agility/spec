@@ -59,12 +59,12 @@ CREATE TABLE "wire_replay_guard" (
   "sender_org_id" uuid NOT NULL,
   "channel" text COLLATE "C" NOT NULL CHECK ("channel" IN ('b2b','ws','wt','webhook')),
   "message_id" uuid NOT NULL,
-  "expires_at" timestamp(6) NOT NULL,
+  "expires_datetime" timestamp(6) NOT NULL,
   "recorded_at" timestamp(6) NOT NULL,
   PRIMARY KEY ("sender_org_id", "channel", "message_id")
 );
 COMMENT ON TABLE "app_service_example"."wire_replay_guard" IS 'Rows are recorded only after successful verification; purge expired rows';
-CREATE INDEX "idx_wrg_expiry" ON "app_service_example"."wire_replay_guard" ("expires_at");
+CREATE INDEX "idx_wrg_expiry" ON "app_service_example"."wire_replay_guard" ("expires_datetime");
 
 CREATE TABLE "wire_sequence_state" (
   "sender_org_id" uuid NOT NULL,
