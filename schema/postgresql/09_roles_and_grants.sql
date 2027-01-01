@@ -81,6 +81,7 @@ GRANT INSERT ON "security_keys"."audit_checkpoints" TO pqca_policy_admin;
 GRANT USAGE ON SCHEMA "security_subject_keys" TO pqca_erasure_operator;
 GRANT SELECT, DELETE, UPDATE ON "security_subject_keys"."data_subject_keys" TO pqca_erasure_operator;
 GRANT USAGE ON SCHEMA "security_keys" TO pqca_erasure_operator;
+GRANT SELECT ON "security_keys"."schema_versions" TO pqca_erasure_operator;
 GRANT SELECT, INSERT ON "security_keys"."data_subject_erasure_events" TO pqca_erasure_operator;
 GRANT SELECT, INSERT ON "security_keys"."data_subject_erasure_checkpoints" TO pqca_erasure_operator;
 GRANT SELECT, INSERT, UPDATE ON "security_keys"."data_subject_erasure_head" TO pqca_erasure_operator;

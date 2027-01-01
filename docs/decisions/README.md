@@ -58,6 +58,7 @@ Specification sections, code, tests.
 | [0008](0008-labels-stay-across-specification-versions.md) | Labels stay as they are across specification versions | Accepted | 2027-01-01 |
 | [0009](0009-releases-only-from-ci.md) | Releases only from CI, with trusted publishing | Accepted | 2026-12-21 |
 | [0010](0010-dependencies-two-weeks-old-and-pinned.md) | Dependencies at least two weeks old, and pinned | Accepted | 2026-12-20 |
+| [0011](0011-schema-series-checked-at-startup.md) | The database records its schema series, checked at startup | Accepted | 2027-01-01 |
 
 The other entries of the Decisions Log get records in the same form over time, the ones that
 reviewers and implementers rely on first.

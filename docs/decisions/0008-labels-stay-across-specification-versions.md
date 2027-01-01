@@ -1,6 +1,6 @@
 # 0008. Labels stay as they are across specification versions
 
-* Status: accepted (a follow-up on identifying old databases is proposed; see Consequences)
+* Status: accepted
 * Decision date-time: 2027-01-01 (time not recorded)
 * Documented date-time: 2027-01-01T03:50Z
 * Decided by: the project author; drafted with AI assistance
@@ -43,8 +43,9 @@ specification version.
   microsecond values never overlap, so the check is exact for real data; it runs only in chain
   verification and the replay input.
 * One version against one database; all services updated together.
-* Proposed follow-up (awaiting decision): a schema version row, checked when the library opens,
-  so a database created by an older schema is refused at startup with one clear message.
+* The database records its schema series, checked when the library opens
+  ([0011](0011-schema-series-checked-at-startup.md)): the safety net; the range check is a
+  helpful message where chains are verified.
 * The specification gets a "Format labels" table: label, what it signs, layout version, and the
   specification version it arrived in.
 

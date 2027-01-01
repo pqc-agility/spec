@@ -30,6 +30,24 @@ CREATE DATABASE IF NOT EXISTS `security_keys`
 USE `security_keys`;
 
 -- -----------------------------------------------------------------------------
+-- 0. Schema versions
+--    One row: the schema series this database was created from. A library of series 0.2
+--    opens only a database created from the 0.2 schema and refuses any other at startup, with
+--    one message (0.2.0 started afresh: times in microseconds, a new database). Additive
+--    changes within a series come with upgrade scripts and keep the series.
+-- -----------------------------------------------------------------------------
+CREATE TABLE `schema_versions` (
+  `schema_version_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `schema_series`            varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'The library series whose schema created this database, e.g. 0.2',
+  `created_datetime`         datetime(6) NOT NULL COMMENT 'UTC',
+  PRIMARY KEY (`schema_version_id`),
+  UNIQUE KEY `uq_schema_versions_series` (`schema_series`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='One row: the schema series of this database, checked by the library at startup';
+
+INSERT INTO `schema_versions` (`schema_version_id`, `schema_series`, `created_datetime`)
+VALUES ('019b7a2e-5c00-7000-8000-00000000a002', '0.2', UTC_TIMESTAMP(6));
+
+-- -----------------------------------------------------------------------------
 -- 1. Algorithm registry (Blueprint Section 7.2, 7.3)
 --    Shared reference data: algorithm_id values are fixed UUIDs shipped with the library
 --    and identical in every installation. algorithm_name is immutable once released, because
