@@ -295,6 +295,7 @@ Reviewed on 2026-12-23. Roadmap steps 1-5 are complete for Rust and PHP; the tem
 
 ### Design first, after a brainstorm
 * **Mode overlaps** (after a brainstorm; a written plan before any code): which combinations of the two choices behind the modes (who can decrypt: symmetric or private key; key scope: purpose or person) are practical, which need design, and which are out of scope. The current list is in the website's guide [Choosing a mode](https://pqcagility.dev/docs/guides/modes/#overlaps-between-modes). Candidates: a public key per person (writer cannot read, erasable per person), several readers for one value. Any of them becomes a setting per key version and field, not a new mode with its own code.
+* **Who wrote an inventory row** (design note written 2027-01-01, for discussion; a written plan before any code): today any writer role can insert or refresh any provider-inventory row, and the row does not say which database account wrote it (threat model 4.7, "Inventory times"). Favoured option: the database records the writing account in a new column, a writer may update only its own rows (PostgreSQL row policy or triggers; triggers on MySQL and MariaDB), and the evaluator flags rows written by an unexpected account. A schema change on all three databases, so a later minor release, not 0.2.0-beta.1.
 * **Store-and-forward messages and a verify-only device profile** (a written plan before any code): devices that send after being offline, outside the freshness window.
 
 ### When a deployment needs them
