@@ -74,7 +74,7 @@ CREATE TABLE `{h}` (
   `history_id`             char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `change_type`            enum('insert','update','delete') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `changed_datetime`       datetime(6) NOT NULL COMMENT 'UTC',
-  `changed_datetime_epoch` bigint NOT NULL,
+  `changed_datetime_epoch` bigint NOT NULL CHECK (`changed_datetime_epoch` >= 100000000000000),
   `changed_by_sm_memb_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `audit_event_id`         char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'key_lifecycle_audit_log event for this change',
 {defs},
