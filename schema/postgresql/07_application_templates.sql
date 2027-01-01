@@ -38,9 +38,9 @@ CREATE TABLE "crypto_envelopes" (
   "value_ds" text COLLATE "C" NOT NULL,
   "value_bi" varchar(150) COLLATE "C" DEFAULT NULL,
   "created_datetime" timestamp(6) NOT NULL,
-  "created_datetime_epoch" bigint NOT NULL,
+  "created_datetime_epoch" bigint NOT NULL CHECK ("created_datetime_epoch" >= 100000000000000),
   "last_updated_datetime" timestamp(6) DEFAULT NULL,
-  "last_updated_datetime_epoch" bigint DEFAULT NULL,
+  "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   PRIMARY KEY ("envelope_id"),
   CONSTRAINT "uk_ce_field" UNIQUE ("service_name", "table_name", "record_pk", "column_name")
 );
@@ -100,9 +100,9 @@ CREATE TABLE "customers_example" (
   "key_version" bigint NOT NULL CHECK ("key_version" >= 0),
   "row_version" bigint NOT NULL DEFAULT 1 CHECK ("row_version" >= 0),
   "created_datetime" timestamp(6) NOT NULL,
-  "created_datetime_epoch" bigint NOT NULL,
+  "created_datetime_epoch" bigint NOT NULL CHECK ("created_datetime_epoch" >= 100000000000000),
   "last_updated_datetime" timestamp(6) DEFAULT NULL,
-  "last_updated_datetime_epoch" bigint DEFAULT NULL,
+  "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   PRIMARY KEY ("customer_id")
 );
 CREATE INDEX "idx_cust_email_bi" ON "app_service_example"."customers_example" ("email_bi");

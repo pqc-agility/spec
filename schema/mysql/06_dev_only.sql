@@ -20,6 +20,6 @@ CREATE TABLE `dev_secret_store` (
   `algorithm_name`         varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `secret_value_b64`       mediumtext CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Base64; hybrid keys as a JSON structure of components',
   `created_datetime`       datetime(6) NOT NULL,
-  `created_datetime_epoch` bigint NOT NULL,
+  `created_datetime_epoch` bigint NOT NULL CHECK (`created_datetime_epoch` >= 100000000000000),
   PRIMARY KEY (`secret_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='DEVELOPMENT AND TEST ONLY';

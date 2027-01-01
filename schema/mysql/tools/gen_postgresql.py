@@ -106,6 +106,7 @@ def column_sql(table, m, info, comments, schema):
     else:
         raise SystemExit(f'{table}.{name}: unmapped type {typ}')
     rest = re.sub(r'\s+', ' ', rest).strip()
+    rest = strip_ticks(rest)  # a column CHECK names its column
     if pg == 'boolean':
         rest = rest.replace('DEFAULT 1', 'DEFAULT TRUE').replace('DEFAULT 0', 'DEFAULT FALSE')
     parts = [q(name), pg + collate] + ([rest] if rest else []) + checks

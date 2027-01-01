@@ -57,7 +57,7 @@ MYSQL_EXEC="docker exec -i pqca-mysql" ROOT_PW=<test-only> bash tests/grant_chec
 * **Audit chain:** order is defined by `prev_row_hash` links, not a sequence number; `UNIQUE (prev_row_hash)` rejects forks; appends lock `audit_chain_head`. The head tables (`audit_chain_head`, `data_subject_erasure_chain_head`, `data_subject_erasure_head`) have a UUID primary key and no seeded rows: the library creates each row at first use, with an identifier it generates.
 * **Business keys:** data references keys by (`org_id`, `key_label`, `key_version`), never by row identifier; look up with `org_id <=> ?` (NULL-safe) for application-scope keys.
 * **Production tables hold no secret key material**—only secrets-store references and public-key fingerprints.
-* Audit columns: `*_datetime` (`DATETIME(6)`, UTC), `*_datetime_epoch` (microseconds, the same instant), `*_by_sm_memb_id`.
+* Audit columns: `*_datetime` (`DATETIME(6)`, UTC), `*_datetime_epoch` (microseconds, the same instant; a `CHECK` refuses a value below 10^14, a time in milliseconds or seconds), `*_by_sm_memb_id`.
 
 ## Collation and Porting Guide
 

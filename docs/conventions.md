@@ -57,7 +57,8 @@ stable and predictable, which is what these rules are for.
   seconds (`window_seconds`, `key_cache_ttl_seconds`). UUIDv7 identifiers keep milliseconds, as
   RFC 9562 defines. Showing times in a user's or tenant's time zone, and converting what a user
   enters to UTC before a query, is the application's work. The library has one time zone setting,
-  top-level `time_zone`, for every calendar date it reckons (erasure dates among them); it takes
+  top-level `time_zone`, for every calendar date it reckons (erasure dates, and the policy dates a new key version is
+  checked against); the CBOM export's inventory window stays on its UTC timestamp. It takes
   an IANA time zone name (`Asia/Kolkata`), whose rules include daylight saving, never an
   abbreviation (`IST`) or a fixed offset (`+05:30`). The zone only picks a calendar date; it never
   changes a stored time.

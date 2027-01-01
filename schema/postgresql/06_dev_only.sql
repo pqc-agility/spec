@@ -21,7 +21,7 @@ CREATE TABLE "dev_secret_store" (
   "algorithm_name" varchar(64) COLLATE "C" NOT NULL,
   "secret_value_b64" text COLLATE "C" NOT NULL,
   "created_datetime" timestamp(6) NOT NULL,
-  "created_datetime_epoch" bigint NOT NULL,
+  "created_datetime_epoch" bigint NOT NULL CHECK ("created_datetime_epoch" >= 100000000000000),
   PRIMARY KEY ("secret_id")
 );
 COMMENT ON TABLE "security_keys_dev"."dev_secret_store" IS 'DEVELOPMENT AND TEST ONLY';
