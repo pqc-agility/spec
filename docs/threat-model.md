@@ -307,11 +307,7 @@ import, policy packs, text decoding and the C ABI).
   in `audit_checkpoints`; otherwise the erasure operator's host could sign audit checkpoints. The
   library refuses such a configuration (`invalid_config`) when a key listed in
   `erasure_checkpoints.trusted_keys`, by id or by public key, is trusted for the audit chain.
-* **Inventory times:** the runtime, provisioning, policy administration and erasure operator roles
-  may refresh the observation time of any inventory row (not only their own; they cannot read
-  or change the node, service or providers). Someone holding one of these credentials could keep
-  an old row looking current or let rows age out of the evaluator's window. The inventory is
-  evidence for review, not a protection; compare it with the deployment's own records.
+* **Inventory rows:** the provider inventory is evidence for review, not a protection; compare it with the deployment's own records.
 
 ### 4.8 Policy data packs
 
