@@ -22,7 +22,7 @@ done
 H="history_id, change_type, changed_datetime, changed_datetime_epoch, changed_by_sm_memb_id, mek_id, key_label, key_version, encryption_algorithm_id, secret_store_provider, secret_key_ref, is_active_status, record_version, created_datetime, created_datetime_epoch, created_by_sm_memb_id"
 AES=$(root "SELECT algorithm_id FROM security_keys.crypto_algorithm_registry WHERE algorithm_name='AES-256-CTR'")
 NOW="(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"
-V="'0190f1a2-0000-7000-8000-000000000c01','update',$NOW,0,'0190f1a2-0000-7000-8000-000000000001','0190f1a2-0000-7000-8000-000000000101','customer-pii',1,'$AES','hashicorp_vault','r','disabled',3,$NOW,0,'0190f1a2-0000-7000-8000-000000000001'"
+V="'0190f1a2-0000-7000-8000-000000000c01','update',$NOW,100000000000000,'0190f1a2-0000-7000-8000-000000000001','0190f1a2-0000-7000-8000-000000000101','customer-pii',1,'$AES','hashicorp_vault','r','disabled',3,$NOW,100000000000000,'0190f1a2-0000-7000-8000-000000000001'"
 
 check "runtime reads key metadata"                 rt   "SELECT COUNT(*) FROM security_keys.message_encryption_keys" ok
 check "runtime cannot update key metadata"         rt   "UPDATE security_keys.message_encryption_keys SET record_version = record_version" denied
@@ -48,6 +48,22 @@ check "erasure operator reads checkpoints"      era  "SELECT COUNT(*) FROM secur
 check "erasure operator cannot change checkpoints" era "UPDATE security_keys.data_subject_erasure_checkpoints SET signature = signature" denied
 check "erasure operator cannot delete checkpoints" era "DELETE FROM security_keys.data_subject_erasure_checkpoints" denied
 check "runtime cannot write erasure checkpoints"  rt   "DELETE FROM security_keys.data_subject_erasure_checkpoints" denied
+check "runtime cannot insert audit checkpoints"     rt   "INSERT INTO security_keys.audit_checkpoints (checkpoint_id) VALUES (NULL)" denied
+check "provisioning cannot insert audit checkpoints" prov "INSERT INTO security_keys.audit_checkpoints (checkpoint_id) VALUES (NULL)" denied
+check "auditor cannot insert audit checkpoints"     aud  "INSERT INTO security_keys.audit_checkpoints (checkpoint_id) VALUES (NULL)" denied
+check "runtime cannot insert erasure checkpoints"   rt   "INSERT INTO security_keys.data_subject_erasure_checkpoints (checkpoint_id) VALUES (NULL)" denied
+check "provisioning cannot insert erasure checkpoints" prov "INSERT INTO security_keys.data_subject_erasure_checkpoints (checkpoint_id) VALUES (NULL)" denied
+check "auditor cannot insert erasure checkpoints"   aud  "INSERT INTO security_keys.data_subject_erasure_checkpoints (checkpoint_id) VALUES (NULL)" denied
+check "provisioning refreshes its inventory"        prov "UPDATE security_keys.crypto_provider_inventory SET observed_datetime_epoch = observed_datetime_epoch WHERE content_sha256 = 'x' AND observed_datetime_epoch < 0" ok
+check "policy admin refreshes its inventory"        pol  "UPDATE security_keys.crypto_provider_inventory SET observed_datetime_epoch = observed_datetime_epoch WHERE content_sha256 = 'x' AND observed_datetime_epoch < 0" ok
+check "erasure operator refreshes its inventory"    era  "UPDATE security_keys.crypto_provider_inventory SET observed_datetime_epoch = observed_datetime_epoch WHERE content_sha256 = 'x' AND observed_datetime_epoch < 0" ok
+# The upsert each part runs (no row): ON CONFLICT reads EXCLUDED columns, which needs SELECT on them.
+UPSERT="INSERT INTO security_keys.crypto_provider_inventory AS i (content_sha256) SELECT 'x' WHERE false ON CONFLICT (content_sha256) DO UPDATE SET observed_datetime = EXCLUDED.observed_datetime, observed_datetime_epoch = EXCLUDED.observed_datetime_epoch WHERE i.observed_datetime_epoch < EXCLUDED.observed_datetime_epoch - 3600000000"
+for r in rt prov pol era; do check "$r writes its inventory with the upsert" $r "$UPSERT" ok; done
+check "erasure operator cannot read inventory rows" era  "SELECT node_id FROM security_keys.crypto_provider_inventory" denied
+check "erasure operator cannot change inventory rows" era "UPDATE security_keys.crypto_provider_inventory SET node_id = 'x' WHERE 1 = 0" denied
+check "erasure operator cannot delete inventory rows" era "DELETE FROM security_keys.crypto_provider_inventory" denied
+check "auditor cannot write inventory rows"         aud  "INSERT INTO security_keys.crypto_provider_inventory (observation_id) VALUES (NULL)" denied
 check "erasure operator cannot delete hold records" era "DELETE FROM security_keys.data_subject_legal_holds" denied
 check "erasure operator advances the chain head"  era  "UPDATE security_keys.data_subject_erasure_chain_head SET last_row_hash = last_row_hash WHERE 1 = 0" ok
 check "erasure operator cannot change the chain start" era "UPDATE security_keys.data_subject_erasure_chain_head SET unchained_event_count = 0" denied

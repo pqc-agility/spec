@@ -174,11 +174,33 @@
             }
           ]
         },
-        "trusted_keys": {
-          "type": "object",
-          "description": "The public keys the verifier accepts, by signer_key_id (an AWS KMS key ARN, a Transit {mount}/{key}:v{N} such as transit/audit:v1, or a key file sha256:<hex>): base64 ML-DSA-65 public keys (1952 bytes). From configuration, never from the database.",
-          "additionalProperties": { "type": "string", "contentEncoding": "base64", "minLength": 2604, "maxLength": 2604 }
-        }
+        "trusted_keys": { "$ref": "#/$defs/checkpoint_trusted_keys" }
+      }
+    },
+    "erasure_checkpoints": {
+      "type": "object", "additionalProperties": false,
+      "description": "Optional: signed checkpoints of the erasure event chain with their own signer and trusted keys (interface contracts Section 4.5). Without it, audit_checkpoints serves both chains. A key listed in its trusted_keys must not be trusted for the audit chain in audit_checkpoints.trusted_keys (refused as invalid_config).",
+      "properties": {
+        "signer": {
+          "oneOf": [
+            {
+              "type": "object", "additionalProperties": false, "required": ["kind", "path"],
+              "properties": {
+                "kind": { "const": "key_file" },
+                "path": { "type": "string", "minLength": 1, "description": "A key file from generate_checkpoint_key; keep it readable only by the process that writes checkpoints." }
+              }
+            },
+            {
+              "type": "object", "additionalProperties": false, "required": ["kind", "env_prefix", "key"],
+              "properties": {
+                "kind": { "enum": ["aws_kms", "vault_transit"], "description": "aws_kms: an ML_DSA_65 key with usage SIGN_VERIFY. vault_transit: OpenBao 2.7.0 or later, key type mldsa-65 (HashiCorp Vault offers ML-DSA only in Vault Enterprise, which this signer does not support)." },
+                "env_prefix": { "$ref": "#/$defs/env_prefix" },
+                "key": { "type": "string", "minLength": 1, "description": "aws_kms: key ID, ARN, or alias. vault_transit: {mount}/{key}." }
+              }
+            }
+          ]
+        },
+        "trusted_keys": { "$ref": "#/$defs/checkpoint_trusted_keys" }
       }
     },
     "provisioning": {
@@ -197,6 +219,28 @@
     }
   ],
   "$defs": {
+    "checkpoint_trusted_keys": {
+      "type": "object",
+      "description": "The public keys the verifier accepts, by signer_key_id (1 to 512 visible ASCII characters: an AWS KMS key ARN, a Transit {mount}/{key}:v{N} such as transit/audit:v1, or a key file sha256:<hex>; the signer_key_id the signer writes, not the key name or alias in signer.key). From configuration, never from the database. An entry is a base64 ML-DSA-65 public key (1952 bytes; an active key for both chains) or an object with its status and chains (interface contracts Section 4.5).",
+      "propertyNames": { "pattern": "^[!-~]+$", "maxLength": 512 },
+      "additionalProperties": {
+        "oneOf": [
+          { "$ref": "#/$defs/checkpoint_public_key" },
+          {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "public_key_b64": { "$ref": "#/$defs/checkpoint_public_key" },
+              "status": { "enum": ["active", "verify_decrypt_only", "disabled", "compromised_revoked", "destroyed"], "default": "active", "description": "active: signs and verifies. verify_decrypt_only: verifies older checkpoints (a key rotated out). disabled: its checkpoints are skipped and listed in checkpoints_skipped. compromised_revoked and destroyed: its checkpoints fail verification." },
+              "chains": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["key_lifecycle_audit_log", "data_subject_erasure_events"] }, "description": "The chains the key may sign; without it, both." }
+            },
+            "if": { "properties": { "status": { "const": "destroyed" } }, "required": ["status"] },
+            "then": { "not": { "required": ["public_key_b64"] } },
+            "else": { "required": ["public_key_b64"] }
+          }
+        ]
+      }
+    },
+    "checkpoint_public_key": { "type": "string", "contentEncoding": "base64", "minLength": 2604, "maxLength": 2604, "description": "A raw ML-DSA-65 public key (1952 bytes) in standard base64." },
     "env_prefix": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,47}$" },
     "identifier": { "type": "string", "pattern": "^[a-z0-9_]{1,63}$" }
   }

@@ -1398,7 +1398,7 @@
           "value": "437f98a04df1891b325ff6ad0c38d2d14083a3bef4bd778eccd31e84476f3ae2"
         },
         {
-          "name": "last_audit_event_id",
+          "name": "last_event_id",
           "type": "uuid",
           "value": "0190f1a2-9000-7a02-8b03-0123456789ab"
         },
@@ -1429,7 +1429,7 @@
       "domain": "AUDIT_CHECKPOINT:v1",
       "section": "interfaces/contracts.md 4.5",
       "operation": "audit_checkpoint_v1",
-      "description": "Signed input of a checkpoint of an empty chain: event_count 0, last_row_hash 32 zero bytes, last_audit_event_id zero-length.",
+      "description": "Signed input of a checkpoint of an empty chain: event_count 0, last_row_hash 32 zero bytes, last_event_id zero-length.",
       "fields": [
         {
           "name": "domain_tag",
@@ -1457,7 +1457,7 @@
           "value": "0000000000000000000000000000000000000000000000000000000000000000"
         },
         {
-          "name": "last_audit_event_id",
+          "name": "last_event_id",
           "type": "absent"
         },
         {
@@ -1487,7 +1487,7 @@
       "domain": "AUDIT_CHECKPOINT:v1",
       "section": "interfaces/contracts.md 4.5",
       "operation": "audit_checkpoint_v1",
-      "description": "Signed input of a checkpoint of the erasure event chain after the three events of erasure-chain-002: chain_name data_subject_erasure_events, and last_audit_event_id carries the last erasure event's id (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).",
+      "description": "Signed input of a checkpoint of the erasure event chain after the three events of erasure-chain-002: chain_name data_subject_erasure_events, and last_event_id carries the last erasure event's id (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).",
       "fields": [
         {
           "name": "domain_tag",
@@ -1515,7 +1515,7 @@
           "value": "77e34979b86e05368712c573c99e7168b9fa0eceda7b61791abb25bd9cf50277"
         },
         {
-          "name": "last_audit_event_id",
+          "name": "last_event_id",
           "type": "uuid",
           "value": "0190f1a2-9100-7a03-8b04-0123456789ab"
         },

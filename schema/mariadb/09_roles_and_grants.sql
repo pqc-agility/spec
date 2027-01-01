@@ -66,6 +66,9 @@ GRANT INSERT ON `security_keys`.`crypto_transition_actions_history` TO 'pqca_pol
 GRANT INSERT ON `security_keys`.`key_lifecycle_audit_log` TO 'pqca_policy_admin';
 GRANT INSERT, UPDATE ON `security_keys`.`audit_chain_head` TO 'pqca_policy_admin';
 GRANT INSERT ON `security_keys`.`audit_checkpoints` TO 'pqca_policy_admin';
+-- Provisioning and the audit chain record their providers and connections, as engines do.
+GRANT INSERT, UPDATE (`observed_datetime`, `observed_datetime_epoch`) ON `security_keys`.`crypto_provider_inventory` TO 'pqca_provisioning';
+GRANT INSERT, UPDATE (`observed_datetime`, `observed_datetime_epoch`) ON `security_keys`.`crypto_provider_inventory` TO 'pqca_policy_admin';
 
 -- Erasure operator: execute data-subject erasure (delete the wrapped key, record the event).
 GRANT SELECT, DELETE, UPDATE ON `security_subject_keys`.`data_subject_keys` TO 'pqca_erasure_operator';
@@ -80,6 +83,9 @@ GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_retention` TO 'pqc
 GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_erasure_requests` TO 'pqca_erasure_operator';
 GRANT SELECT, INSERT, UPDATE ON `security_keys`.`data_subject_tombstones` TO 'pqca_erasure_operator';
 GRANT SELECT, INSERT, UPDATE (`released_datetime`, `released_datetime_epoch`, `released_by_sm_memb_id`, `release_ref`) ON `security_keys`.`data_subject_legal_holds` TO 'pqca_erasure_operator';
+-- Its providers and connections (the checkpoint signer's among them), as engines record theirs;
+-- SELECT only on the two columns the hourly refresh compares.
+GRANT SELECT (`content_sha256`, `observed_datetime`, `observed_datetime_epoch`), INSERT, UPDATE (`observed_datetime`, `observed_datetime_epoch`) ON `security_keys`.`crypto_provider_inventory` TO 'pqca_erasure_operator';
 
 -- Auditor: read-only evidence (no access to subject keys).
 GRANT SELECT ON `security_keys`.* TO 'pqca_auditor';

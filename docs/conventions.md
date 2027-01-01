@@ -171,7 +171,10 @@ Resolved or in progress:
    [regulatory sources](regulatory-sources.md); Australia's ASD requires TLS 1.3 only, and BSI ends
    TLS 1.2 after 2031). Decided: TLS 1.3 is the default and TLS 1.2 an explicit opt-out; each
    regime's date is a policy-pack milestone (pack 2026.12.6); no date is built into the library.
-   Still to do: make the opt-out visible at startup and in the CBOM. This needs the parts to
-   record their inventory at startup, which they do not do yet (Blueprint Section 6.2).
+   Done in 0.2.0-beta.1: the opt-out is visible at startup and in the CBOM. Every part writes a
+   `tls12_allowed` warning line at startup; the engine, provisioning and erasure parts record
+   their provider inventory with each connection's TLS versions (the checkpoint signer's
+   connection, `checkpoint_signer`, among them), and the CBOM marks a connection that accepts
+   TLS 1.2 as quantum-vulnerable (Blueprint Section 6.2).
 5. `invalid_request` and `invalid_input` were easy to confuse. Done: both kept, defined in
    Section 5 together with `invalid_config`, and used in every guide's table of reasons.

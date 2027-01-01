@@ -273,10 +273,45 @@ import, policy packs, text decoding and the C ABI).
 
 ### 4.7 Audit log and checkpoints
 
-* **Must:** chain every key lifecycle event by hash; detect a rebuilt chain through checkpoints
-  signed with ML-DSA-65 keys that the checker trusts.
+* **Must:** chain every key lifecycle event and every erasure event by hash; detect a rebuilt
+  chain through checkpoints signed with ML-DSA-65 keys that the checker trusts (interface
+  contracts Section 4.5). Trusted keys come from configuration, never from the database.
+* **Must:** a lost set of checkpoints does not pass as checked: a verification can require a
+  number of checkpoints and the events they must cover, and reports the stored checkpoints
+  missing from the copies kept outside the database.
+* **Must:** only an active, trusted key for that chain writes checkpoints. A key rotated out keeps
+  the status `verify_decrypt_only`, so older checkpoints stay verifiable; a `disabled` key's
+  checkpoints are skipped and listed; a `compromised_revoked` or `destroyed` key's checkpoints
+  fail, naming the key.
+* **Separate signers (optional):** one signer for both chains means one key, and one set of
+  signing permissions, for the policy administrator and the erasure operator. An
+  `erasure_checkpoints` section gives the erasure chain its own signer and trusted keys, and
+  each trusted key can be limited to one chain.
+* **A bad stored checkpoint** (signed by a key later marked `compromised_revoked`, or a row
+  someone inserted) makes every verification that includes the stored rows fail until it is
+  dealt with. No library role can delete a checkpoint; the schema owner quarantines it: export
+  the row's JSON form, keep it with the incident record, delete the row, and move its external
+  copy aside the same way. Verification then passes again, and the incident record keeps the
+  evidence.
 * **Checks:** tests alter, delete and rebuild events with a test-only account that has write
-  access, and require verification to fail.
+  access, add a second branch to a chain, and require verification to fail; grant checks show
+  that the runtime, provisioning and auditor roles cannot insert checkpoints.
+* **Nothing checked never passes:** a request that asks for checkpoints and ends with none to
+  check is refused, and so is one where every checkpoint given was signed by a `disabled` key
+  (a stored row can name such a key without a valid signature, since its checkpoints are not
+  verified). The erasure replay, which checks the stored checkpoints by default when trusted
+  keys are configured, is refused when none are there; `include_stored` false replays on the
+  hash chain alone, as an explicit choice.
+* **Separate signers stay separate:** with an `erasure_checkpoints` section, list its signer key
+  for `data_subject_erasure_events` only (its `chains`), and do not trust it for the audit chain
+  in `audit_checkpoints`; otherwise the erasure operator's host could sign audit checkpoints. The
+  library refuses such a configuration (`invalid_config`) when a key listed in
+  `erasure_checkpoints.trusted_keys`, by id or by public key, is trusted for the audit chain.
+* **Inventory times:** the runtime, provisioning, policy administration and erasure operator roles
+  may refresh the observation time of any inventory row (not only their own; they cannot read
+  or change the node, service or providers). Someone holding one of these credentials could keep
+  an old row looking current or let rows age out of the evaluator's window. The inventory is
+  evidence for review, not a protection; compare it with the deployment's own records.
 
 ### 4.8 Policy data packs
 

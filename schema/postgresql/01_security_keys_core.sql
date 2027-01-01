@@ -86,7 +86,6 @@ CREATE TABLE "crypto_algorithm_registry" (
   "notes" varchar(1000) COLLATE pqca_ci DEFAULT NULL,
   PRIMARY KEY ("algorithm_id"),
   CONSTRAINT "uk_car_name" UNIQUE ("algorithm_name"),
-  CONSTRAINT "chk_car_id" CHECK (TRUE),
   CONSTRAINT "chk_car_category" CHECK ("nist_security_category" IS NULL OR "nist_security_category" BETWEEN 1 AND 5)
 );
 COMMENT ON TABLE "security_keys"."crypto_algorithm_registry" IS 'Authority-neutral algorithm registry (library data)';
@@ -123,9 +122,7 @@ CREATE TABLE "counterparties" (
   "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   "last_updated_by_sm_memb_id" uuid DEFAULT NULL,
   PRIMARY KEY ("counterparty_id"),
-  CONSTRAINT "uk_cp_partner" UNIQUE NULLS NOT DISTINCT ("org_id", "partner_org_id"),
-  CONSTRAINT "chk_cp_partner" CHECK (TRUE),
-  CONSTRAINT "chk_cp_ids" CHECK (TRUE AND ("org_id" IS NULL OR TRUE))
+  CONSTRAINT "uk_cp_partner" UNIQUE NULLS NOT DISTINCT ("org_id", "partner_org_id")
 );
 CREATE INDEX "idx_cp_org" ON "security_keys"."counterparties" ("org_id", "status");
 COMMENT ON COLUMN "security_keys"."counterparties"."org_id" IS 'Tenant that holds this relationship; NULL = application scope';
@@ -178,7 +175,6 @@ CREATE TABLE "message_encryption_keys" (
   CONSTRAINT "fk_mek_enc_alg" FOREIGN KEY ("encryption_algorithm_id") REFERENCES "crypto_algorithm_registry" ("algorithm_id"),
   CONSTRAINT "fk_mek_kem_alg" FOREIGN KEY ("kem_algorithm_id") REFERENCES "crypto_algorithm_registry" ("algorithm_id"),
   CONSTRAINT "fk_mek_counterparty" FOREIGN KEY ("counterparty_id") REFERENCES "counterparties" ("counterparty_id"),
-  CONSTRAINT "chk_mek_ids" CHECK (TRUE AND ("org_id" IS NULL OR TRUE)),
   CONSTRAINT "chk_mek_label" CHECK (("key_label" ~ '^[a-z0-9][a-z0-9._:-]*$')),
   CONSTRAINT "chk_mek_fingerprint" CHECK ("public_key_fingerprint" IS NULL OR ("public_key_fingerprint" ~ '^[0-9a-f]{64}$')),
   CONSTRAINT "chk_mek_owner" CHECK (("key_owner" = 'self' AND "counterparty_id" IS NULL) OR ("key_owner" = 'counterparty' AND "counterparty_id" IS NOT NULL)),
@@ -229,7 +225,6 @@ CREATE TABLE "message_digital_signature_keys" (
   CONSTRAINT "uk_mdsk_org_label_version" UNIQUE NULLS NOT DISTINCT ("org_id", "key_label", "key_version"),
   CONSTRAINT "fk_mdsk_ds_alg" FOREIGN KEY ("ds_algorithm_id") REFERENCES "crypto_algorithm_registry" ("algorithm_id"),
   CONSTRAINT "fk_mdsk_counterparty" FOREIGN KEY ("counterparty_id") REFERENCES "counterparties" ("counterparty_id"),
-  CONSTRAINT "chk_mdsk_ids" CHECK (TRUE AND ("org_id" IS NULL OR TRUE)),
   CONSTRAINT "chk_mdsk_label" CHECK (("key_label" ~ '^[a-z0-9][a-z0-9._:-]*$')),
   CONSTRAINT "chk_mdsk_fingerprint" CHECK ("public_key_fingerprint" IS NULL OR ("public_key_fingerprint" ~ '^[0-9a-f]{64}$')),
   CONSTRAINT "chk_mdsk_owner" CHECK (("key_owner" = 'self' AND "counterparty_id" IS NULL) OR ("key_owner" = 'counterparty' AND "counterparty_id" IS NOT NULL)),
@@ -269,7 +264,6 @@ CREATE TABLE "message_blind_index_keys" (
   PRIMARY KEY ("mbik_id"),
   CONSTRAINT "uk_mbik_org_label_version" UNIQUE NULLS NOT DISTINCT ("org_id", "key_label", "key_version"),
   CONSTRAINT "fk_mbik_bi_alg" FOREIGN KEY ("blind_index_algorithm_id") REFERENCES "crypto_algorithm_registry" ("algorithm_id"),
-  CONSTRAINT "chk_mbik_ids" CHECK (TRUE AND ("org_id" IS NULL OR TRUE)),
   CONSTRAINT "chk_mbik_label" CHECK (("key_label" ~ '^[a-z0-9][a-z0-9._:-]*$')),
   CONSTRAINT "chk_mbik_version" CHECK ("key_version" >= 1 AND "record_version" >= 1)
 );
@@ -303,7 +297,6 @@ CREATE TABLE "key_lifecycle_audit_log" (
   PRIMARY KEY ("audit_event_id"),
   CONSTRAINT "uk_klal_prev" UNIQUE ("prev_row_hash"),
   CONSTRAINT "uk_klal_row_hash" UNIQUE ("row_hash"),
-  CONSTRAINT "chk_klal_id" CHECK (TRUE),
   CONSTRAINT "chk_klal_hashes" CHECK (("prev_row_hash" ~ '^[0-9a-f]{64}$') AND ("row_hash" ~ '^[0-9a-f]{64}$'))
 );
 COMMENT ON TABLE "security_keys"."key_lifecycle_audit_log" IS 'Append-only: no role is granted UPDATE or DELETE';
@@ -320,8 +313,7 @@ CREATE TABLE "audit_chain_head" (
   "last_row_hash" char(64) COLLATE "C" NOT NULL,
   "updated_datetime" timestamp(6) NOT NULL,
   PRIMARY KEY ("audit_chain_head_id"),
-  CONSTRAINT "uk_ach_name" UNIQUE ("chain_name"),
-  CONSTRAINT "chk_ach_id" CHECK (TRUE)
+  CONSTRAINT "uk_ach_name" UNIQUE ("chain_name")
 );
 COMMENT ON TABLE "security_keys"."audit_chain_head" IS 'One row, created by the library at the first audit event (no row: the chain is empty); locked with SELECT ... FOR UPDATE while appending';
 COMMENT ON COLUMN "security_keys"."audit_chain_head"."audit_chain_head_id" IS 'Surrogate key; the library finds the row by chain_name';
@@ -342,24 +334,24 @@ CREATE TABLE "audit_checkpoints" (
   "chain_name" varchar(64) COLLATE "C" NOT NULL,
   "event_count" bigint NOT NULL,
   "last_row_hash" char(64) COLLATE "C" NOT NULL,
-  "last_audit_event_id" uuid DEFAULT NULL,
+  "last_event_id" uuid DEFAULT NULL,
   "created_datetime_epoch" bigint NOT NULL CHECK ("created_datetime_epoch" >= 100000000000000),
   "signature_algorithm" varchar(64) COLLATE "C" NOT NULL,
   "signer_key_id" varchar(512) COLLATE "C" NOT NULL,
   "signature" varchar(8192) COLLATE "C" NOT NULL,
   "created_datetime" timestamp(6) NOT NULL,
   PRIMARY KEY ("checkpoint_id"),
-  CONSTRAINT "chk_acp_ids" CHECK (TRUE),
   CONSTRAINT "chk_acp_count" CHECK ("event_count" >= 0 AND "created_datetime_epoch" >= 0),
   CONSTRAINT "chk_acp_hash" CHECK (("last_row_hash" ~ '^[0-9a-f]{64}$')),
-  CONSTRAINT "chk_acp_id" CHECK ("last_audit_event_id" IS NULL OR TRUE)
+  CONSTRAINT "chk_acp_chain" CHECK ("chain_name" = 'key_lifecycle_audit_log'),
+  CONSTRAINT "chk_acp_signer" CHECK (("signer_key_id" ~ '^[!-~]+$'))
 );
 COMMENT ON TABLE "security_keys"."audit_checkpoints" IS 'Signed checkpoints of the audit chain; INSERT only';
 CREATE INDEX "idx_acp_chain" ON "security_keys"."audit_checkpoints" ("chain_name", "event_count");
 COMMENT ON COLUMN "security_keys"."audit_checkpoints"."checkpoint_id" IS 'UUIDv7; signed into the checkpoint';
 COMMENT ON COLUMN "security_keys"."audit_checkpoints"."chain_name" IS 'key_lifecycle_audit_log';
-COMMENT ON COLUMN "security_keys"."audit_checkpoints"."event_count" IS 'Events in the chain up to and including last_audit_event_id';
-COMMENT ON COLUMN "security_keys"."audit_checkpoints"."last_audit_event_id" IS 'NULL for an empty chain';
+COMMENT ON COLUMN "security_keys"."audit_checkpoints"."event_count" IS 'Events in the chain up to and including last_event_id';
+COMMENT ON COLUMN "security_keys"."audit_checkpoints"."last_event_id" IS 'The last audit event covered; NULL for an empty chain';
 COMMENT ON COLUMN "security_keys"."audit_checkpoints"."signature_algorithm" IS 'ML-DSA-65';
 COMMENT ON COLUMN "security_keys"."audit_checkpoints"."signer_key_id" IS 'KMS key ARN, Transit key name and version, or key file fingerprint';
 COMMENT ON COLUMN "security_keys"."audit_checkpoints"."signature" IS 'Base64';

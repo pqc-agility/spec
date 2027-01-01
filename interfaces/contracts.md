@@ -682,12 +682,16 @@ interface IProviderChain {
 // {"pqca_warning": "inventory_row_skipped", "part": "cbom" | "evaluation", "count", "message"}.
 // The count is also returned: the evaluation report's inventory_rows_skipped, and in the CBOM a metadata property
 // pqc-agility:inventory_rows_skipped (present only when rows were left out).
-// The inventory is evidence, not a protection: if it cannot be written, the engine still opens and writes one JSON
-// line to standard error: {"pqca_warning": "inventory_not_recorded", "part", "reason", "message"}. In the production
+// The engine, the provisioning part and the erasure part each record their inventory when they open (at most once an
+// hour per process), with their connections; the node name is <database env_prefix>_NODE_ID, else HOSTNAME or
+// COMPUTERNAME. The inventory is evidence, not a protection: if it cannot be written (or service_name or the node
+// name is missing), the part still opens and writes one JSON line to standard error, once per part and process:
+// {"pqca_warning": "inventory_not_recorded", "part", "reason", "message"}. A provisioning or erasure part opened
+// without time_zone writes {"pqca_warning": "time_zone_not_set", "part", "message"}. In the production
 // profile, each connection that accepts TLS 1.2 (<prefix>_TLS_MIN_VERSION=1.2) also writes one JSON line to standard
 // error at startup: {"pqca_warning": "tls12_allowed", "part", "connection", "env_prefix", "message"}; the
-// checkpoint signer's connection writes it when the signer is connected (part "checkpoints", connection
-// "checkpoint_signer"). A standard error that cannot be written is ignored. The policy
+// checkpoint signer's connection (connection "checkpoint_signer") is noted when the part opens, so it appears in
+// that part's line and inventory; the signer itself connects only when a checkpoint is written. A standard error that cannot be written is ignored. The policy
 // evaluator reads the latest observation per node, service, and provider within a window (default 7 days) and, for
 // profiles with require_validated_module, adds validated_module_required findings (severity violation):
 //  * per service and provider: algorithms served directly, or as the post-quantum component, outside a validated module
@@ -817,7 +821,42 @@ Erasure events (`data_subject_erasure_events`, from 0.1.0-beta.14) form a second
 **Heads and lock order (from 0.1.0-beta.14).** The head tables (`audit_chain_head`, `data_subject_erasure_chain_head`, and the erasure counter `data_subject_erasure_head`) have a surrogate UUID key and a unique name, and the schema seeds no row: the library creates each row at first use with its own UUIDv7 (Blueprint Section 8.2). A reader treats a missing row as the start: 32 zero bytes and no events, or a count of zero (`changeMarks` reports 64 zeros and 0). Every transaction that writes an erasure event, the replay included (one transaction for its deletions, holds and `replayed` events), locks `data_subject_erasure_chain_head` first, before the request, tombstone, retention, hold or subject-key rows it changes; verification reads one read-only snapshot; and the stores' own replay methods do not verify the chain (the `Erasure` service does, then replays). `verifyAuditChain` also reads a missing `audit_chain_head` as the start: a deleted audit log together with its head then verifies as empty, which only signed checkpoints kept outside the database (`verifyAuditChainWith`, Section 4.5) reveal. The latest hold and the order of events are decided by stored times (`placed_datetime_epoch`, `event_datetime_epoch`), the identifier only breaking ties.
 
 ### 4.5 Signed Audit Checkpoints
-The same signed record serves two chains: the key lifecycle audit log (Section 4.4, `chain_name` `key_lifecycle_audit_log`, table `audit_checkpoints`) and, from 0.1.0-beta.15, the erasure event chain (`ERASURE_EVENT:v1`, `chain_name` `data_subject_erasure_events`, table `data_subject_erasure_checkpoints`). A checkpoint records the chain at one point and is signed with a key the database cannot use, so a rebuilt chain cannot be given a matching checkpoint. The signed input is the canonical encoding (Blueprint Section 9.1) of: `AUDIT_CHECKPOINT:v1`, `checkpoint_id` (UUIDv7, Section 8.1 identifier rules), `chain_name`, `event_count` (`uint64`: events up to and including the last one), `last_row_hash` (32 bytes), `last_audit_event_id` (zero-length for an empty chain), `created_datetime_epoch` (`uint64`), `signature_algorithm`, `signer_key_id` (vectors `audit-checkpoint-003`, `audit-checkpoint-004`). For the erasure event chain the field `last_audit_event_id` carries the last erasure event's identifier and `event_count` counts the chained events only (events written before the chain began are outside it; vector `erasure-checkpoint-002`). A verifier refuses a checkpoint whose `chain_name` is not the chain it walks, so one chain's checkpoint never stands for the other's. The signature is `ML-DSA-65` (FIPS 204, pure, empty context) over that input; the input is far below the 4 KB raw-message limit of AWS KMS.
+The same signed record serves two chains: the key lifecycle audit log (Section 4.4, `chain_name` `key_lifecycle_audit_log`, table `audit_checkpoints`) and the erasure event chain (`ERASURE_EVENT:v1`, `chain_name` `data_subject_erasure_events`, table `data_subject_erasure_checkpoints`). A checkpoint records the chain at one point and is signed with a key the database cannot use, so a rebuilt chain cannot be given a matching checkpoint. This section is the whole checkpoint format: the signed input, the JSON form, the checks a reader makes, and what a verification reports.
+
+**Signed input.** The canonical encoding (Blueprint Section 9.1) of nine positional fields: `AUDIT_CHECKPOINT:v1`, `checkpoint_id` (UUIDv7, Section 8.1 identifier rules), `chain_name`, `event_count` (`uint64`: events up to and including the last one), `last_row_hash` (32 bytes; 32 zero bytes for an empty chain), `last_event_id` (`uuid`: the last audit event or erasure event; zero-length for an empty chain), `created_datetime_epoch` (`uint64`, microseconds since 1970-01-01T00:00Z), `signature_algorithm`, `signer_key_id` (vectors `audit-checkpoint-003`, `audit-checkpoint-004`, `erasure-checkpoint-002`). Field names are not signed: until 0.2.0-beta.1 the sixth field was named `last_audit_event_id`, and the signed bytes are the same. For the erasure event chain `event_count` counts the chained events only (events written before the chain began are outside it). The signature is `ML-DSA-65` (FIPS 204, pure, empty context) over that input; the input is far below the 4 KB raw-message limit of AWS KMS.
+
+**Field rules** (a writer produces, and a reader refuses anything else, naming the field and never repeating a refused value): `checkpoint_id` and `last_event_id` lowercase UUIDs; `chain_name` one of the two names above (and, in a verification, the chain being walked, so one chain's checkpoint never stands for the other's); `signature_algorithm` `ML-DSA-65`; `signer_key_id` 1 to 512 visible ASCII characters (0x21 to 0x7E: no spaces or control characters, so it is safe to repeat in messages and logs); `created_datetime_epoch` at least 10^14 (microseconds, Section 8.1 time rules). The schema enforces the chain name and the signer key id rule on both checkpoint tables.
+
+**JSON form** (the external copy, and the C ABI): an object with exactly these keys, and no others:
+
+```json
+{
+  "format": "AUDIT_CHECKPOINT:v1",
+  "checkpoint_id": "0190f1a2-9100-7c01-8d02-000000000001",
+  "chain_name": "key_lifecycle_audit_log",
+  "event_count": 42,
+  "last_row_hash": "<64 lowercase hex characters>",
+  "last_event_id": "0190f1a2-9000-7a02-8b03-0123456789ab",
+  "created_datetime_epoch": 1766016060000000,
+  "signature_algorithm": "ML-DSA-65",
+  "signer_key_id": "sha256:<hex>",
+  "signature_b64": "<standard base64, at most 8,192 characters>"
+}
+```
+
+`event_count` and `created_datetime_epoch` are JSON integers (a string is refused); `last_event_id` is `null` for an empty chain. A reader refuses an unknown key, so a misspelt field never passes as absent.
+
+**Trusted keys and their statuses.** The verifier takes public keys from configuration (`audit_checkpoints.trusted_keys`, and `erasure_checkpoints.trusted_keys` when that section is given), never from the database. An entry is either the raw public key in base64 (an active key for both chains) or an object `{ "public_key_b64", "status", "chains" }`. The statuses are the library's five key statuses:
+
+| Status | Writing | Verifying its checkpoints |
+| :--- | :--- | :--- |
+| `active` | The signer's key must be active | Checked |
+| `verify_decrypt_only` | Refused | Checked: a key rotated out keeps this status, so older checkpoints stay verifiable |
+| `disabled` | Refused | Skipped and listed in `checkpoints_skipped`; not a failure (can be re-enabled) |
+| `compromised_revoked` | Refused | Fails, naming the key |
+| `destroyed` | Refused | Fails as unverifiable (no public key is kept) |
+
+`chains` (optional) lists the chains the key may sign; without it, both. Before writing, the library checks the configured signer against the trusted keys, when any are configured: its key must be listed, active, trusted for the chain, and have the same public key; otherwise the write is refused as `invalid_config`, so a checkpoint that verification would refuse is never written.
 
 ```text
 interface ICheckpointSigner {               // the key never reaches the database or the library's host where avoidable
@@ -833,18 +872,22 @@ interface ICheckpointSigner {               // the key never reaches the databas
 
 record AuditCheckpoint {
   checkpointId: Uuid                        // surrogate key; several checkpoints may record the same head
-  chainName: String; eventCount: UInt64; lastRowHash: Bytes; lastAuditEventId?: Uuid
+  chainName: String; eventCount: UInt64; lastRowHash: Bytes; lastEventId?: Uuid
   createdDatetimeEpoch: UInt64; signatureAlgorithm: String; signerKeyId: String; signature: Bytes
 }
+record TrustedKey { publicKey?: Bytes; status: KeyStatus; chains?: List<String> }
+record CoverageRule { minCheckpoints: UInt64 = 0; minCoveredEvents: UInt64 = 0 }
+record CheckpointCoverage { checkpointsChecked: UInt64; coveredEvents: UInt64; checkpointsSkipped: List<Uuid> }
 
 // Provisioning service, policy administration role (INSERT on audit_checkpoints only):
 writeCheckpoint(signer: ICheckpointSigner) -> AuditCheckpoint   // reads the head under the chain lock, signs, stores
 checkpoints() -> List<AuditCheckpoint>                             // as stored in the database
 // Walks the chain from its first event (Section 4.4) and checks each given checkpoint: its
 // signature under the trusted public key of its signerKeyId (an unknown key fails), and that the
-// chain after eventCount events ends at lastRowHash and lastAuditEventId. A checkpoint beyond the
+// chain after eventCount events ends at lastRowHash and lastEventId. A checkpoint beyond the
 // end of the chain fails (events were removed).
-verifyAuditChain(checkpoints: List<AuditCheckpoint>, trustedKeys: Map<String, Bytes>) -> UInt64
+verifyAuditChain(checkpoints: List<AuditCheckpoint>, trustedKeys: Map<String, TrustedKey>)
+    -> { events: UInt64, checkpoints: CheckpointCoverage }
 
 // Erasure service, erasure operator role (INSERT and SELECT on data_subject_erasure_checkpoints):
 writeErasureCheckpoint(signer: ICheckpointSigner) -> AuditCheckpoint   // chain_name data_subject_erasure_events
@@ -852,10 +895,19 @@ erasureCheckpoints() -> List<AuditCheckpoint>
 // The erasure chain walk (Section 4.4) with the same checks at each checkpoint's eventCount;
 // previous is a report saved from an earlier verification (optional).
 verifyEventChain(previous?: EventChainReport, checkpoints: List<AuditCheckpoint>,
-                 trustedKeys: Map<String, Bytes>) -> EventChainReport
+                 trustedKeys: Map<String, TrustedKey>) -> EventChainReport   // with its CheckpointCoverage
+// Verifies the chain against the checkpoints and the rule first, then replays (Section 4.4).
+replayErasureEvents(since: UInt64, actor: ActorContext, checkpoints: List<AuditCheckpoint>,
+                    trustedKeys: Map<String, TrustedKey>, rule: CoverageRule) -> ReplayReport
 ```
 
-**JSON form** (the external copy, and the C ABI): `"format": "AUDIT_CHECKPOINT:v1"` and the record's fields in snake case, `event_count` and `created_datetime_epoch` as decimal strings, `last_row_hash` as lowercase hex, and `signature_b64` in standard base64. **Configuration:** `audit_checkpoints.signer` and `audit_checkpoints.trusted_keys` in the deployment configuration (`interfaces/schemas/deployment-config-v1.schema.json`); trusted keys come from there, never from the database. C ABI provisioning operations: `write_checkpoint`, `checkpoints`, `generate_checkpoint_key`, and `verify_audit_chain` with `checkpoints` (the external copies) and `include_stored` (also check the rows in `audit_checkpoints`). C ABI erasure operations: `write_erasure_checkpoint`, `erasure_checkpoints`, and `verify_event_chain` with the same `checkpoints` and `include_stored` (rows in `data_subject_erasure_checkpoints`); its response adds `checkpoints_checked`. One `audit_checkpoints` section serves both chains: the erasure operator's credentials then need permission to sign with its key.
+**Verification.** A checkpoint given twice (the external copy and its stored row) is checked once; two different checkpoints under one id fail. A chain in which two events follow the same event (a second branch) fails before the walk. **Coverage:** a lost set of checkpoints must not pass as checked, so a request may require `min_checkpoints` (distinct checkpoints checked) and `min_covered_events` (the newest checked checkpoint records at least this many events; the report's `checkpoint_covered_events` is that count); a shortfall fails as `store_data_invalid`, naming what was checked and what was required. Checkpoints signed by a `disabled` key are skipped: they are listed, never counted as checked, so they do not count toward `min_checkpoints`, and a check in which every checkpoint given was skipped fails as `store_data_invalid` (nothing was checked). A request that names checkpoints (`checkpoints` or `include_stored`) and ends with none fails as `invalid_request` (an empty list without `include_stored` included); a request that names none checks the hash chain alone. **Error reasons:** a checkpoint that does not verify (a bad signature, an unknown key, a `compromised_revoked` or `destroyed` key, a key not trusted for the chain, a checkpoint of the other chain, a chain that does not match, one past the end) fails as `store_data_invalid`, naming the checkpoint and the reason; a copy that is not in the JSON form above fails as `invalid_request`; a signer that may not write (see above) fails as `invalid_config`.
+
+**Report fields** (C ABI and packages): `checkpoints_checked` (distinct), `checkpoint_covered_events`, `checkpoints_skipped` (the ids signed by a disabled key), and, when given copies were checked without the stored rows, `stored_not_in_copies` (stored checkpoint ids missing from the copies: a copy store that lost some, or rows nobody copied; a stored row without a copy is not proof of anything, since the database can be written).
+
+**Configuration and operations.** `audit_checkpoints.signer` and `audit_checkpoints.trusted_keys` in the deployment configuration (`interfaces/schemas/deployment-config-v1.schema.json`); an optional `erasure_checkpoints` section with the same fields gives the erasure chain its own signer and keys (without it, `audit_checkpoints` serves both chains, and the erasure operator's credentials then need permission to sign with that key). A key listed in `erasure_checkpoints.trusted_keys` (by id or public key) must not be trusted for the audit chain in `audit_checkpoints.trusted_keys` (as `active` or `verify_decrypt_only`, without a `chains` limit to the erasure chain): such a configuration is refused as `invalid_config`, so the erasure operator's host cannot sign audit checkpoints. C ABI provisioning operations: `write_checkpoint`, `checkpoints`, `generate_checkpoint_key`, and `verify_audit_chain` with `checkpoints` (the external copies), `include_stored` (also check the rows in `audit_checkpoints`), `min_checkpoints` and `min_covered_events`. `trusted_keys` is keyed by the `signer_key_id` the signer writes (the `keyId()` above: the full AWS KMS key ARN, the Transit `{mount}/{key}:v{N}` with its version, or the key file's `sha256:<hex>`), not by the key name or alias in the signer settings; `generate_checkpoint_key` returns it for a key file. C ABI erasure operations: `write_erasure_checkpoint`, `erasure_checkpoints`, `verify_event_chain` with the same four fields (rows in `data_subject_erasure_checkpoints`), and `replay_erasure_events`, which accepts them too: with trusted keys configured it checks the stored checkpoints by default (`include_stored` defaults to true there) before anything is replayed, and is refused (`invalid_request`) when that leaves none to check; `include_stored` false replays on the hash chain alone. Without trusted keys for the erasure chain, the replay checks the hash chain alone, and a rule with `min_checkpoints` of 1 or more then fails as `store_data_invalid`.
+
+**Retiring and revoking a signing key.** Retire a key by setting it to `verify_decrypt_only` (its checkpoints keep verifying) and adding its successor as `active`; never remove a key whose checkpoints are still stored or copied, since a checkpoint under an unlisted key fails. After a leak, set the key to `compromised_revoked`: every check that includes checkpoints it signed fails, naming the key, and that includes the erasure replay's stored checkpoints by default. Until the schema owner quarantines those rows (threat model Section 4.7), check with copies signed by other keys and `include_stored` false. `disabled` skips a key's checkpoints without failing, for a key under investigation.
 
 **Signer backends** (checked against each product's documentation, 2026-12; an adapter that meets an unsupported backend fails with an error naming the requirement):
 
@@ -867,7 +919,7 @@ verifyEventChain(previous?: EventChainReport, checkpoints: List<AuditCheckpoint>
 | HashiCorp Vault Transit | **Vault Enterprise only** | Key type `ml-dsa` with a parameter set (HashiCorp's Transit API documentation); not in the community edition. Not tested (no Enterprise licence). |
 | Local AWS KMS emulator (`local-kms` 3.11.7) | Not supported | `CreateKey` refuses `ML_DSA_65` (checked); used only for the key-wrapping tests. |
 
-* **Trust comes from outside the database:** the verifier takes the public keys from configuration, never from the database, and should check the external copies of the checkpoints, not only the rows in `audit_checkpoints` (which someone with database write access could delete).
+* **Trust comes from outside the database:** the verifier takes the public keys from configuration, never from the database, and should check the external copies of the checkpoints, not only the stored rows (which someone with database write access could delete). Require coverage (`min_checkpoints`, `min_covered_events`) so a copy store that returns nothing fails instead of passing. Take both values from a record kept apart from the copies (the count of checkpoints written, from the job's log or tickets; the `events` of the last saved report), never from the number of copies just read.
 * **Cadence:** write a checkpoint after each batch of key changes and on a schedule (for example daily), and copy it (the JSON form) to a place the database administrators cannot change: a write-once object store bucket, a ticket, or a log service.
 * Writing a checkpoint does not append an audit event or an erasure event, so checkpoints never change the chain they describe. Writing the first erasure checkpoint before any erasure event creates the erasure chain head, as the first event would.
 * **What remains open:** events appended at the end after the latest checkpoint are checked only by the hash chain until the next checkpoint; someone with database write access can still add or remove them unnoticed until then.

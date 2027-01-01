@@ -306,9 +306,9 @@ CREATE TABLE `audit_chain_head` (
 CREATE TABLE `audit_checkpoints` (
   `checkpoint_id`          char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'UUIDv7; signed into the checkpoint',
   `chain_name`             varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'key_lifecycle_audit_log',
-  `event_count`            bigint NOT NULL COMMENT 'Events in the chain up to and including last_audit_event_id',
+  `event_count`            bigint NOT NULL COMMENT 'Events in the chain up to and including last_event_id',
   `last_row_hash`          char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `last_audit_event_id`    char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL for an empty chain',
+  `last_event_id`          char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'The last audit event covered; NULL for an empty chain',
   `created_datetime_epoch`       bigint NOT NULL CHECK (`created_datetime_epoch` >= 100000000000000),
   `signature_algorithm`    varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'ML-DSA-65',
   `signer_key_id`          varchar(512) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'KMS key ARN, Transit key name and version, or key file fingerprint',
@@ -319,5 +319,7 @@ CREATE TABLE `audit_checkpoints` (
   CONSTRAINT `chk_acp_ids` CHECK (REGEXP_LIKE(`checkpoint_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c')),
   CONSTRAINT `chk_acp_count` CHECK (`event_count` >= 0 AND `created_datetime_epoch` >= 0),
   CONSTRAINT `chk_acp_hash` CHECK (REGEXP_LIKE(`last_row_hash`, '^[0-9a-f]{64}$', 'c')),
-  CONSTRAINT `chk_acp_id` CHECK (`last_audit_event_id` IS NULL OR REGEXP_LIKE(`last_audit_event_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c'))
+  CONSTRAINT `chk_acp_id` CHECK (`last_event_id` IS NULL OR REGEXP_LIKE(`last_event_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c')),
+  CONSTRAINT `chk_acp_chain` CHECK (`chain_name` = 'key_lifecycle_audit_log'),
+  CONSTRAINT `chk_acp_signer` CHECK (REGEXP_LIKE(`signer_key_id`, '^[!-~]+$', 'c'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Signed checkpoints of the audit chain; INSERT only';

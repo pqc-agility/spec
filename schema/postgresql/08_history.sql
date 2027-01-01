@@ -58,8 +58,7 @@ CREATE TABLE "message_encryption_keys_history" (
   "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   "last_updated_by_sm_memb_id" uuid DEFAULT NULL,
   PRIMARY KEY ("history_id"),
-  CONSTRAINT "uk_message_encryption_keys_history_ver" UNIQUE ("mek_id", "record_version"),
-  CONSTRAINT "chk_message_encryption_keys_history_id" CHECK (TRUE)
+  CONSTRAINT "uk_message_encryption_keys_history_ver" UNIQUE ("mek_id", "record_version")
 );
 COMMENT ON TABLE "security_keys"."message_encryption_keys_history" IS 'Append-only snapshots of message_encryption_keys';
 CREATE INDEX "idx_message_encryption_keys_history_time" ON "security_keys"."message_encryption_keys_history" ("changed_datetime");
@@ -102,8 +101,7 @@ CREATE TABLE "message_digital_signature_keys_history" (
   "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   "last_updated_by_sm_memb_id" uuid DEFAULT NULL,
   PRIMARY KEY ("history_id"),
-  CONSTRAINT "uk_message_digital_signature_keys_history_ver" UNIQUE ("mdsk_id", "record_version"),
-  CONSTRAINT "chk_message_digital_signature_keys_history_id" CHECK (TRUE)
+  CONSTRAINT "uk_message_digital_signature_keys_history_ver" UNIQUE ("mdsk_id", "record_version")
 );
 COMMENT ON TABLE "security_keys"."message_digital_signature_keys_history" IS 'Append-only snapshots of message_digital_signature_keys';
 CREATE INDEX "idx_message_digital_signature_keys_history_time" ON "security_keys"."message_digital_signature_keys_history" ("changed_datetime");
@@ -141,8 +139,7 @@ CREATE TABLE "message_blind_index_keys_history" (
   "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   "last_updated_by_sm_memb_id" uuid DEFAULT NULL,
   PRIMARY KEY ("history_id"),
-  CONSTRAINT "uk_message_blind_index_keys_history_ver" UNIQUE ("mbik_id", "record_version"),
-  CONSTRAINT "chk_message_blind_index_keys_history_id" CHECK (TRUE)
+  CONSTRAINT "uk_message_blind_index_keys_history_ver" UNIQUE ("mbik_id", "record_version")
 );
 COMMENT ON TABLE "security_keys"."message_blind_index_keys_history" IS 'Append-only snapshots of message_blind_index_keys';
 CREATE INDEX "idx_message_blind_index_keys_history_time" ON "security_keys"."message_blind_index_keys_history" ("changed_datetime");
@@ -174,8 +171,7 @@ CREATE TABLE "counterparties_history" (
   "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   "last_updated_by_sm_memb_id" uuid DEFAULT NULL,
   PRIMARY KEY ("history_id"),
-  CONSTRAINT "uk_counterparties_history_ver" UNIQUE ("counterparty_id", "record_version"),
-  CONSTRAINT "chk_counterparties_history_id" CHECK (TRUE)
+  CONSTRAINT "uk_counterparties_history_ver" UNIQUE ("counterparty_id", "record_version")
 );
 COMMENT ON TABLE "security_keys"."counterparties_history" IS 'Append-only snapshots of counterparties';
 CREATE INDEX "idx_counterparties_history_time" ON "security_keys"."counterparties_history" ("changed_datetime");
@@ -210,8 +206,7 @@ CREATE TABLE "crypto_policy_profiles_history" (
   "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   "last_updated_by_sm_memb_id" uuid DEFAULT NULL,
   PRIMARY KEY ("history_id"),
-  CONSTRAINT "uk_crypto_policy_profiles_history_ver" UNIQUE ("profile_id", "record_version"),
-  CONSTRAINT "chk_crypto_policy_profiles_history_id" CHECK (TRUE)
+  CONSTRAINT "uk_crypto_policy_profiles_history_ver" UNIQUE ("profile_id", "record_version")
 );
 COMMENT ON TABLE "security_keys"."crypto_policy_profiles_history" IS 'Append-only snapshots of crypto_policy_profiles';
 CREATE INDEX "idx_crypto_policy_profiles_history_time" ON "security_keys"."crypto_policy_profiles_history" ("changed_datetime");
@@ -238,8 +233,7 @@ CREATE TABLE "crypto_policy_profile_algorithm_settings_history" (
   "last_updated_datetime_epoch" bigint NOT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   "last_updated_by_sm_memb_id" uuid NOT NULL,
   PRIMARY KEY ("history_id"),
-  CONSTRAINT "uk_crypto_policy_profile_algorithm_settings_ver" UNIQUE ("profile_id", "algorithm_id", "record_version"),
-  CONSTRAINT "chk_crypto_policy_profile_algorithm_settings_id" CHECK (TRUE)
+  CONSTRAINT "uk_crypto_policy_profile_algorithm_settings_ver" UNIQUE ("profile_id", "algorithm_id", "record_version")
 );
 COMMENT ON TABLE "security_keys"."crypto_policy_profile_algorithm_settings_history" IS 'Append-only snapshots of crypto_policy_profile_algorithm_settings';
 CREATE INDEX "idx_crypto_policy_profile_algorithm_settings_time" ON "security_keys"."crypto_policy_profile_algorithm_settings_history" ("changed_datetime");
@@ -266,8 +260,7 @@ CREATE TABLE "crypto_policy_profile_defaults_history" (
   "last_updated_datetime_epoch" bigint NOT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   "last_updated_by_sm_memb_id" uuid NOT NULL,
   PRIMARY KEY ("history_id"),
-  CONSTRAINT "uk_crypto_policy_profile_defaults_history_ver" UNIQUE ("profile_id", "purpose", "record_version"),
-  CONSTRAINT "chk_crypto_policy_profile_defaults_history_id" CHECK (TRUE)
+  CONSTRAINT "uk_crypto_policy_profile_defaults_history_ver" UNIQUE ("profile_id", "purpose", "record_version")
 );
 COMMENT ON TABLE "security_keys"."crypto_policy_profile_defaults_history" IS 'Append-only snapshots of crypto_policy_profile_defaults';
 CREATE INDEX "idx_crypto_policy_profile_defaults_history_time" ON "security_keys"."crypto_policy_profile_defaults_history" ("changed_datetime");
@@ -310,8 +303,7 @@ CREATE TABLE "crypto_transition_actions_history" (
   "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   "last_updated_by_sm_memb_id" uuid DEFAULT NULL,
   PRIMARY KEY ("history_id"),
-  CONSTRAINT "uk_crypto_transition_actions_history_ver" UNIQUE ("action_id", "record_version"),
-  CONSTRAINT "chk_crypto_transition_actions_history_id" CHECK (TRUE)
+  CONSTRAINT "uk_crypto_transition_actions_history_ver" UNIQUE ("action_id", "record_version")
 );
 COMMENT ON TABLE "security_keys"."crypto_transition_actions_history" IS 'Append-only snapshots of crypto_transition_actions';
 CREATE INDEX "idx_crypto_transition_actions_history_time" ON "security_keys"."crypto_transition_actions_history" ("changed_datetime");
@@ -349,8 +341,7 @@ CREATE TABLE "field_crypto_policies_history" (
   "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   "last_updated_by_sm_memb_id" uuid DEFAULT NULL,
   PRIMARY KEY ("history_id"),
-  CONSTRAINT "uk_field_crypto_policies_history_ver" UNIQUE ("field_policy_id", "record_version"),
-  CONSTRAINT "chk_field_crypto_policies_history_id" CHECK (TRUE)
+  CONSTRAINT "uk_field_crypto_policies_history_ver" UNIQUE ("field_policy_id", "record_version")
 );
 COMMENT ON TABLE "security_keys"."field_crypto_policies_history" IS 'Append-only snapshots of field_crypto_policies';
 CREATE INDEX "idx_field_crypto_policies_history_time" ON "security_keys"."field_crypto_policies_history" ("changed_datetime");
@@ -386,8 +377,7 @@ CREATE TABLE "wire_channel_policies_history" (
   "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   "last_updated_by_sm_memb_id" uuid DEFAULT NULL,
   PRIMARY KEY ("history_id"),
-  CONSTRAINT "uk_wire_channel_policies_history_ver" UNIQUE ("wire_policy_id", "record_version"),
-  CONSTRAINT "chk_wire_channel_policies_history_id" CHECK (TRUE)
+  CONSTRAINT "uk_wire_channel_policies_history_ver" UNIQUE ("wire_policy_id", "record_version")
 );
 COMMENT ON TABLE "security_keys"."wire_channel_policies_history" IS 'Append-only snapshots of wire_channel_policies';
 CREATE INDEX "idx_wire_channel_policies_history_time" ON "security_keys"."wire_channel_policies_history" ("changed_datetime");
@@ -427,8 +417,7 @@ CREATE TABLE "rotation_jobs_history" (
   "last_updated_datetime" timestamp(6) DEFAULT NULL,
   "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   PRIMARY KEY ("history_id"),
-  CONSTRAINT "uk_rotation_jobs_history_ver" UNIQUE ("rotation_job_id", "record_version"),
-  CONSTRAINT "chk_rotation_jobs_history_id" CHECK (TRUE)
+  CONSTRAINT "uk_rotation_jobs_history_ver" UNIQUE ("rotation_job_id", "record_version")
 );
 COMMENT ON TABLE "security_keys"."rotation_jobs_history" IS 'Append-only snapshots of rotation_jobs';
 CREATE INDEX "idx_rotation_jobs_history_time" ON "security_keys"."rotation_jobs_history" ("changed_datetime");

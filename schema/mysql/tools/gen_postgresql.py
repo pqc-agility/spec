@@ -62,6 +62,22 @@ def convert_expr(expr, table):
     return expr
 
 
+def always_true(check):
+    """A CHECK whose conditions all became TRUE (uuid format checks on native uuid columns)."""
+    inner = re.fullmatch(r'CHECK \((.*)\)', check.strip())
+    if not inner:
+        return False
+    expr = inner.group(1)
+    while True:
+        simpler = re.sub(r'\("[a-z0-9_]+" IS NULL OR TRUE\)', 'TRUE', expr)
+        simpler = re.sub(r'^"[a-z0-9_]+" IS NULL OR TRUE$', 'TRUE', simpler)
+        simpler = re.sub(r'\bTRUE AND TRUE\b', 'TRUE', simpler)
+        simpler = re.sub(r'^\(TRUE\)$', 'TRUE', simpler)
+        if simpler == expr:
+            return expr == 'TRUE'
+        expr = simpler
+
+
 def column_sql(table, m, info, comments, schema):
     name, typ, rest = m.group('name'), m.group('type'), m.group('rest')
     cm = COMMENT.search(rest)
@@ -170,7 +186,10 @@ def convert_table(block, schema, out):
             indexes.append(f'CREATE INDEX {q(unique_name(m.group(1), table))} ON {q(schema)}.{q(table)} ({strip_ticks(m.group(2))});')
         elif s.startswith('CONSTRAINT'):
             m = re.match(r'CONSTRAINT `([a-z0-9_]+)` (.*)$', s)
-            body.append(f'  CONSTRAINT {q(m.group(1))} {convert_expr(m.group(2), table)}')
+            expr = convert_expr(m.group(2), table)
+            if always_true(expr):
+                continue  # only id formats, which the native uuid type already enforces
+            body.append(f'  CONSTRAINT {q(m.group(1))} {expr}')
         elif s.startswith('--'):
             body.append('  ' + s)
         else:

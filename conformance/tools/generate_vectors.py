@@ -301,7 +301,7 @@ def checkpoint_vec(vid, description, checkpoint_id, count, last_hash, last_id,
     fields = [F('domain_tag', 'utf8', 'AUDIT_CHECKPOINT:v1'), F('checkpoint_id', 'uuid', checkpoint_id),
               F('chain_name', 'utf8', chain_name), F('event_count', 'uint64', str(count)),
               F('last_row_hash', 'hex', last_hash),
-              F('last_audit_event_id', 'uuid', last_id) if last_id else F('last_audit_event_id', 'absent'),
+              F('last_event_id', 'uuid', last_id) if last_id else F('last_event_id', 'absent'),
               F('created_datetime_epoch', 'uint64', created), F('signature_algorithm', 'utf8', 'ML-DSA-65'),
               F('signer_key_id', 'utf8', signer)]
     c = canonical(fields)
@@ -311,9 +311,9 @@ def checkpoint_vec(vid, description, checkpoint_id, count, last_hash, last_id,
 
 vectors.append(checkpoint_vec('audit-checkpoint-003', 'Signed input of a checkpoint after the two events of audit-chain-002 (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).',
                               '0190f1a2-9100-7c01-8d02-0123456789ab', len(chain), chain[-1]['expected']['row_hash'], chain[-1]['fields'][1]['value']))
-vectors.append(checkpoint_vec('audit-checkpoint-004', 'Signed input of a checkpoint of an empty chain: event_count 0, last_row_hash 32 zero bytes, last_audit_event_id zero-length.',
+vectors.append(checkpoint_vec('audit-checkpoint-004', 'Signed input of a checkpoint of an empty chain: event_count 0, last_row_hash 32 zero bytes, last_event_id zero-length.',
                               '0190f1a2-9100-7c01-8d02-0123456789ac', 0, '00' * 32, None))
-vectors.append(checkpoint_vec('erasure-checkpoint-002', 'Signed input of a checkpoint of the erasure event chain after the three events of erasure-chain-002: chain_name data_subject_erasure_events, and last_audit_event_id carries the last erasure event\'s id (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).',
+vectors.append(checkpoint_vec('erasure-checkpoint-002', 'Signed input of a checkpoint of the erasure event chain after the three events of erasure-chain-002: chain_name data_subject_erasure_events, and last_event_id carries the last erasure event\'s id (ML-DSA-65 signs these bytes; signatures are randomized, so only the input is fixed).',
                               '0190f1a2-9100-7c01-8d02-0123456789ad', len(erasure_chain), erasure_chain[-1]['expected']['row_hash'],
                               erasure_chain[-1]['fields'][1]['value'], chain_name='data_subject_erasure_events',
                               created='1766016120000321', signer='transit/erasure-audit:v1'))

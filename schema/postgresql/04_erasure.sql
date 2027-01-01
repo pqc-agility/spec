@@ -87,8 +87,7 @@ CREATE TABLE "data_subject_erasure_chain_head" (
   "unchained_event_count" bigint NOT NULL DEFAULT 0,
   "unchained_until_datetime_epoch" bigint NOT NULL DEFAULT 0 CHECK ("unchained_until_datetime_epoch" = 0 OR "unchained_until_datetime_epoch" >= 100000000000000),
   PRIMARY KEY ("data_subject_erasure_chain_head_id"),
-  CONSTRAINT "uk_dsech_name" UNIQUE ("chain_name"),
-  CONSTRAINT "chk_dsech_id" CHECK (TRUE)
+  CONSTRAINT "uk_dsech_name" UNIQUE ("chain_name")
 );
 COMMENT ON TABLE "security_keys"."data_subject_erasure_chain_head" IS 'One row, created by the library at the first erasure event (no row: the chain is empty); locked with SELECT ... FOR UPDATE while appending';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_chain_head"."data_subject_erasure_chain_head_id" IS 'Surrogate key; the library finds the row by chain_name';
@@ -108,24 +107,24 @@ CREATE TABLE "data_subject_erasure_checkpoints" (
   "chain_name" varchar(64) COLLATE "C" NOT NULL,
   "event_count" bigint NOT NULL,
   "last_row_hash" char(64) COLLATE "C" NOT NULL,
-  "last_erasure_event_id" uuid DEFAULT NULL,
+  "last_event_id" uuid DEFAULT NULL,
   "created_datetime_epoch" bigint NOT NULL CHECK ("created_datetime_epoch" >= 100000000000000),
   "signature_algorithm" varchar(64) COLLATE "C" NOT NULL,
   "signer_key_id" varchar(512) COLLATE "C" NOT NULL,
   "signature" varchar(8192) COLLATE "C" NOT NULL,
   "created_datetime" timestamp(6) NOT NULL,
   PRIMARY KEY ("checkpoint_id"),
-  CONSTRAINT "chk_dsecp_ids" CHECK (TRUE),
   CONSTRAINT "chk_dsecp_count" CHECK ("event_count" >= 0 AND "created_datetime_epoch" >= 0),
   CONSTRAINT "chk_dsecp_hash" CHECK (("last_row_hash" ~ '^[0-9a-f]{64}$')),
-  CONSTRAINT "chk_dsecp_id" CHECK ("last_erasure_event_id" IS NULL OR TRUE)
+  CONSTRAINT "chk_dsecp_chain" CHECK ("chain_name" = 'data_subject_erasure_events'),
+  CONSTRAINT "chk_dsecp_signer" CHECK (("signer_key_id" ~ '^[!-~]+$'))
 );
 COMMENT ON TABLE "security_keys"."data_subject_erasure_checkpoints" IS 'Signed checkpoints of the erasure event chain (AUDIT_CHECKPOINT:v1); INSERT only';
 CREATE INDEX "idx_dsecp_chain" ON "security_keys"."data_subject_erasure_checkpoints" ("chain_name", "event_count");
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_checkpoints"."checkpoint_id" IS 'UUIDv7; signed into the checkpoint';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_checkpoints"."chain_name" IS 'data_subject_erasure_events';
-COMMENT ON COLUMN "security_keys"."data_subject_erasure_checkpoints"."event_count" IS 'Chained events up to and including last_erasure_event_id';
-COMMENT ON COLUMN "security_keys"."data_subject_erasure_checkpoints"."last_erasure_event_id" IS 'NULL for an empty chain; signed as last_audit_event_id';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_checkpoints"."event_count" IS 'Chained events up to and including last_event_id';
+COMMENT ON COLUMN "security_keys"."data_subject_erasure_checkpoints"."last_event_id" IS 'The last erasure event covered; NULL for an empty chain';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_checkpoints"."signature_algorithm" IS 'ML-DSA-65';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_checkpoints"."signer_key_id" IS 'KMS key ARN, Transit key name and version, or key file fingerprint';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_checkpoints"."signature" IS 'Base64';
@@ -143,8 +142,7 @@ CREATE TABLE "data_subject_erasure_head" (
   "updated_datetime" timestamp(6) NOT NULL,
   PRIMARY KEY ("data_subject_erasure_head_id"),
   CONSTRAINT "uk_dseh_name" UNIQUE ("head_name"),
-  CONSTRAINT "chk_dseh_count" CHECK ("erasure_count" >= 0),
-  CONSTRAINT "chk_dseh_id" CHECK (TRUE)
+  CONSTRAINT "chk_dseh_count" CHECK ("erasure_count" >= 0)
 );
 COMMENT ON TABLE "security_keys"."data_subject_erasure_head" IS 'One row, created by the library at the first deletion of subject keys (no row: count 0); moved in the transaction that deletes them';
 COMMENT ON COLUMN "security_keys"."data_subject_erasure_head"."data_subject_erasure_head_id" IS 'Surrogate key; the library finds the row by head_name';
@@ -172,7 +170,6 @@ CREATE TABLE "data_subject_legal_holds" (
   "released_by_sm_memb_id" uuid DEFAULT NULL,
   "release_ref" varchar(200) COLLATE pqca_ci DEFAULT NULL,
   PRIMARY KEY ("legal_hold_id"),
-  CONSTRAINT "chk_dslh_ids" CHECK (TRUE AND TRUE AND ("org_id" IS NULL OR TRUE)),
   CONSTRAINT "chk_dslh_release" CHECK (("released_datetime" IS NULL) = ("released_datetime_epoch" IS NULL) AND ("released_datetime" IS NULL) = ("released_by_sm_memb_id" IS NULL))
 );
 COMMENT ON TABLE "security_keys"."data_subject_legal_holds" IS 'One row per legal hold; released holds stay (no DELETE by grants)';
@@ -206,7 +203,6 @@ CREATE TABLE "data_subject_retention" (
   "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   "last_updated_by_sm_memb_id" uuid DEFAULT NULL,
   PRIMARY KEY ("retention_id"),
-  CONSTRAINT "chk_dsr_ids" CHECK (TRUE AND TRUE AND ("org_id" IS NULL OR TRUE)),
   CONSTRAINT "chk_dsr_rule" CHECK (("retain_until" IS NOT NULL AND "trigger_name" IS NULL AND "retain_days_after_trigger" IS NULL AND "trigger_occurred_on" IS NULL) OR ("retain_until" IS NULL AND "trigger_name" IS NOT NULL AND "retain_days_after_trigger" IS NOT NULL)),
   CONSTRAINT "chk_dsr_trigger" CHECK ("trigger_name" IS NULL OR ("trigger_name" ~ '^[a-z][a-z0-9_]*$'))
 );
@@ -234,8 +230,7 @@ CREATE TABLE "data_subject_erasure_requests" (
   "last_updated_datetime" timestamp(6) DEFAULT NULL,
   "last_updated_datetime_epoch" bigint DEFAULT NULL CHECK ("last_updated_datetime_epoch" >= 100000000000000),
   "last_updated_by_sm_memb_id" uuid DEFAULT NULL,
-  PRIMARY KEY ("request_id"),
-  CONSTRAINT "chk_dser_ids" CHECK (TRUE AND TRUE AND ("org_id" IS NULL OR TRUE))
+  PRIMARY KEY ("request_id")
 );
 COMMENT ON TABLE "security_keys"."data_subject_erasure_requests" IS 'Erasure requests; deferred ones are executed when due';
 CREATE INDEX "idx_dser_due" ON "security_keys"."data_subject_erasure_requests" ("status", "next_due_date");
@@ -254,8 +249,7 @@ CREATE TABLE "data_subject_tombstones" (
   "reinstated_datetime" timestamp(6) DEFAULT NULL,
   "reinstated_by_sm_memb_id" uuid DEFAULT NULL,
   "created_by_sm_memb_id" uuid NOT NULL,
-  PRIMARY KEY ("tombstone_id"),
-  CONSTRAINT "chk_dst_ids" CHECK (TRUE AND TRUE AND ("org_id" IS NULL OR TRUE))
+  PRIMARY KEY ("tombstone_id")
 );
 COMMENT ON TABLE "security_keys"."data_subject_tombstones" IS 'New subject keys are refused for a tombstoned identifier and label until reinstated';
 CREATE INDEX "idx_dst_subject" ON "security_keys"."data_subject_tombstones" ("org_id", "data_subject_id", "key_label");
