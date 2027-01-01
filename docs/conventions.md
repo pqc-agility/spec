@@ -74,6 +74,20 @@ stable and predictable, which is what these rules are for.
   UTC, or to an IANA name, before calling the library. Only the application knows which place its
   abbreviation means, so the library refuses it rather than guess. Native backends follow the same
   rule (UTC inside, IANA names for zones), each with its language's own time zone support.
+* Time zone names, checked the same way by every implementation (in this order):
+  1. `UTC` and `Etc/UTC` are accepted; both are reported as `UTC`.
+  2. A name without `/` is refused: abbreviations (`IST`, `EST`, `GMT`, `Zulu`), rule names
+     (`EST5EDT`, `CET`), offsets (`+05:30`, `UTC+5:30`) and the empty string.
+  3. Any other `Etc/` name is refused (`Etc/GMT`, `Etc/GMT-5`): a fixed offset ignores daylight
+     saving.
+  4. The name must be in the time zone database in use, spelt exactly as there: `asia/kolkata` is
+     refused with the correct spelling in the message; an unknown name (`Asia/Bangalore`) or a
+     path (`../../etc/passwd`) is refused.
+  5. Accepted names keep their spelling, including links kept for older systems (`Asia/Calcutta`,
+     `US/Eastern`, `Europe/Kiev`) when the database has them; prefer the current name
+     (`Asia/Kolkata`, `America/New_York`, `Europe/Kyiv`).
+  Refusals are `invalid_config`. The Rust core's test `erasure_time_zone_names` holds examples of
+  rules 1 to 4, and a native backend runs the same examples.
 * Secrets and addresses come from environment variables, never from the file. Each part
   (application, provisioning, policy administration, erasure) has its own prefix, named by
   `env_prefix`, so each runs with its own least-privilege account.
