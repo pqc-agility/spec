@@ -322,14 +322,14 @@ CREATE TABLE "audit_checkpoints" (
   "event_count" bigint NOT NULL,
   "last_row_hash" char(64) COLLATE "C" NOT NULL,
   "last_audit_event_id" uuid DEFAULT NULL,
-  "created_epoch_us" bigint NOT NULL,
+  "created_datetime_epoch" bigint NOT NULL,
   "signature_algorithm" varchar(64) COLLATE "C" NOT NULL,
   "signer_key_id" varchar(512) COLLATE "C" NOT NULL,
   "signature" varchar(8192) COLLATE "C" NOT NULL,
   "created_datetime" timestamp(6) NOT NULL,
   PRIMARY KEY ("checkpoint_id"),
   CONSTRAINT "chk_acp_ids" CHECK (TRUE),
-  CONSTRAINT "chk_acp_count" CHECK ("event_count" >= 0 AND "created_epoch_us" >= 0),
+  CONSTRAINT "chk_acp_count" CHECK ("event_count" >= 0 AND "created_datetime_epoch" >= 0),
   CONSTRAINT "chk_acp_hash" CHECK (("last_row_hash" ~ '^[0-9a-f]{64}$')),
   CONSTRAINT "chk_acp_id" CHECK ("last_audit_event_id" IS NULL OR TRUE)
 );

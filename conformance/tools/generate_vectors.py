@@ -302,7 +302,7 @@ def checkpoint_vec(vid, description, checkpoint_id, count, last_hash, last_id,
               F('chain_name', 'utf8', chain_name), F('event_count', 'uint64', str(count)),
               F('last_row_hash', 'hex', last_hash),
               F('last_audit_event_id', 'uuid', last_id) if last_id else F('last_audit_event_id', 'absent'),
-              F('created_epoch_us', 'uint64', created), F('signature_algorithm', 'utf8', 'ML-DSA-65'),
+              F('created_datetime_epoch', 'uint64', created), F('signature_algorithm', 'utf8', 'ML-DSA-65'),
               F('signer_key_id', 'utf8', signer)]
     c = canonical(fields)
     return {'id': vid, 'domain': 'AUDIT_CHECKPOINT:v2', 'section': 'interfaces/contracts.md 4.5', 'operation': 'audit_checkpoint_v2',

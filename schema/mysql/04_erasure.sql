@@ -90,7 +90,7 @@ CREATE TABLE `data_subject_erasure_checkpoints` (
   `event_count`            bigint NOT NULL COMMENT 'Chained events up to and including last_erasure_event_id',
   `last_row_hash`          char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `last_erasure_event_id`  char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL for an empty chain; signed as last_audit_event_id',
-  `created_epoch_us`       bigint NOT NULL,
+  `created_datetime_epoch`       bigint NOT NULL,
   `signature_algorithm`    varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'ML-DSA-65',
   `signer_key_id`          varchar(512) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'KMS key ARN, Transit key name and version, or key file fingerprint',
   `signature`              varchar(8192) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Base64',
@@ -98,7 +98,7 @@ CREATE TABLE `data_subject_erasure_checkpoints` (
   PRIMARY KEY (`checkpoint_id`),
   KEY `idx_dsecp_chain` (`chain_name`, `event_count`),
   CONSTRAINT `chk_dsecp_ids` CHECK (REGEXP_LIKE(`checkpoint_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c')),
-  CONSTRAINT `chk_dsecp_count` CHECK (`event_count` >= 0 AND `created_epoch_us` >= 0),
+  CONSTRAINT `chk_dsecp_count` CHECK (`event_count` >= 0 AND `created_datetime_epoch` >= 0),
   CONSTRAINT `chk_dsecp_hash` CHECK (REGEXP_LIKE(`last_row_hash`, '^[0-9a-f]{64}$', 'c')),
   CONSTRAINT `chk_dsecp_id` CHECK (`last_erasure_event_id` IS NULL OR REGEXP_LIKE(`last_erasure_event_id`, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'c'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Signed checkpoints of the erasure event chain (AUDIT_CHECKPOINT:v2); INSERT only';
