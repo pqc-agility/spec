@@ -84,8 +84,10 @@ stable and predictable, which is what these rules are for.
      refused with the correct spelling in the message; an unknown name (`Asia/Bangalore`) or a
      path (`../../etc/passwd`) is refused.
   5. Accepted names keep their spelling, including links kept for older systems (`Asia/Calcutta`,
-     `US/Eastern`, `Europe/Kiev`) when the database has them; prefer the current name
-     (`Asia/Kolkata`, `America/New_York`, `Europe/Kyiv`).
+     `US/Eastern`, `Europe/Kiev`) when the database has them. Whether it does depends on the
+     host: on Linux the Rust core reads the system database, and some distributions ship links in
+     a separate package (Ubuntu's `tzdata-legacy`). Prefer the current name (`Asia/Kolkata`,
+     `America/New_York`, `Europe/Kyiv`), which every database has.
   Refusals are `invalid_config`. The Rust core's test `erasure_time_zone_names` holds examples of
   rules 1 to 4, and a native backend runs the same examples.
 * Secrets and addresses come from environment variables, never from the file. Each part
