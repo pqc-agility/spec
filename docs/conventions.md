@@ -22,8 +22,9 @@ stable and predictable, which is what these rules are for.
 
 ## 2. Request and response fields
 
-* `snake_case`; units in the name when there is a unit: `timeout_ms`, `replay_window_seconds`,
-  `key_ttl_seconds`, `expires_at_ms`.
+* `snake_case`. A duration has its unit in the name and is in seconds (`replay_window_seconds`,
+  `key_ttl_seconds`); a point in time has none (`expires_datetime`, `sent_datetime_epoch`; see
+  Section 4 for times and durations).
 * Bytes travel as Base64 in fields ending `_b64`; identifiers (organizations, counterparties,
   messages) are UUID text.
 * Versions (`key_version`, `row_version`) are unsigned 32-bit integers; a string of ASCII digits is

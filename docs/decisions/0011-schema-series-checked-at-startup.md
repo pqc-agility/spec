@@ -10,7 +10,8 @@
 0.2.0 starts afresh ([0007](0007-microseconds-and-a-fresh-start.md)) and keeps its labels
 ([0008](0008-labels-stay-across-specification-versions.md)), so a 0.1.0 database is not refused
 by a label. The range check on chain epochs catches millisecond events, but only where chains
-are verified. Many renamed columns make old SQL fail, but with messages about missing columns,
+are verified. Some renamed columns (such as the replay guard's `expires_datetime`) make old SQL
+fail, but with messages about missing columns,
 not about the real cause.
 
 ## Options considered
@@ -35,7 +36,9 @@ series come with upgrade scripts and keep the series.
 
 * Engine, provisioning and erasure handles refuse a database created from another series, or
   one without the table.
-* An older library does not read the table; on a 0.2 database it fails on renamed columns.
+* An older library does not read the table. On a 0.2 database it fails where a column was
+  renamed, and elsewhere it would read microsecond times as milliseconds: hence one version
+  against one database.
 
 ## Where it is implemented
 

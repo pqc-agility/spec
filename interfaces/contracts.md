@@ -2,7 +2,7 @@
 
 **Companion to:** [Blueprint v8.2](../docs/pqc_cryptographic_agility_architecture_blueprint_v8_2.md). Notation and type mappings: [README](README.md).
 
-The library is organized as **ports and adapters**. Application code calls the **runtime** and **provisioning** services (Sections 1–3). Those services depend only on **ports** (Section 4), which adapters implement for a concrete secrets store, database, or cryptographic provider. The reference MySQL adapter schema is in [`schema/mysql/`](../schema/mysql/).
+The library is organized as **ports and adapters**. Application code calls the **runtime** and **provisioning** services (Sections 1–3). Those services depend only on **ports** (Section 4), which adapters implement for a concrete secrets store, database, or cryptographic provider. The reference MySQL adapter schema is in [`schema/mysql/`](../schema/mysql/). Opening a runtime, provisioning or erasure service reads the schema series from `schema_versions` in the keys schema and refuses a database created from another series, or one without the table, with `invalid_config` (from 0.2.0).
 
 ```text
  Application code (Rust directly; other languages through a language package)
@@ -261,7 +261,8 @@ interface ICryptoAgilityEngine {
 // Failures since the engine opened: every failure a caller receives, counted by internal reason
 // code (Section 6) and by operation; successes are not counted. The counts only grow. Reasons and
 // operations with no failure are absent. No identifiers, keys, or data are counted.
-record SecurityCounts { sinceMs: UInt64, failures: UInt64, byReason: Map<String, UInt64>, byOperation: Map<String, UInt64> }
+record SecurityCounts { sinceDatetimeEpoch: UInt64,   // microseconds
+                         failures: UInt64, byReason: Map<String, UInt64>, byOperation: Map<String, UInt64> }
 
 enum FileVerificationMode {
   whole_file      // every chunk verified before any plaintext is written
@@ -309,7 +310,7 @@ record WireOpenResult { senderOrgId: Uuid, messageId?: Uuid, sequence?: UInt64, 
 
 ## 2. Provisioning Operations
 
-Provisioning uses a **separate database credential** with write access (Blueprint Section 8.2; roles in `schema/mysql/08_roles_and_grants.sql`). Callers enforce their own role checks before invoking these operations; every operation appends to the audit log.
+Provisioning uses a **separate database credential** with write access (Blueprint Section 8.2; roles in `schema/mysql/09_roles_and_grants.sql`). Callers enforce their own role checks before invoking these operations; every operation appends to the audit log.
 
 ```text
 interface ICryptoAgilityProvisioning {
@@ -441,6 +442,7 @@ interface IErasureService {
   // `replayed` event under `actor` for each data subject whose keys changed (from
   // 0.1.0-beta.14). Safe to repeat.
   replayErasureEvents(since: Instant, actor: ActorContext) -> ReplayReport
+  // since: Unix microseconds, at least 10^14 and not later than now; anything else is refused
   // Verifies the ERASURE_EVENT:v1 chain (Section 4.4); fails if an event was changed outside the
   // library or inserted between two others, if a chained event or the head is missing, if the
   // head names another last event, or if the events without hashes differ from the head's record
@@ -460,6 +462,8 @@ interface IErasureService {
   // checkpoint counted once. A request for checkpoints that ends with none (an empty list, or only
   // the stored rows and none stored) is refused (invalid_request), so a missing set of copies
   // never passes as checked; checking the chain alone is verifyEventChain.
+  // An event whose epoch is below 10^14 (written before 0.2.0, in milliseconds) fails verification
+  // even when its hash matches, and is named as written before 0.2.0.
   verifyEventChain(previous?: EventChainReport) -> EventChainReport
 }
 record EventChainReport {                          // keep lastRowHash and events outside the database
@@ -830,7 +834,7 @@ interface ICheckpointSigner {               // the key never reaches the databas
 record AuditCheckpoint {
   checkpointId: Uuid                        // surrogate key; several checkpoints may record the same head
   chainName: String; eventCount: UInt64; lastRowHash: Bytes; lastAuditEventId?: Uuid
-  createdEpochMs: UInt64; signatureAlgorithm: String; signerKeyId: String; signature: Bytes
+  createdDatetimeEpoch: UInt64; signatureAlgorithm: String; signerKeyId: String; signature: Bytes
 }
 
 // Provisioning service, policy administration role (INSERT on audit_checkpoints only):
@@ -943,7 +947,7 @@ interface IEventSink {                      // structured security events (Bluep
   record(event: SecurityEvent)              // must not block for long; a failed write never fails the operation
 }
 record SecurityEvent {
-  timeMs: UInt64; service: String; operation: String   // e.g. "open_field"
+  eventDatetimeEpoch: UInt64; service: String; operation: String   // microseconds; e.g. "open_field"
   outcome: success | failure; reason?: InternalReason; correlationId?: Uuid
 }
 // Every failure is recorded, and the same correlationId is returned with the CryptoError. Successes are recorded for

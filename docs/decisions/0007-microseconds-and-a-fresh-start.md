@@ -11,7 +11,8 @@
 Up to 0.1.0-beta.15, times were stored to the millisecond: `*_datetime` columns and their
 `*_datetime_epoch` values in milliseconds, and MySQL padded fractions. Events written within one
 millisecond could not be ordered by time, and the two forms of one instant could disagree.
-Messages carried `timestamp_epoch_ms`. The project is in beta with no production users.
+Messages carried `timestamp_epoch_ms`. The project is in beta, where a format may still change
+between releases.
 
 ## Options considered
 
@@ -37,7 +38,8 @@ carry `sent_datetime_epoch`. UUIDv7 keeps milliseconds
 ## Consequences
 
 * The 0.2.0 changelog has fresh-start notes: read with 0.1.0-beta.15, write with 0.2.0.
-* 0.1.0 upgrade scripts are removed; older versions get advice only.
+* The 0.1.0 upgrade scripts are not in the 0.2.0 schema. They stay in the 0.1.0-beta.15 release,
+  so a database on beta.13 or beta.14 can still reach beta.15 before the move.
 * Chain verification names an event written before 0.2.0 (an epoch below 10^14) instead of
   calling it altered.
 * Labels did not change ([0008](0008-labels-stay-across-specification-versions.md)).

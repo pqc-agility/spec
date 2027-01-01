@@ -4,7 +4,7 @@ SET NAMES utf8mb4;
 USE `security_keys`;
 START TRANSACTION;
 INSERT INTO `crypto_policy_data_packs` (`data_pack_id`, `pack_name`, `pack_version`, `published_date`, `content_sha256`, `imported_datetime`, `imported_datetime_epoch`, `imported_by_sm_memb_id`)
-  SELECT 'f398b84b-83cf-8112-bf3a-9e65ef708c6f', 'pqca-core', '2026.12.6', '2026-12-28', '507baeccca1c844fbb9c2006a5461ef998392fb4df736c0be2cee1dabd87c755', UTC_TIMESTAMP(6), FLOOR(UNIX_TIMESTAMP(NOW(6)) * 1000000), '1036120b-6c06-8505-9d76-5a694172d925' FROM DUAL
+  SELECT 'f398b84b-83cf-8112-bf3a-9e65ef708c6f', 'pqca-core', '2026.12.6', '2026-12-28', '507baeccca1c844fbb9c2006a5461ef998392fb4df736c0be2cee1dabd87c755', UTC_TIMESTAMP(6), TIMESTAMPDIFF(MICROSECOND, '1970-01-01 00:00:00', UTC_TIMESTAMP(6)), '1036120b-6c06-8505-9d76-5a694172d925' FROM DUAL
   WHERE NOT EXISTS (SELECT 1 FROM `crypto_policy_data_packs` WHERE `data_pack_id` = 'f398b84b-83cf-8112-bf3a-9e65ef708c6f');
 INSERT INTO `policy_authorities` (`authority_id`, `short_name`, `name`, `jurisdiction`, `authority_type`, `website_url`, `data_pack_id`, `created_datetime`, `created_datetime_epoch`, `created_by_sm_memb_id`)
   SELECT '6c3783c1-bdc1-8a1d-a34b-bfedf5292c59', 'NIST', 'National Institute of Standards and Technology', 'United States', 'standards_body', 'https://www.nist.gov/', 'f398b84b-83cf-8112-bf3a-9e65ef708c6f', '2026-12-28 00:00:00.000000', 1798416000000000, '1036120b-6c06-8505-9d76-5a694172d925' FROM DUAL

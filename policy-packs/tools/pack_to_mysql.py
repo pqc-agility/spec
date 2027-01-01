@@ -53,8 +53,10 @@ def to_postgresql(sql):
     sql = sql.replace(' FROM DUAL', '')
     sql = sql.replace('SET NAMES utf8mb4;', "SET client_encoding = 'UTF8';")
     sql = sql.replace('USE "security_keys";', 'SET search_path TO "security_keys", public;')
+    # The epoch first: it contains UTC_TIMESTAMP(6). MySQL's epoch is taken from the UTC time, so it
+    # does not depend on the session time zone (UNIX_TIMESTAMP(NOW()) does, around a DST change).
+    sql = sql.replace("TIMESTAMPDIFF(MICROSECOND, '1970-01-01 00:00:00', UTC_TIMESTAMP(6))", 'FLOOR(EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000000)::bigint')
     sql = sql.replace('UTC_TIMESTAMP(6)', "(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')")
-    sql = sql.replace('FLOOR(UNIX_TIMESTAMP(NOW(6)) * 1000000)', 'FLOOR(EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000000)::bigint')
     sql = re.sub(UUID_LIT, lambda m: m.group(0) + '::uuid', sql)
     sql = re.sub(r"'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}'", lambda m: m.group(0) + '::timestamp', sql)
     sql = re.sub(r"'\d{4}-\d{2}-\d{2}'", lambda m: m.group(0) + '::date', sql)
@@ -218,7 +220,7 @@ def main():
                    f"  WHERE NOT EXISTS (SELECT 1 FROM `{table}` WHERE `{pk_col}` = {q(pk_val)});")
 
     ins('crypto_policy_data_packs', ['data_pack_id', 'pack_name', 'pack_version', 'published_date', 'content_sha256', 'imported_datetime', 'imported_datetime_epoch', 'imported_by_sm_memb_id'],
-        [q(pack_id), q(name), q(ver), q(pack['published_date']), q(hashlib.sha256(raw).hexdigest()), 'UTC_TIMESTAMP(6)', 'FLOOR(UNIX_TIMESTAMP(NOW(6)) * 1000000)', q(actor)], 'data_pack_id', pack_id)
+        [q(pack_id), q(name), q(ver), q(pack['published_date']), q(hashlib.sha256(raw).hexdigest()), 'UTC_TIMESTAMP(6)', "TIMESTAMPDIFF(MICROSECOND, '1970-01-01 00:00:00', UTC_TIMESTAMP(6))", q(actor)], 'data_pack_id', pack_id)
 
     for x in pack['authorities']:
         i = pid('authority', x['short_name'])
