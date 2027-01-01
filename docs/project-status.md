@@ -329,6 +329,8 @@ Reviewed on 2026-12-23. Roadmap steps 1-5 are complete for Rust and PHP; the tem
 
 ## Decisions Log
 
+Architecture decision records in [decisions/](decisions/README.md) give the situation, the options with their pros and cons, and the consequences of the main entries below.
+
 | Decision | Rationale | Where recorded |
 | :--- | :--- | :--- |
 | Road to 1.0: try-outs, beta.9, Conventions, threat model, agent reviews, tested docs, human newcomers, expert review, then Specification 1.0; RFC work and .NET/Go after 1.0 (2026-12-28) | Expert time is scarce; conventions must be settled before reviewers and other implementers rely on them | Next, Road to 1.0 |
