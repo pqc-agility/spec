@@ -27,21 +27,21 @@
       "properties": {
         "backend": {
           "enum": ["native", "core", "auto"], "default": "core",
-          "description": "Who performs the cryptography: the Rust core through the C ABI (core, the default; installed with every language package), the language runtime (native, only for algorithms it implements), or per algorithm in provider_order (auto). algorithm_backends pins single algorithms. Overrides never widen the effective algorithm set (registry, assigned profiles, installed backends)."
+          "description": "Who performs the cryptography: the Rust core through the C ABI (core, the default; installed with every language package), the language runtime (native, only for algorithms it implements), or per algorithm in provider_order (auto). algorithm_backends pins single algorithms. Overrides never widen the effective algorithm set (registry, assigned profiles, installed backends). PQCA_CRYPTO_BACKEND overrides this value. In a Rust application the core is the native backend, so native and core are served by the same providers (core_providers). The same rules and messages in every language: conformance vectors backend-map-v1."
         },
         "provider_order": {
           "type": "array", "items": { "enum": ["core", "native"] }, "uniqueItems": true, "minItems": 1,
-          "description": "Order in which auto tries backends. Default: [\"core\", \"native\"]."
+          "description": "Order in which auto tries backends: core and native, each at most once. Default: [\"core\", \"native\"]."
         },
         "algorithm_backends": {
           "type": "object",
           "propertyNames": { "pattern": "^[A-Za-z0-9-]{1,64}$" },
           "additionalProperties": { "enum": ["core", "native"] },
-          "description": "Pins an algorithm (registry algorithm_name) to one backend; a pinned backend that is not installed fails startup."
+          "description": "Exceptions to backend: pins an algorithm (registry algorithm_name) to one backend; an algorithm not named follows backend. A pin its backend cannot serve fails startup, naming the algorithm."
         },
         "core_providers": {
           "type": "array", "items": { "enum": ["aws-lc", "rustcrypto", "openssl"] }, "uniqueItems": true, "minItems": 1,
-          "description": "Inside the Rust core: the provider chain, in order. Default: [\"aws-lc\", \"rustcrypto\"]."
+          "description": "Inside the Rust core: the provider chain, in order; each algorithm runs in the first that offers it. This, with require_validated_module, selects the cryptographic module; backend does not. Default: [\"aws-lc\", \"rustcrypto\"]."
         },
         "required_algorithms": {
           "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,64}$" }, "uniqueItems": true,

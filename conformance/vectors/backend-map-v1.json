@@ -1,0 +1,789 @@
+{
+  "format": "pqca-conformance/v1",
+  "suite": "backend-map",
+  "spec": "Blueprint v8.2, Section 6.4",
+  "rules": {
+    "precedence": "crypto.backend is PQCA_CRYPTO_BACKEND when that is set and not empty, else the configuration's value, else core.",
+    "checks": "In this order: crypto.backend (core, native or auto); crypto.provider_order (core and native, each at most once; default [\"core\", \"native\"]); crypto.algorithm_backends (an object; in byte order of the names, each name in the registry and each value core or native); then each pin, in the same order, must be served by its backend; then require_validated_module (from the crypto section) refuses a map with a native algorithm unless the native backend is validated. The first failure is reported.",
+    "map": "For each registry algorithm: its pin if pinned; else core for backend core and native for backend native; for auto, the first backend in provider_order that serves it. A backend that does not serve the algorithm gives none.",
+    "expected": "expected lists the algorithms whose backend is native and those whose backend is none; every other registry algorithm is core. core_serves is all, or a list.",
+    "refused": "reason and message exactly; where detail_may_follow is true, an implementation may append \": \" and what is missing in its language (for example \": node:crypto has no KMAC\")."
+  },
+  "registry": [
+    "AES-256-CTR",
+    "XCHACHA20",
+    "ML-KEM-768",
+    "ML-KEM-1024",
+    "X25519",
+    "X25519MLKEM768",
+    "X-WING",
+    "HQC-KEM",
+    "ML-DSA-65",
+    "ML-DSA-87",
+    "SLH-DSA-SHA2-128s",
+    "SLH-DSA-SHA2-192s",
+    "SLH-DSA-SHA2-256s",
+    "Ed25519",
+    "Ed448",
+    "ECDSA-P384",
+    "RSA-4096",
+    "MLDSA65-Ed25519-SHA512",
+    "MLDSA87-ECDSA-P384-SHA512",
+    "MLDSA87-Ed448-SHAKE256",
+    "HMAC-SHA256",
+    "HMAC-SHA384",
+    "HMAC-SHA512",
+    "KMAC256",
+    "HKDF-SHA-256",
+    "AES-256-KW",
+    "SHA-512",
+    "SHA-384",
+    "SHA-256"
+  ],
+  "cases": [
+    {
+      "name": "default: nothing set is core",
+      "crypto": {},
+      "env": null,
+      "native_serves": [
+        "ML-DSA-65"
+      ],
+      "core_serves": "all",
+      "native_validated": false,
+      "expected": {
+        "native": [],
+        "none": []
+      }
+    },
+    {
+      "name": "backend core",
+      "crypto": {
+        "backend": "core"
+      },
+      "env": null,
+      "native_serves": [
+        "ML-DSA-65",
+        "ML-KEM-768"
+      ],
+      "core_serves": "all",
+      "native_validated": false,
+      "expected": {
+        "native": [],
+        "none": []
+      }
+    },
+    {
+      "name": "backend native: only what native serves, the rest none",
+      "crypto": {
+        "backend": "native"
+      },
+      "env": null,
+      "native_serves": [
+        "ML-KEM-768",
+        "ML-DSA-65"
+      ],
+      "core_serves": "all",
+      "native_validated": false,
+      "expected": {
+        "native": [
+          "ML-KEM-768",
+          "ML-DSA-65"
+        ],
+        "none": [
+          "AES-256-CTR",
+          "XCHACHA20",
+          "ML-KEM-1024",
+          "X25519",
+          "X25519MLKEM768",
+          "X-WING",
+          "HQC-KEM",
+          "ML-DSA-87",
+          "SLH-DSA-SHA2-128s",
+          "SLH-DSA-SHA2-192s",
+          "SLH-DSA-SHA2-256s",
+          "Ed25519",
+          "Ed448",
+          "ECDSA-P384",
+          "RSA-4096",
+          "MLDSA65-Ed25519-SHA512",
+          "MLDSA87-ECDSA-P384-SHA512",
+          "MLDSA87-Ed448-SHAKE256",
+          "HMAC-SHA256",
+          "HMAC-SHA384",
+          "HMAC-SHA512",
+          "KMAC256",
+          "HKDF-SHA-256",
+          "AES-256-KW",
+          "SHA-512",
+          "SHA-384",
+          "SHA-256"
+        ]
+      }
+    },
+    {
+      "name": "auto with the default order prefers the core",
+      "crypto": {
+        "backend": "auto"
+      },
+      "env": null,
+      "native_serves": [
+        "ML-DSA-65"
+      ],
+      "core_serves": "all",
+      "native_validated": false,
+      "expected": {
+        "native": [],
+        "none": []
+      }
+    },
+    {
+      "name": "auto, native first, falls back to the core",
+      "crypto": {
+        "backend": "auto",
+        "provider_order": [
+          "native",
+          "core"
+        ]
+      },
+      "env": null,
+      "native_serves": [
+        "ML-DSA-65",
+        "AES-256-CTR"
+      ],
+      "core_serves": "all",
+      "native_validated": false,
+      "expected": {
+        "native": [
+          "AES-256-CTR",
+          "ML-DSA-65"
+        ],
+        "none": []
+      }
+    },
+    {
+      "name": "auto, native only",
+      "crypto": {
+        "backend": "auto",
+        "provider_order": [
+          "native"
+        ]
+      },
+      "env": null,
+      "native_serves": [
+        "ML-DSA-65"
+      ],
+      "core_serves": "all",
+      "native_validated": false,
+      "expected": {
+        "native": [
+          "ML-DSA-65"
+        ],
+        "none": [
+          "AES-256-CTR",
+          "XCHACHA20",
+          "ML-KEM-768",
+          "ML-KEM-1024",
+          "X25519",
+          "X25519MLKEM768",
+          "X-WING",
+          "HQC-KEM",
+          "ML-DSA-87",
+          "SLH-DSA-SHA2-128s",
+          "SLH-DSA-SHA2-192s",
+          "SLH-DSA-SHA2-256s",
+          "Ed25519",
+          "Ed448",
+          "ECDSA-P384",
+          "RSA-4096",
+          "MLDSA65-Ed25519-SHA512",
+          "MLDSA87-ECDSA-P384-SHA512",
+          "MLDSA87-Ed448-SHAKE256",
+          "HMAC-SHA256",
+          "HMAC-SHA384",
+          "HMAC-SHA512",
+          "KMAC256",
+          "HKDF-SHA-256",
+          "AES-256-KW",
+          "SHA-512",
+          "SHA-384",
+          "SHA-256"
+        ]
+      }
+    },
+    {
+      "name": "auto, core first, native where the core lacks an algorithm",
+      "crypto": {
+        "backend": "auto",
+        "provider_order": [
+          "core",
+          "native"
+        ]
+      },
+      "env": null,
+      "native_serves": [
+        "X-WING",
+        "ML-DSA-65"
+      ],
+      "core_serves": [
+        "AES-256-CTR",
+        "XCHACHA20",
+        "ML-KEM-768",
+        "ML-KEM-1024",
+        "X25519",
+        "X25519MLKEM768",
+        "HQC-KEM",
+        "ML-DSA-65",
+        "ML-DSA-87",
+        "SLH-DSA-SHA2-128s",
+        "SLH-DSA-SHA2-192s",
+        "SLH-DSA-SHA2-256s",
+        "Ed25519",
+        "Ed448",
+        "ECDSA-P384",
+        "RSA-4096",
+        "MLDSA65-Ed25519-SHA512",
+        "MLDSA87-ECDSA-P384-SHA512",
+        "MLDSA87-Ed448-SHAKE256",
+        "HMAC-SHA256",
+        "HMAC-SHA384",
+        "HMAC-SHA512",
+        "KMAC256",
+        "HKDF-SHA-256",
+        "AES-256-KW",
+        "SHA-512",
+        "SHA-384",
+        "SHA-256"
+      ],
+      "native_validated": false,
+      "expected": {
+        "native": [
+          "X-WING"
+        ],
+        "none": []
+      }
+    },
+    {
+      "name": "auto: an algorithm neither serves is none",
+      "crypto": {
+        "backend": "auto"
+      },
+      "env": null,
+      "native_serves": [
+        "ML-DSA-65"
+      ],
+      "core_serves": [
+        "AES-256-CTR",
+        "XCHACHA20",
+        "ML-KEM-768",
+        "ML-KEM-1024",
+        "X25519",
+        "X25519MLKEM768",
+        "HQC-KEM",
+        "ML-DSA-65",
+        "ML-DSA-87",
+        "SLH-DSA-SHA2-128s",
+        "SLH-DSA-SHA2-192s",
+        "SLH-DSA-SHA2-256s",
+        "Ed25519",
+        "Ed448",
+        "ECDSA-P384",
+        "RSA-4096",
+        "MLDSA65-Ed25519-SHA512",
+        "MLDSA87-ECDSA-P384-SHA512",
+        "MLDSA87-Ed448-SHAKE256",
+        "HMAC-SHA256",
+        "HMAC-SHA384",
+        "HMAC-SHA512",
+        "KMAC256",
+        "HKDF-SHA-256",
+        "AES-256-KW",
+        "SHA-512",
+        "SHA-384",
+        "SHA-256"
+      ],
+      "native_validated": false,
+      "expected": {
+        "native": [],
+        "none": [
+          "X-WING"
+        ]
+      }
+    },
+    {
+      "name": "a pin to native changes only that algorithm",
+      "crypto": {
+        "algorithm_backends": {
+          "ML-DSA-65": "native"
+        }
+      },
+      "env": null,
+      "native_serves": [
+        "ML-DSA-65",
+        "ML-KEM-768"
+      ],
+      "core_serves": "all",
+      "native_validated": false,
+      "expected": {
+        "native": [
+          "ML-DSA-65"
+        ],
+        "none": []
+      }
+    },
+    {
+      "name": "a pin to core inside backend native",
+      "crypto": {
+        "backend": "native",
+        "algorithm_backends": {
+          "SLH-DSA-SHA2-192s": "core"
+        }
+      },
+      "env": null,
+      "native_serves": [
+        "ML-DSA-65",
+        "SLH-DSA-SHA2-192s"
+      ],
+      "core_serves": "all",
+      "native_validated": false,
+      "expected": {
+        "native": [
+          "ML-DSA-65"
+        ],
+        "none": [
+          "AES-256-CTR",
+          "XCHACHA20",
+          "ML-KEM-768",
+          "ML-KEM-1024",
+          "X25519",
+          "X25519MLKEM768",
+          "X-WING",
+          "HQC-KEM",
+          "ML-DSA-87",
+          "SLH-DSA-SHA2-128s",
+          "SLH-DSA-SHA2-256s",
+          "Ed25519",
+          "Ed448",
+          "ECDSA-P384",
+          "RSA-4096",
+          "MLDSA65-Ed25519-SHA512",
+          "MLDSA87-ECDSA-P384-SHA512",
+          "MLDSA87-Ed448-SHAKE256",
+          "HMAC-SHA256",
+          "HMAC-SHA384",
+          "HMAC-SHA512",
+          "KMAC256",
+          "HKDF-SHA-256",
+          "AES-256-KW",
+          "SHA-512",
+          "SHA-384",
+          "SHA-256"
+        ]
+      }
+    },
+    {
+      "name": "PQCA_CRYPTO_BACKEND overrides crypto.backend",
+      "crypto": {
+        "backend": "core"
+      },
+      "env": "native",
+      "native_serves": [
+        "ML-KEM-1024"
+      ],
+      "core_serves": "all",
+      "native_validated": false,
+      "expected": {
+        "native": [
+          "ML-KEM-1024"
+        ],
+        "none": [
+          "AES-256-CTR",
+          "XCHACHA20",
+          "ML-KEM-768",
+          "X25519",
+          "X25519MLKEM768",
+          "X-WING",
+          "HQC-KEM",
+          "ML-DSA-65",
+          "ML-DSA-87",
+          "SLH-DSA-SHA2-128s",
+          "SLH-DSA-SHA2-192s",
+          "SLH-DSA-SHA2-256s",
+          "Ed25519",
+          "Ed448",
+          "ECDSA-P384",
+          "RSA-4096",
+          "MLDSA65-Ed25519-SHA512",
+          "MLDSA87-ECDSA-P384-SHA512",
+          "MLDSA87-Ed448-SHAKE256",
+          "HMAC-SHA256",
+          "HMAC-SHA384",
+          "HMAC-SHA512",
+          "KMAC256",
+          "HKDF-SHA-256",
+          "AES-256-KW",
+          "SHA-512",
+          "SHA-384",
+          "SHA-256"
+        ]
+      }
+    },
+    {
+      "name": "an empty PQCA_CRYPTO_BACKEND is not set",
+      "crypto": {},
+      "env": "",
+      "native_serves": [
+        "ML-DSA-65"
+      ],
+      "core_serves": "all",
+      "native_validated": false,
+      "expected": {
+        "native": [],
+        "none": []
+      }
+    },
+    {
+      "name": "require_validated_module with no native algorithm in the map",
+      "crypto": {
+        "backend": "auto",
+        "require_validated_module": true
+      },
+      "env": null,
+      "native_serves": [
+        "ML-DSA-65"
+      ],
+      "core_serves": "all",
+      "native_validated": false,
+      "expected": {
+        "native": [],
+        "none": []
+      }
+    },
+    {
+      "name": "require_validated_module with a validated native backend",
+      "crypto": {
+        "backend": "native",
+        "require_validated_module": true
+      },
+      "env": null,
+      "native_serves": [
+        "ML-DSA-65"
+      ],
+      "core_serves": "all",
+      "native_validated": true,
+      "expected": {
+        "native": [
+          "ML-DSA-65"
+        ],
+        "none": [
+          "AES-256-CTR",
+          "XCHACHA20",
+          "ML-KEM-768",
+          "ML-KEM-1024",
+          "X25519",
+          "X25519MLKEM768",
+          "X-WING",
+          "HQC-KEM",
+          "ML-DSA-87",
+          "SLH-DSA-SHA2-128s",
+          "SLH-DSA-SHA2-192s",
+          "SLH-DSA-SHA2-256s",
+          "Ed25519",
+          "Ed448",
+          "ECDSA-P384",
+          "RSA-4096",
+          "MLDSA65-Ed25519-SHA512",
+          "MLDSA87-ECDSA-P384-SHA512",
+          "MLDSA87-Ed448-SHAKE256",
+          "HMAC-SHA256",
+          "HMAC-SHA384",
+          "HMAC-SHA512",
+          "KMAC256",
+          "HKDF-SHA-256",
+          "AES-256-KW",
+          "SHA-512",
+          "SHA-384",
+          "SHA-256"
+        ]
+      }
+    },
+    {
+      "name": "an unknown backend",
+      "crypto": {
+        "backend": "fast"
+      },
+      "env": null,
+      "native_serves": [],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.backend must be core, native, or auto",
+        "detail_may_follow": false
+      }
+    },
+    {
+      "name": "a backend that is not a string",
+      "crypto": {
+        "backend": 1
+      },
+      "env": null,
+      "native_serves": [],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.backend must be core, native, or auto",
+        "detail_may_follow": false
+      }
+    },
+    {
+      "name": "an unknown PQCA_CRYPTO_BACKEND",
+      "crypto": {},
+      "env": "fast",
+      "native_serves": [],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.backend must be core, native, or auto (PQCA_CRYPTO_BACKEND)",
+        "detail_may_follow": false
+      }
+    },
+    {
+      "name": "provider_order with a backend twice",
+      "crypto": {
+        "backend": "auto",
+        "provider_order": [
+          "core",
+          "core"
+        ]
+      },
+      "env": null,
+      "native_serves": [],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.provider_order must list core and native, each at most once",
+        "detail_may_follow": false
+      }
+    },
+    {
+      "name": "an empty provider_order",
+      "crypto": {
+        "provider_order": []
+      },
+      "env": null,
+      "native_serves": [],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.provider_order must list core and native, each at most once",
+        "detail_may_follow": false
+      }
+    },
+    {
+      "name": "provider_order with an unknown backend",
+      "crypto": {
+        "provider_order": [
+          "core",
+          "gpu"
+        ]
+      },
+      "env": null,
+      "native_serves": [],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.provider_order must list core and native, each at most once",
+        "detail_may_follow": false
+      }
+    },
+    {
+      "name": "provider_order that is not a list",
+      "crypto": {
+        "provider_order": "core"
+      },
+      "env": null,
+      "native_serves": [],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.provider_order must list core and native, each at most once",
+        "detail_may_follow": false
+      }
+    },
+    {
+      "name": "algorithm_backends that is not an object",
+      "crypto": {
+        "algorithm_backends": []
+      },
+      "env": null,
+      "native_serves": [],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.algorithm_backends must be an object",
+        "detail_may_follow": false
+      }
+    },
+    {
+      "name": "a pin outside the registry",
+      "crypto": {
+        "algorithm_backends": {
+          "NOT-AN-ALGORITHM": "native"
+        }
+      },
+      "env": null,
+      "native_serves": [],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.algorithm_backends: NOT-AN-ALGORITHM is not in the algorithm registry",
+        "detail_may_follow": false
+      }
+    },
+    {
+      "name": "a pin to an unknown backend",
+      "crypto": {
+        "algorithm_backends": {
+          "ML-DSA-65": "gpu"
+        }
+      },
+      "env": null,
+      "native_serves": [],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.algorithm_backends: ML-DSA-65 must be core or native",
+        "detail_may_follow": false
+      }
+    },
+    {
+      "name": "pins are checked in name order",
+      "crypto": {
+        "algorithm_backends": {
+          "ML-DSA-65": "gpu",
+          "AAA-UNKNOWN": "core"
+        }
+      },
+      "env": null,
+      "native_serves": [],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.algorithm_backends: AAA-UNKNOWN is not in the algorithm registry",
+        "detail_may_follow": false
+      },
+      "note": "Names are compared by bytes; every name and value is checked before what the backends serve."
+    },
+    {
+      "name": "a pin to native that native cannot serve",
+      "crypto": {
+        "algorithm_backends": {
+          "KMAC256": "native"
+        }
+      },
+      "env": null,
+      "native_serves": [
+        "ML-DSA-65"
+      ],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.algorithm_backends: KMAC256 is pinned to native, which cannot serve it",
+        "detail_may_follow": true
+      }
+    },
+    {
+      "name": "a pin to core that the core cannot serve",
+      "crypto": {
+        "algorithm_backends": {
+          "X-WING": "core"
+        }
+      },
+      "env": null,
+      "native_serves": [
+        "X-WING"
+      ],
+      "core_serves": [
+        "AES-256-CTR",
+        "XCHACHA20",
+        "ML-KEM-768",
+        "ML-KEM-1024",
+        "X25519",
+        "X25519MLKEM768",
+        "HQC-KEM",
+        "ML-DSA-65",
+        "ML-DSA-87",
+        "SLH-DSA-SHA2-128s",
+        "SLH-DSA-SHA2-192s",
+        "SLH-DSA-SHA2-256s",
+        "Ed25519",
+        "Ed448",
+        "ECDSA-P384",
+        "RSA-4096",
+        "MLDSA65-Ed25519-SHA512",
+        "MLDSA87-ECDSA-P384-SHA512",
+        "MLDSA87-Ed448-SHAKE256",
+        "HMAC-SHA256",
+        "HMAC-SHA384",
+        "HMAC-SHA512",
+        "KMAC256",
+        "HKDF-SHA-256",
+        "AES-256-KW",
+        "SHA-512",
+        "SHA-384",
+        "SHA-256"
+      ],
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.algorithm_backends: X-WING is pinned to core, which cannot serve it",
+        "detail_may_follow": true
+      }
+    },
+    {
+      "name": "the backend is checked before provider_order",
+      "crypto": {
+        "backend": "fast",
+        "provider_order": []
+      },
+      "env": null,
+      "native_serves": [],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.backend must be core, native, or auto",
+        "detail_may_follow": false
+      }
+    },
+    {
+      "name": "require_validated_module refuses a native backend that is not validated",
+      "crypto": {
+        "backend": "native",
+        "require_validated_module": true
+      },
+      "env": null,
+      "native_serves": [
+        "ML-DSA-65"
+      ],
+      "core_serves": "all",
+      "native_validated": false,
+      "refused": {
+        "reason": "invalid_config",
+        "message": "crypto.require_validated_module: the native backend is not a validated module; use the core",
+        "detail_may_follow": false
+      }
+    }
+  ]
+}
